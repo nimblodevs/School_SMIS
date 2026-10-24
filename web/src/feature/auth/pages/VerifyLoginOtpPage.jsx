@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
 import {
   Link,
@@ -11,7 +11,21 @@ import { Button } from "../../../components/ui/Button.jsx";
 import { maskEmail } from "../../../lib/maskEmail.js";
 import { useAuth } from "../../../lib/useAuth.js";
 import { AuthLayout } from "../AuthLayout.jsx";
+import { LOGIN_OTP_EXPIRES_AT_KEY } from "../loginOtpExpiry.js";
 import { useAuthFeedback } from "../useAuthFeedback.js";
+
+function getStoredExpiry() {
+  const expiresAt = Number(
+    window.sessionStorage.getItem(LOGIN_OTP_EXPIRES_AT_KEY),
+  );
+  return Number.isFinite(expiresAt) ? expiresAt : 0;
+}
+
+function formatCountdown(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
 
 export function VerifyLoginOtpPage() {
   const [searchParams] = useSearchParams();
@@ -19,13 +33,31 @@ export function VerifyLoginOtpPage() {
   const [notice, setNotice] = useState("");
   const [isPending, setIsPending] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [expiresAt, setExpiresAt] = useState(getStoredExpiry);
+  const [secondsUntilExpiry, setSecondsUntilExpiry] = useState(() =>
+    Math.max(0, Math.ceil((getStoredExpiry() - Date.now()) / 1000)),
+  );
   const navigate = useNavigate();
   const location = useLocation();
   const completeLogin = useAuth((state) => state.completeLogin);
   const resendLoginOtp = useAuth((state) => state.resendLoginOtp);
   const email = searchParams.get("email") || "";
   const maskedEmail = maskEmail(email);
+  const hasExpiry = Number.isFinite(expiresAt) && expiresAt > 0;
   useAuthFeedback({ error, success: notice });
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      setSecondsUntilExpiry(
+        Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
+      );
+    };
+    updateCountdown();
+    if (expiresAt <= Date.now()) return undefined;
+
+    const intervalId = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [expiresAt]);
 
   return (
     <AuthLayout>
@@ -71,6 +103,7 @@ export function VerifyLoginOtpPage() {
             void completeLogin({ challengeToken, otp })
               .then((user) => {
                 window.sessionStorage.removeItem("schoolSmisLoginChallenge");
+                window.sessionStorage.removeItem(LOGIN_OTP_EXPIRES_AT_KEY);
                 const destination =
                   user.role === "ADMIN" && !user.schoolId
                     ? "/onboarding"
@@ -110,43 +143,76 @@ export function VerifyLoginOtpPage() {
             {isPending ? "Verifying…" : "Verify and sign in"}
             <ArrowRight aria-hidden="true" className="size-5" />
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            fullWidth
-            disabled={isResending || isPending}
-            onClick={() => {
-              const challengeToken = window.sessionStorage.getItem(
-                "schoolSmisLoginChallenge",
-              );
-              if (!challengeToken) {
-                setError(
-                  "Your login challenge has expired. Sign in again to request a new code.",
+          {secondsUntilExpiry > 0 ? (
+            <p className="text-center text-sm text-[#66756b]">
+              Your code expires in{" "}
+              <span className="font-semibold text-deep">
+                {formatCountdown(secondsUntilExpiry)}
+              </span>
+              .
+            </p>
+          ) : hasExpiry ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              fullWidth
+              disabled={isResending || isPending}
+              onClick={() => {
+                const challengeToken = window.sessionStorage.getItem(
+                  "schoolSmisLoginChallenge",
                 );
-                return;
-              }
-              setError("");
-              setNotice("");
-              setIsResending(true);
-              void resendLoginOtp(challengeToken)
-                .then((result) => {
-                  window.sessionStorage.setItem(
-                    "schoolSmisLoginChallenge",
-                    result.challengeToken,
+                if (!challengeToken) {
+                  setError(
+                    "Your login challenge has expired. Sign in again to request a new code.",
                   );
-                  setNotice("A new login code has been sent to your email.");
-                })
-                .catch((resendError) => setError(resendError.message))
-                .finally(() => setIsResending(false));
-            }}
-          >
-            <RotateCw
-              aria-hidden="true"
-              className={`size-4 ${isResending ? "animate-spin" : ""}`}
-            />
-            {isResending ? "Sending new code…" : "Resend code"}
-          </Button>
+                  return;
+                }
+                setError("");
+                setNotice("");
+                setIsResending(true);
+                void resendLoginOtp(challengeToken)
+                  .then((result) => {
+                    window.sessionStorage.setItem(
+                      "schoolSmisLoginChallenge",
+                      result.challengeToken,
+                    );
+                    const nextExpiry = Date.parse(result.expiresAt);
+                    if (!Number.isFinite(nextExpiry)) {
+                      window.sessionStorage.removeItem(
+                        LOGIN_OTP_EXPIRES_AT_KEY,
+                      );
+                      setExpiresAt(0);
+                      throw new Error(
+                        "The new code was sent, but its expiry time could not be determined. Please sign in again if it expires.",
+                      );
+                    }
+                    window.sessionStorage.setItem(
+                      LOGIN_OTP_EXPIRES_AT_KEY,
+                      String(nextExpiry),
+                    );
+                    setExpiresAt(nextExpiry);
+                    setSecondsUntilExpiry(
+                      Math.max(0, Math.ceil((nextExpiry - Date.now()) / 1000)),
+                    );
+                    setNotice("A new login code has been sent to your email.");
+                  })
+                  .catch((resendError) => setError(resendError.message))
+                  .finally(() => setIsResending(false));
+              }}
+            >
+              <RotateCw
+                aria-hidden="true"
+                className={`size-4 ${isResending ? "animate-spin" : ""}`}
+              />
+              {isResending ? "Resending new code…" : "Resend code"}
+            </Button>
+          ) : (
+            <p className="text-center text-sm text-[#66756b]">
+              The code expiry time is unavailable. Return to sign in to request
+              a new code.
+            </p>
+          )}
         </form>
       </div>
       <nav

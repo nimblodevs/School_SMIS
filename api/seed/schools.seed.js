@@ -11,45 +11,26 @@ import {
   sequence,
 } from "./seed.utils.js";
 
-const branchesBySchool = new Map(
-  SEED_SCHOOL_BRANCHES.map(({ schoolName, branches }) => [
-    schoolName,
-    branches,
-  ]),
-);
-
 export function buildSeedSchools() {
-  return SEED_SCHOOLS.map((schoolName, schoolIndex) => {
+  return SEED_SCHOOLS.map((school, schoolIndex) => {
     const schoolNumber = schoolIndex + 1;
-    const label = sequence(schoolNumber);
 
     return {
       id: seedSchoolId(schoolNumber),
-      schoolName,
-      schoolCode: `S${String(schoolNumber).padStart(3, "0")}`,
-      schoolSlug: schoolName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, ""),
-      schoolMotto: "Learning for every future",
-      visionStatement: "A thriving learning community.",
-      missionStatement: "To provide an inclusive, quality education.",
-      schoolType: branchesBySchool.has(schoolName)
-        ? "multi-branch"
-        : "standalone",
-      schoolLocation: { area: `Seed Town ${label}`, county: "Nairobi" },
-      officialPhone: `+254700${String(100000 + schoolNumber).padStart(6, "0")}`,
-      schoolEmail: `school${label}@seed.smis.test`,
+      ...school,
     };
   });
 }
 
 export function buildSeedSchoolBranches() {
   return SEED_SCHOOL_BRANCHES.flatMap(({ schoolName, branches }) => {
-    const schoolNumber = SEED_SCHOOLS.indexOf(schoolName) + 1;
-    if (schoolNumber === 0) {
+    const schoolIndex = SEED_SCHOOLS.findIndex(
+      (school) => school.schoolName === schoolName,
+    );
+    if (schoolIndex === -1) {
       throw new Error(`Branch seed references unknown school "${schoolName}".`);
     }
+    const schoolNumber = schoolIndex + 1;
 
     return branches.map((branch, branchIndex) => ({
       id: seedUuid(
@@ -66,7 +47,9 @@ export async function seedSchools(database) {
   const branchRows = buildSeedSchoolBranches();
 
   return database.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.is_super_admin', 'true', true)`);
+    await tx.execute(
+      sql`select set_config('app.is_super_admin', 'true', true)`,
+    );
     await tx
       .insert(schools)
       .values(schoolRows)
@@ -76,6 +59,8 @@ export async function seedSchools(database) {
           schoolName: sql`excluded.school_name`,
           schoolCode: sql`excluded.school_code`,
           schoolSlug: sql`excluded.school_slug`,
+          schoolNemisNo: sql`excluded.school_nemis_no`,
+          schoolKraPin: sql`excluded.school_kra_pin`,
           schoolMotto: sql`excluded.school_motto`,
           visionStatement: sql`excluded.vision_statement`,
           missionStatement: sql`excluded.mission_statement`,
@@ -83,6 +68,8 @@ export async function seedSchools(database) {
           schoolLocation: sql`excluded.school_location`,
           officialPhone: sql`excluded.official_phone`,
           schoolEmail: sql`excluded.school_email`,
+          website: sql`excluded.website`,
+          headOfficeAddress: sql`excluded.head_office_address`,
         },
       });
     await tx

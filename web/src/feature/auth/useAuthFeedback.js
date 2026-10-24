@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { toast } from 'sonner';
+import { notifyError, notifySuccess } from '../../lib/notifications.js';
 
 export function useAuthFeedback({ error, success }) {
   useEffect(() => {
-    if (error) toast.error(error);
+    if (error) notifyError(error);
   }, [error]);
 
   useEffect(() => {
-    if (success) toast.success(success);
+    if (success) notifySuccess(success);
   }, [success]);
 }

@@ -5,7 +5,7 @@ import { Footer } from "../../components/layout/footer.jsx";
 export function AuthLayout({ children }) {
   return (
     <section className="flex min-h-svh w-full flex-col">
-      <div className="grid w-full flex-1 grid-cols-1 overflow-hidden bg-[#fbfdfb] lg:grid-cols-[0.92fr_1.08fr]">
+      <div className="grid w-full flex-1 grid-cols-1 overflow-hidden bg-page lg:grid-cols-[0.92fr_1.08fr]">
         <aside className="relative hidden overflow-hidden bg-transparent p-9 text-deep lg:flex lg:flex-col lg:justify-between xl:p-12">
           <Link
             to="/"

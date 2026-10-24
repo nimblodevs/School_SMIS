@@ -1,17 +1,17 @@
 # School onboarding module
 
-The onboarding API is mounted at `/api/v1/onboarding`. It creates school tenants in the shared Drizzle schema (`src/db/schema.js`) and is intended for an authenticated administrator who is not yet assigned to a school, or a platform `SUPER_ADMIN`.
+The onboarding API is mounted at `/api/v1/onboarding`. Public school setup creates a school tenant and its initial admin account; the admin must verify their email before signing in. Authenticated administrators who are not yet assigned to a school and platform `SUPER_ADMIN` users can also use the legacy school-creation endpoints.
 
 ## Routes
 
-| Method | Path | Roles | Purpose |
-| --- | --- | --- | --- |
-| GET | `/availability` | ADMIN, SUPER_ADMIN | Check supplied portal slug and/or phone |
-| GET | `/school-code` | ADMIN, SUPER_ADMIN | Preview the collision-aware school code for a name |
-| POST | `/school` | ADMIN, SUPER_ADMIN | Validate and create a school tenant |
-| POST | `/school/wizard` | ADMIN, SUPER_ADMIN | Submit the full school onboarding wizard and its files |
+| Method | Path             | Roles                        | Purpose                                                |
+| ------ | ---------------- | ---------------------------- | ------------------------------------------------------ |
+| GET    | `/availability`  | ADMIN, SUPER_ADMIN           | Check supplied portal slug and/or phone                |
+| GET    | `/school-code`   | Public                       | Preview the collision-aware school code for a name     |
+| POST   | `/school`        | ADMIN, SUPER_ADMIN           | Validate and create a school tenant                    |
+| POST   | `/school/wizard` | Public or ADMIN, SUPER_ADMIN | Submit the full school onboarding wizard and its files |
 
-The application adds the `/api/v1` prefix. All routes require authentication. Submissions are limited to 10 per account per 15 minutes; availability checks are subject to the global API limiter.
+The application adds the `/api/v1` prefix. Availability checks and the legacy `/school` endpoint require authentication. Public school-code previews and wizard submissions are rate limited by IP address.
 
 ### Availability
 
@@ -34,7 +34,7 @@ Example response:
 
 ### Create a school
 
-The request includes school identity (`name`, optional `slug`, `schoolNemisNo`, and `schoolKraPin`), motto and vision/mission statements, contact details (`phone` and `email`), optional address/location and website fields, and `accurateInformation: true`. If no slug is supplied, one is generated from the school name. Reserved platform route names cannot be used.
+The request includes school identity (`name`, optional `slug`, `schoolNemisNo`, and required `schoolKraPin`), motto and vision/mission statements, contact details (`phone` and `email`), optional address/location and website fields, and `accurateInformation: true`. If no slug is supplied, one is generated from the school name. Reserved platform route names cannot be used.
 
 The server derives `schoolCode` from up to four initials of the school name. If the code exists, it generates a numeric-suffix variant while keeping the code at no more than four characters. The wizard can submit only the server-generated Step 1 preview; the server revalidates it during final creation.
 
@@ -44,7 +44,7 @@ The create transaction inserts the canonical school fields and default settings.
 
 ### Full wizard submission
 
-The wizard endpoint accepts `multipart/form-data` with a JSON `school` field and file fields named `logo`, `registrationCertificate`, `fireSafetyCertificate`, `publicHealthCertificate`, `operatingLicence`, and `otherSupportingDocument`. Registration and fire-safety files are required; the other files are optional. It stores the school location or branches, ownership/admin entries, uploaded file metadata, school profile, and one `ADMIN` user for each distinct admin email in the same onboarding transaction. Each admin receives a cryptographically generated temporary password by email and is required to change it after signing in. Existing user emails and duplicate admin emails are rejected rather than having existing accounts overwritten. Credential delivery requires SMTP configuration; if delivery fails after school creation, the newly created admin accounts are deactivated and an explicit error is returned.
+The wizard endpoint accepts `multipart/form-data` with a JSON `school` field and file fields named `logo`, `registrationCertificate`, `fireSafetyCertificate`, `publicHealthCertificate`, `operatingLicence`, and `otherSupportingDocument`. Registration and fire-safety files are required; the other files are optional. It stores the school location or branches, ownership/admin entries, uploaded file metadata, school profile, and one `ADMIN` user for each distinct admin email in the same onboarding transaction. For public setup, the primary admin chooses a password of at least 10 characters that includes a symbol, and receives an email-verification code; each additional admin receives a cryptographically generated temporary password and must change it after signing in. Authenticated onboarding retains temporary credentials for all newly created admins. Existing user emails and duplicate admin emails are rejected rather than having existing accounts overwritten. Email delivery requires SMTP configuration; if delivery fails after school creation, the newly created admin accounts are deactivated and an explicit error is returned.
 
 The optional logo must be a PNG, JPG, or WebP image no larger than 2 MB. Documents must be PDF, PNG, or JPG files no larger than 10 MB each. The server validates file signatures as well as declared content types.
 
@@ -52,8 +52,8 @@ The optional logo must be a PNG, JPG, or WebP image no larger than 2 MB. Documen
 
 - Slugs are lowercase, 3–60 characters, and use letters, digits, and single hyphens; reserved platform paths are rejected.
 - Official phone numbers are validated and normalized, then protected by a unique database index.
-- School code and slug are unique. Optional NEMIS number and KRA PIN values are unique when non-empty.
-- Required text, email, URL, phone, postal-code, and confirmation fields are validated by the server independently of frontend validation.
+- School code and slug are unique. KRA PIN is required and unique; optional NEMIS number is unique when non-empty.
+- Required text, email, URL, phone, postal-code, and confirmation fields are validated by the server independently of frontend validation. School and branch locations require latitude, longitude, and a nearest landmark; coordinates must be numeric and within geographic bounds.
 
 ## Related modules
 

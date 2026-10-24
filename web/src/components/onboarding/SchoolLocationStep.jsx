@@ -1,16 +1,33 @@
-import { useFieldArray } from 'react-hook-form';
-import { Building2, MapPin, MapPinned, Plus, Trash2 } from 'lucide-react';
-import { InputField } from '../ui/InputField.jsx';
+import { useFieldArray } from "react-hook-form";
+import { Building2, MapPin, MapPinned, Plus, Trash2 } from "lucide-react";
+import { InputField } from "../ui/InputField.jsx";
 
 function LocationFields({ prefix, register, errors, idPrefix }) {
   const fields = [
-    { name: 'county', label: 'County', icon: MapPinned, required: true },
-    { name: 'subCounty', label: 'Sub County', icon: MapPinned, required: true },
-    { name: 'ward', label: 'Ward', icon: MapPinned, required: true },
-    { name: 'area', label: 'Area', icon: MapPin, required: true },
-    { name: 'latitude', label: 'Latitude', icon: MapPin, inputMode: 'decimal' },
-    { name: 'longitude', label: 'Longitude', icon: MapPin, inputMode: 'decimal' },
-    { name: 'nearestLandmark', label: 'Nearest Landmark', icon: Building2 },
+    { name: "county", label: "County", icon: MapPinned, required: true },
+    { name: "subCounty", label: "Sub County", icon: MapPinned, required: true },
+    { name: "ward", label: "Ward", icon: MapPinned, required: true },
+    { name: "area", label: "Area", icon: MapPin, required: true },
+    {
+      name: "latitude",
+      label: "Latitude",
+      icon: MapPin,
+      inputMode: "decimal",
+      required: true,
+    },
+    {
+      name: "longitude",
+      label: "Longitude",
+      icon: MapPin,
+      inputMode: "decimal",
+      required: true,
+    },
+    {
+      name: "nearestLandmark",
+      label: "Nearest Landmark",
+      icon: Building2,
+      required: true,
+    },
   ];
 
   return (
@@ -31,13 +48,23 @@ function LocationFields({ prefix, register, errors, idPrefix }) {
   );
 }
 
-export function SchoolLocationStep({ register, errors, control, clearErrors, schoolType }) {
-  const { fields: branches, append, remove } = useFieldArray({
+export function SchoolLocationStep({
+  register,
+  errors,
+  control,
+  clearErrors,
+  schoolType,
+}) {
+  const {
+    fields: branches,
+    append,
+    remove,
+  } = useFieldArray({
     control,
-    name: 'branches',
+    name: "branches",
   });
 
-  if (schoolType === 'standalone') {
+  if (schoolType === "standalone") {
     return (
       <section className="space-y-4">
         <div>
@@ -69,16 +96,16 @@ export function SchoolLocationStep({ register, errors, control, clearErrors, sch
           type="button"
           onClick={() => {
             append({
-              name: '',
-              county: '',
-              subCounty: '',
-              ward: '',
-              area: '',
-              latitude: '',
-              longitude: '',
-              nearestLandmark: '',
+              name: "",
+              county: "",
+              subCounty: "",
+              ward: "",
+              area: "",
+              latitude: "",
+              longitude: "",
+              nearestLandmark: "",
             });
-            clearErrors('schoolType');
+            clearErrors("schoolType");
           }}
           className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition-colors hover:border-mint-strong hover:bg-mint focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:self-auto"
         >
@@ -94,7 +121,10 @@ export function SchoolLocationStep({ register, errors, control, clearErrors, sch
       ) : null}
 
       {branches.map((branch, index) => (
-        <div key={branch.id} className="space-y-4 rounded-2xl border border-line bg-page/70 p-4">
+        <div
+          key={branch.id}
+          className="space-y-4 rounded-2xl border border-line bg-page/70 p-4"
+        >
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">
               Branch {index + 1}

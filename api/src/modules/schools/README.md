@@ -4,19 +4,25 @@ The modular school API is mounted at `/api/v1/schools`. It manages canonical sch
 
 ## Routes
 
-| Method | Path | Roles | Purpose |
-| --- | --- | --- | --- |
-| GET | `/current` | Authenticated | Get the current user's school |
-| GET | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | List branches in a school |
-| POST | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | Add a school branch |
-| GET | `/:schoolId` | ADMIN, SUPER_ADMIN | Get a school profile |
-| PATCH | `/:schoolId` | ADMIN, SUPER_ADMIN | Update a school profile |
-| GET | `/:schoolId/settings` | ADMIN, SUPER_ADMIN | Read M-Pesa settings |
-| PATCH | `/:schoolId/settings` | ADMIN, SUPER_ADMIN | Update M-Pesa settings |
-| GET | `/` | SUPER_ADMIN | List and search schools |
-| POST | `/` | SUPER_ADMIN | Create a school directly |
+| Method | Path                  | Roles              | Purpose                                                                    |
+| ------ | --------------------- | ------------------ | -------------------------------------------------------------------------- |
+| GET    | `/current`            | Authenticated      | Get the current user's school                                              |
+| GET    | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | List branches in a school                                                  |
+| POST   | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | Add a school branch                                                        |
+| POST   | `/:schoolId/logo`     | ADMIN, SUPER_ADMIN | Upload or replace the school logo                                          |
+| DELETE | `/:schoolId/logo`     | ADMIN, SUPER_ADMIN | Remove the school logo                                                     |
+| GET    | `/:schoolId`          | ADMIN, SUPER_ADMIN | Get a school profile, onboarding locations, ownership, logo, and documents |
+| PATCH  | `/:schoolId`          | ADMIN, SUPER_ADMIN | Update a school profile                                                    |
+| GET    | `/:schoolId/settings` | ADMIN, SUPER_ADMIN | Read M-Pesa settings                                                       |
+| PATCH  | `/:schoolId/settings` | ADMIN, SUPER_ADMIN | Update M-Pesa settings                                                     |
+| GET    | `/`                   | ADMIN, SUPER_ADMIN | List and search schools (ADMIN is restricted to their own school)          |
+| POST   | `/`                   | SUPER_ADMIN        | Create a school directly                                                   |
 
-School-scoped users may access only their assigned school. `SUPER_ADMIN` can access any school and list or create platform-wide tenants. Although `ADMIN` may update their own school, only `SUPER_ADMIN` can change protected identity/contact fields such as name, slug, email, phone, or active status.
+School-scoped users may access only their assigned school. `ADMIN` may access the school directory for their own school only; `SUPER_ADMIN` can access any school and list or create platform-wide tenants. Although `ADMIN` may update their own school, only `SUPER_ADMIN` can change protected identity/contact fields such as name, slug, email, phone, or active status.
+
+The school detail response includes the complete standalone location or branch details, ownership records, primary admin contact, school logo URL, and time-limited document URLs for files uploaded during onboarding.
+
+`PATCH /:schoolId` saves editable school-profile fields, including location details, branch details, and ownership/admin contact records. Logo changes use the dedicated logo routes.
 
 Student, teacher, and staff profiles may optionally reference one branch in their school. Unassigned existing profiles remain valid and can be listed using the auth user-list `branchId=unassigned` filter.
 
@@ -41,6 +47,7 @@ School creation writes the school and default settings in a transaction. Setting
 - [Onboarding](../onboarding/README.md) handles wizard-driven tenant creation and code generation.
 - [Authentication](../auth/README.md) resolves the current actor and school context.
 - [Users](../users/README.md) creates teacher and staff accounts within a school.
+
 # Schools module
 
 The module router exposes the school administration API at `/api/v1/schools`.

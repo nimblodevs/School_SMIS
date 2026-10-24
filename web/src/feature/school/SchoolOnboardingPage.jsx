@@ -15,8 +15,8 @@ import {
   STEP_FIELDS,
   STEP_SCHEMAS,
 } from '../../schemas/onboardingSchema.js';
-import { saveMockSchoolAccount } from '../../lib/mockSchoolAccount.js';
 import { createSchool } from '../../lib/schoolApi.js';
+import { notifyError } from '../../lib/notifications.js';
 
 const STEPS = [
   {
@@ -54,7 +54,6 @@ export function SchoolOnboardingPage() {
   const [schoolCodeError, setSchoolCodeError] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
   const [documents, setDocuments] = useState({});
   const [logoPreview, setLogoPreview] = useState('');
   const [documentStepError, setDocumentStepError] = useState('');
@@ -94,9 +93,8 @@ export function SchoolOnboardingPage() {
         .filter(([field]) => !documents[field])
         .map(([, label]) => label);
       if (missingRequiredDocuments.length) {
-        setDocumentStepError(
-          `Upload the required ${missingRequiredDocuments.join(' and ')} to continue.`,
-        );
+        const message = `Upload the required ${missingRequiredDocuments.join(' and ')} to continue.`;
+        setDocumentStepError(message);
         return;
       }
       setDocumentStepError('');
@@ -106,9 +104,10 @@ export function SchoolOnboardingPage() {
     const valid = await trigger(STEP_FIELDS[stepRef.current], { shouldFocus: true });
     if (!valid) return;
     if (stepRef.current === 0 && !schoolCode) {
-      setSchoolCodeError(
-        schoolCodeError || 'Wait for the school code to finish generating before continuing.',
-      );
+      const message =
+        schoolCodeError ||
+        'Wait for the school code to finish generating before continuing.';
+      setSchoolCodeError(message);
       return;
     }
     syncStep(Math.min(stepRef.current + 1, STEPS.length - 1));
@@ -139,25 +138,36 @@ export function SchoolOnboardingPage() {
       mobile: primaryOwnership.schoolAdminMobile,
       alternativeMobile: primaryOwnership.alternativeMobile,
     };
-    setSubmitError('');
     try {
-      const createdSchool = await createSchool(
+      const result = await createSchool(
         { ...submittedValues, schoolCode },
         documents,
       );
+      if (result.requiresEmailVerification) {
+        navigate(
+          `/auth/verify-otp?purpose=email_verification&email=${encodeURIComponent(result.verificationEmail)}`,
+          {
+            replace: true,
+            state: {
+              authFeedback: {
+                type: 'success',
+                message:
+                  'Your school setup is complete. Verify your admin email before signing in.',
+              },
+            },
+          },
+        );
+        return;
+      }
+
+      const createdSchool = result.school;
       const primaryAdmin = createdSchool.primaryAdmin || requestedPrimaryAdmin;
-      saveMockSchoolAccount({
-        schoolId: createdSchool.id,
-        school: createdSchool,
-        primaryAdmin,
-        requiresPasswordChange: false,
-      });
       navigate('/overview', {
         replace: true,
         state: { school: createdSchool, primaryAdmin },
       });
     } catch (error) {
-      setSubmitError(error.message);
+      notifyError(error);
     } finally {
       setSubmitting(false);
       submittingRef.current = false;
@@ -180,11 +190,6 @@ export function SchoolOnboardingPage() {
             </div>
 
             <div className="px-5 py-6 sm:px-8">
-              {submitError ? (
-                <p role="alert" className="mb-5 rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error">
-                  {submitError}
-                </p>
-              ) : null}
               {step === 0 ? (
                 <SchoolInformationStep
                   register={register}

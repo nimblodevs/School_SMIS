@@ -1,28 +1,32 @@
-import { fetchWithSessionRefresh } from './apiRequest.js';
+import { fetchWithSessionRefresh } from "./apiRequest.js";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-const accountStorageKey = 'schoolSmisMockAccount';
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api";
+const accountStorageKey = "schoolSmisMockAccount";
 
 async function request(path, options = {}) {
   let response;
   try {
-    response = await fetchWithSessionRefresh(
-      `${apiBaseUrl}${path}`,
-      { credentials: 'include', ...options },
-    );
-  } catch (error) {
-    throw new Error('Cannot reach the school API. Start the API server and check its configuration.', {
-      cause: error,
+    response = await fetchWithSessionRefresh(`${apiBaseUrl}${path}`, {
+      credentials: "include",
+      ...options,
     });
+  } catch (error) {
+    throw new Error(
+      "Cannot reach the school API. Start the API server and check its configuration.",
+      {
+        cause: error,
+      },
+    );
   }
 
-  const contentType = response.headers.get('content-type') || '';
-  const result = contentType.includes('application/json')
+  const contentType = response.headers.get("content-type") || "";
+  const result = contentType.includes("application/json")
     ? await response.json()
     : null;
   if (!response.ok) {
     throw new Error(
-      result?.error?.message || `School API request failed with status ${response.status}.`,
+      result?.error?.message ||
+        `School API request failed with status ${response.status}.`,
     );
   }
   return result;
@@ -31,10 +35,10 @@ async function request(path, options = {}) {
 export function listSchools({
   page = 1,
   pageSize = 10,
-  search = '',
-  schoolType = 'all',
-  ownershipType = 'all',
-  sort = 'asc',
+  search = "",
+  schoolType = "all",
+  ownershipType = "all",
+  sort = "asc",
   isActive,
   signal,
 } = {}) {
@@ -46,22 +50,27 @@ export function listSchools({
     ownershipType,
     sort,
   });
-  if (typeof isActive === 'boolean') params.set('isActive', String(isActive));
+  if (typeof isActive === "boolean") params.set("isActive", String(isActive));
   return request(`/schools?${params}`, { signal });
 }
 
 export async function listSchoolBranches(schoolId, { signal } = {}) {
-  const result = await request(`/schools/${encodeURIComponent(schoolId)}/branches`, { signal });
+  const result = await request(
+    `/schools/${encodeURIComponent(schoolId)}/branches`,
+    { signal },
+  );
   return result.data.branches;
 }
 
 export async function getSchool(schoolId, { signal } = {}) {
-  const result = await request(`/schools/${encodeURIComponent(schoolId)}`, { signal });
+  const result = await request(`/schools/${encodeURIComponent(schoolId)}`, {
+    signal,
+  });
   return result.data;
 }
 
 export async function getCurrentSchool({ signal } = {}) {
-  const result = await request('/schools/current', { signal });
+  const result = await request("/schools/current", { signal });
   return result.data;
 }
 
@@ -74,7 +83,7 @@ export async function previewSchoolCode(schoolName, { signal } = {}) {
 export async function createSchool(school, documents = {}) {
   const formData = new FormData();
   formData.append(
-    'school',
+    "school",
     JSON.stringify({
       schoolCode: school.schoolCode,
       schoolName: school.schoolName,
@@ -89,6 +98,8 @@ export async function createSchool(school, documents = {}) {
       branches: school.branches,
       officialPhone: school.officialPhone,
       schoolEmail: school.schoolEmail,
+      ownerPassword: school.ownerPassword,
+      confirmOwnerPassword: school.confirmOwnerPassword,
       website: school.website,
       headOfficeAddress: school.headOfficeAddress,
       ownerships: school.ownerships,
@@ -98,11 +109,11 @@ export async function createSchool(school, documents = {}) {
   Object.entries(documents).forEach(([documentType, file]) => {
     if (file) formData.append(documentType, file);
   });
-  const result = await request('/onboarding/school/wizard', {
-    method: 'POST',
+  const result = await request("/onboarding/school/wizard", {
+    method: "POST",
     body: formData,
   });
-  return result.data.school;
+  return result.data;
 }
 
 export async function ensureSchoolApiRecord() {
@@ -113,8 +124,16 @@ export async function ensureSchoolApiRecord() {
   const schoolId = account.schoolId || account.school.id;
   if (schoolId) {
     const school = await getSchool(schoolId);
-    const updatedAccount = { ...account, schoolId, school, primaryAdmin: school.primaryAdmin };
-    window.sessionStorage.setItem(accountStorageKey, JSON.stringify(updatedAccount));
+    const updatedAccount = {
+      ...account,
+      schoolId,
+      school,
+      primaryAdmin: school.primaryAdmin,
+    };
+    window.sessionStorage.setItem(
+      accountStorageKey,
+      JSON.stringify(updatedAccount),
+    );
     return updatedAccount;
   }
 
@@ -124,11 +143,12 @@ export async function ensureSchoolApiRecord() {
     search: account.school.schoolCode,
   });
   const existing = match.data.find(
-    ({ schoolCode }) => schoolCode.toLowerCase() === account.school.schoolCode.toLowerCase(),
+    ({ schoolCode }) =>
+      schoolCode.toLowerCase() === account.school.schoolCode.toLowerCase(),
   );
   if (!existing) {
     throw new Error(
-      'This school profile is only saved in this browser. Complete onboarding with the required documents to register it in the API.',
+      "This school profile is only saved in this browser. Complete onboarding with the required documents to register it in the API.",
     );
   }
   const school = existing;
@@ -138,41 +158,53 @@ export async function ensureSchoolApiRecord() {
     school,
     primaryAdmin: school.primaryAdmin || account.primaryAdmin,
   };
-  window.sessionStorage.setItem(accountStorageKey, JSON.stringify(updatedAccount));
+  window.sessionStorage.setItem(
+    accountStorageKey,
+    JSON.stringify(updatedAccount),
+  );
   return updatedAccount;
 }
 
 export async function updateSchool(schoolId, school) {
   const result = await request(`/schools/${encodeURIComponent(schoolId)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(school),
   });
   return result.data;
 }
 
 export async function addSchoolBranch(schoolId, branch) {
-  const result = await request(`/schools/${encodeURIComponent(schoolId)}/branches`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(branch),
-  });
+  const result = await request(
+    `/schools/${encodeURIComponent(schoolId)}/branches`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(branch),
+    },
+  );
   return result.data;
 }
 
 export async function uploadSchoolLogo(schoolId, file) {
   const formData = new FormData();
-  formData.append('logo', file);
-  const result = await request(`/schools/${encodeURIComponent(schoolId)}/logo`, {
-    method: 'POST',
-    body: formData,
-  });
+  formData.append("logo", file);
+  const result = await request(
+    `/schools/${encodeURIComponent(schoolId)}/logo`,
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
   return result.data;
 }
 
 export async function removeSchoolLogo(schoolId) {
-  const result = await request(`/schools/${encodeURIComponent(schoolId)}/logo`, {
-    method: 'DELETE',
-  });
+  const result = await request(
+    `/schools/${encodeURIComponent(schoolId)}/logo`,
+    {
+      method: "DELETE",
+    },
+  );
   return result.data;
 }

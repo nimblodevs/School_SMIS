@@ -6,12 +6,6 @@ export const loginSchema = z
         password: z.string().min(10, 'Password must be at least 10 characters'),
     });
 
-export const registerSchema = z.object({
-    fullName: z.string().trim().min(2).max(160),
-    email: z.string().trim().toLowerCase().email('Invalid email address format').max(254),
-    password: z.string().min(10, 'Password must be at least 10 characters').max(128),
-});
-
 export const loginOtpSchema = z.object({
     challengeToken: z.string().min(32).max(128),
     otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),

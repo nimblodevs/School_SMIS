@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import {
+  notifyError,
+  notifyInfo,
+  notifySuccess,
+} from '../../lib/notifications.js';
 
 export function AuthToastListener() {
   const location = useLocation();
@@ -12,9 +16,9 @@ export function AuthToastListener() {
     if (!feedback?.message || lastFeedback.current === feedback) return;
     lastFeedback.current = feedback;
 
-    if (feedback.type === 'error') toast.error(feedback.message);
-    else if (feedback.type === 'info') toast.info(feedback.message);
-    else toast.success(feedback.message);
+    if (feedback.type === 'error') notifyError(feedback.message);
+    else if (feedback.type === 'info') notifyInfo(feedback.message);
+    else notifySuccess(feedback.message);
 
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,

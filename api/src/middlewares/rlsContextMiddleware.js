@@ -5,7 +5,6 @@ import {
 } from "../db/client.js";
 
 const PUBLIC_AUTH_PATHS = new Set([
-  "/api/v1/auth/register",
   "/api/v1/auth/login",
   "/api/v1/auth/verify-login-otp",
   "/api/v1/auth/resend-login-otp",

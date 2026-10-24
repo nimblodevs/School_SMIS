@@ -10,6 +10,7 @@ import { Button } from "../../../components/ui/Button.jsx";
 import { InputField } from "../../../components/ui/InputField.jsx";
 import { useAuth } from "../../../lib/useAuth.js";
 import { AuthLayout } from "../AuthLayout.jsx";
+import { LOGIN_OTP_EXPIRES_AT_KEY } from "../loginOtpExpiry.js";
 import { useAuthFeedback } from "../useAuthFeedback.js";
 
 export function LoginPage() {
@@ -52,6 +53,10 @@ export function LoginPage() {
                 window.sessionStorage.setItem(
                   "schoolSmisLoginChallenge",
                   result.data.challengeToken,
+                );
+                window.sessionStorage.setItem(
+                  LOGIN_OTP_EXPIRES_AT_KEY,
+                  String(Date.parse(result.data.expiresAt)),
                 );
                 navigate(
                   `/auth/verify-login-otp?email=${encodeURIComponent(email)}`,
@@ -124,11 +129,11 @@ export function LoginPage() {
       </p>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
         <Link
-          to="/auth/register"
+          to="/onboarding"
           className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-bold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-          Create an account
+          Set up a school
         </Link>
       </div>
     </AuthLayout>

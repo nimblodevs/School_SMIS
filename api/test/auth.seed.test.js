@@ -8,11 +8,11 @@ describe('authentication seed data', () => {
     const schools = buildSeedSchools();
     const users = buildSeedUsers('test-password-hash');
 
-    expect(schools).toHaveLength(19);
-    expect(users).toHaveLength(380);
-    expect(new Set(users.map(({ id }) => id)).size).toBe(380);
-    expect(new Set(users.map(({ email }) => email)).size).toBe(380);
-    expect(new Set(users.map(({ username }) => username)).size).toBe(380);
+    expect(schools).toHaveLength(6);
+    expect(users).toHaveLength(120);
+    expect(new Set(users.map(({ id }) => id)).size).toBe(120);
+    expect(new Set(users.map(({ email }) => email)).size).toBe(120);
+    expect(new Set(users.map(({ username }) => username)).size).toBe(120);
 
     const usersBySchool = new Map();
     users.forEach((user) => {

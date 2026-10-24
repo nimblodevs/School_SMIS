@@ -17,7 +17,7 @@ const defaultValues = {
   nearestLandmark: '',
 };
 
-export function AddBranchForm({ onAdd, onCancel, error }) {
+export function AddBranchForm({ onAdd, onCancel }) {
   const dialogRef = useRef(null);
   const {
     register,
@@ -105,15 +105,6 @@ export function AddBranchForm({ onAdd, onCancel, error }) {
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
-
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error"
-          >
-            {error}
-          </p>
-        ) : null}
 
         <InputField
           id="newBranchName"

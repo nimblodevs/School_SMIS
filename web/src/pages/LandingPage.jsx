@@ -194,7 +194,7 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-page">
-      <header className="relative z-10 border-b border-line-soft bg-white/85 backdrop-blur-xl">
+      <header className="relative z-10 border-b-0 bg-page">
         <nav
           aria-label="Main navigation"
           className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-5 px-5 sm:px-8 lg:px-10"
@@ -222,7 +222,7 @@ export function LandingPage() {
               Sign in
             </Link>
             <Link
-              to="/auth/register"
+              to="/onboarding"
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(26,107,69,0.75)] transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
             >
               Get started
@@ -270,7 +270,7 @@ export function LandingPage() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  to="/auth/register"
+                  to="/onboarding"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-white shadow-[0_12px_25px_-13px_rgba(26,107,69,0.85)] transition-all hover:-translate-y-0.5 hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
                 >
                   Get started for your school
@@ -355,7 +355,7 @@ export function LandingPage() {
                 and confirm everything is ready.
               </p>
               <Link
-                to="/auth/register"
+                to="/onboarding"
                 className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-deep px-5 text-sm font-semibold text-white transition-colors hover:bg-forest focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
               >
                 Start school setup
@@ -402,7 +402,7 @@ export function LandingPage() {
               Start building a clearer, more connected home for your school.
             </p>
             <Link
-              to="/auth/register"
+              to="/onboarding"
               className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-deep transition-colors hover:bg-mint focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none"
             >
               Get started
@@ -412,7 +412,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-line-soft bg-white px-5 py-6 sm:px-8 lg:px-10">
+      <footer className="border-t-0 bg-page px-5 py-6 sm:px-8 lg:px-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
           <Brand />
           <p className="text-center text-xs text-muted">
@@ -420,7 +420,7 @@ export function LandingPage() {
           </p>
           <div className="flex items-center gap-4 text-xs font-medium text-muted">
             <Link className="text-accent transition-colors hover:text-accent-dark" to="/auth/login">Sign in</Link>
-            <Link className="text-accent transition-colors hover:text-accent-dark" to="/auth/register">School setup</Link>
+            <Link className="text-accent transition-colors hover:text-accent-dark" to="/onboarding">School setup</Link>
           </div>
         </div>
       </footer>

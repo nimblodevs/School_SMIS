@@ -98,29 +98,59 @@ const submitLimiter = rateLimit({
   },
 });
 
+const publicOnboardingLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 3,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many school setup attempts. Try again in a few minutes.",
+    },
+  },
+});
+
+const schoolCodePreviewLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 100,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many school code requests. Try again shortly.",
+    },
+  },
+});
+
+router.get(
+  "/school-code",
+  schoolCodePreviewLimiter,
+  OnboardingController.schoolCode,
+);
+router.post(
+  "/school/wizard",
+  publicOnboardingLimiter,
+  parseWizardUpload,
+  OnboardingController.submitWizard,
+);
+
 router.use(authenticate);
 router.get(
   "/availability",
   authorizeRoles("ADMIN", "SUPER_ADMIN"),
   OnboardingController.availability,
 );
-router.get(
-  "/school-code",
-  authorizeRoles("ADMIN", "SUPER_ADMIN"),
-  OnboardingController.schoolCode,
-);
 router.post(
   "/school",
   authorizeRoles("ADMIN", "SUPER_ADMIN"),
   submitLimiter,
   OnboardingController.submit,
-);
-router.post(
-  "/school/wizard",
-  authorizeRoles("ADMIN", "SUPER_ADMIN"),
-  submitLimiter,
-  parseWizardUpload,
-  OnboardingController.submitWizard,
 );
 
 export default router;

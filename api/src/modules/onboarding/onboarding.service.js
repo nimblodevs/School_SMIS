@@ -12,9 +12,11 @@ import {
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
 import {
+  assertAuthenticationEmailConfigured,
   assertTemporaryCredentialsEmailConfigured,
   sendTemporaryCredentials,
 } from "../../shared/email.js";
+import { issueEmailVerificationCode } from "../auth/auth.service.js";
 import {
   deleteSchoolDocument,
   deleteSchoolLogo,
@@ -173,7 +175,7 @@ function safeOriginalName(file) {
 
 export class OnboardingService {
   static async previewSchoolCode(schoolName, actor) {
-    this.resolveActorScope(actor);
+    if (actor) this.resolveActorScope(actor);
     return generateSchoolCodePreview(getDatabase(), schoolName);
   }
 
@@ -399,7 +401,10 @@ export class OnboardingService {
     actor,
     { ipAddress, userAgent } = {},
   ) {
-    const scope = this.resolveActorScope(actor);
+    const isPublicOwner = !actor;
+    const scope = isPublicOwner
+      ? "PUBLIC_OWNER"
+      : this.resolveActorScope(actor);
     const slug = input.schoolSlug;
     const phone = normalizePhoneNumber(input.officialPhone);
     if (!isSlugFormat(slug)) {
@@ -418,19 +423,29 @@ export class OnboardingService {
     }
 
     validateWizardFiles(documents);
-    assertTemporaryCredentialsEmailConfigured();
+    if (isPublicOwner) assertAuthenticationEmailConfigured();
+    if (!isPublicOwner || input.ownerships.length > 1) {
+      assertTemporaryCredentialsEmailConfigured();
+    }
 
     const adminAccounts = await Promise.all(
-      input.ownerships.map(async (ownership) => {
-        const temporaryPassword = `SMIS-${input.schoolCode}-${randomBytes(12).toString("base64url")}`;
+      input.ownerships.map(async (ownership, index) => {
+        const isInitialOwner = isPublicOwner && index === 0;
+        const temporaryPassword = isInitialOwner
+          ? null
+          : `SMIS-${input.schoolCode}-${randomBytes(12).toString("base64url")}`;
         return {
           id: randomUUID(),
           email: ownership.schoolAdminEmail,
           fullName: ownership.schoolAdminName,
+          isInitialOwner,
           temporaryPassword,
-          passwordHash: await argon2.hash(temporaryPassword, {
-            type: argon2.argon2id,
-          }),
+          passwordHash: await argon2.hash(
+            isInitialOwner ? input.ownerPassword : temporaryPassword,
+            {
+              type: argon2.argon2id,
+            },
+          ),
         };
       }),
     );
@@ -574,7 +589,7 @@ export class OnboardingService {
               passwordHash: admin.passwordHash,
               role: "ADMIN",
               schoolId,
-              mustChangePassword: true,
+              mustChangePassword: !admin.isInitialOwner,
             })),
           )
           .onConflictDoNothing({ target: users.email })
@@ -661,7 +676,11 @@ export class OnboardingService {
     }
 
     try {
+      if (isPublicOwner) {
+        await issueEmailVerificationCode(adminAccounts[0]);
+      }
       for (const admin of adminAccounts) {
+        if (admin.isInitialOwner) continue;
         await sendTemporaryCredentials({
           to: admin.email,
           firstName: admin.fullName.split(/\s+/)[0],
@@ -675,13 +694,13 @@ export class OnboardingService {
         .set({ isActive: false, updatedAt: new Date() })
         .where(inArray(users.id, createdAdminIds));
       throw new BadRequestError(
-        "The school was created, but admin credentials could not be delivered. The new admin accounts have been deactivated; contact a platform administrator.",
+        "The school was created, but account email could not be delivered. The new admin accounts have been deactivated; contact support.",
         null,
         { cause: error },
       );
     }
 
-    const ownerLinked = scope === "OWNER";
+    const ownerLinked = scope === "OWNER" || isPublicOwner;
     const onboardingReference = buildOnboardingReference({
       id: school.id,
       schoolCode: school.schoolCode,
@@ -703,7 +722,7 @@ export class OnboardingService {
     };
     await recordAudit({
       action: "CREATE",
-      actorId: actor.id,
+      actorId: actor?.id ?? adminAccounts[0].id,
       schoolId: school.id,
       entityType: "School",
       entityId: school.id,
@@ -717,6 +736,7 @@ export class OnboardingService {
         ownerLinked,
         adminAccounts: adminAccounts.map(({ email }) => email),
         credentialsDelivered: true,
+        emailVerificationRequired: isPublicOwner,
       },
     });
 
@@ -725,6 +745,10 @@ export class OnboardingService {
       portalUrl: buildPortalUrl(slug),
       submittedAt: school.createdAt.toISOString(),
       ownerLinked,
+      requiresEmailVerification: isPublicOwner,
+      ...(isPublicOwner
+        ? { verificationEmail: adminAccounts[0].email }
+        : {}),
       school: responseSchool,
     };
   }

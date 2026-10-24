@@ -150,7 +150,7 @@ async function getChallenge(dbClient, conditions) {
   return challenge;
 }
 
-async function issueEmailVerificationCode(user) {
+export async function issueEmailVerificationCode(user) {
   const otp = String(randomInt(100000, 1000000));
   const expiresAt = new Date(Date.now() + env.LOGIN_OTP_MINUTES * 60000);
   const [challenge] = await db().transaction(async (tx) => {
@@ -215,31 +215,6 @@ async function registerFailedAttempt(
 }
 
 export class AuthService {
-  static async register({ fullName, email, password }) {
-    assertAuthenticationEmailConfigured();
-    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    let user;
-    try {
-      [user] = await db()
-        .insert(users)
-        .values({
-          id: randomUUID(),
-          fullName,
-          email,
-          passwordHash,
-        })
-        .returning();
-    } catch (error) {
-      if (error.code === "23505") {
-        throw new ConflictError("An account with this email already exists.");
-      }
-      throw error;
-    }
-
-    await issueEmailVerificationCode(user);
-    return { email: user.email };
-  }
-
   static async verifyEmail({ email, code }) {
     const now = new Date();
     const outcome = await db().transaction(async (tx) => {
@@ -618,7 +593,18 @@ export class AuthService {
         })
         .where(eq(users.id, user.id));
       const tokens = await this.issueTokens(user, { ipAddress, userAgent }, tx);
-      return { user, tokens };
+      const [school] = user.schoolId
+        ? await tx
+            .select({
+              id: schools.id,
+              name: schools.schoolName,
+              slug: schools.schoolSlug,
+            })
+            .from(schools)
+            .where(eq(schools.id, user.schoolId))
+            .limit(1)
+        : [];
+      return { user, school: school ?? null, tokens };
     });
     if (!result)
       throw new UnauthorizedError("Invalid or expired login verification code");
@@ -637,10 +623,12 @@ export class AuthService {
       requiresPasswordReset: result.user.mustChangePassword,
       user: {
         id: result.user.id,
+        fullName: result.user.fullName,
         email: result.user.email,
         username: result.user.username,
         role: result.user.role,
         schoolId: result.user.schoolId,
+        school: result.school,
       },
     };
   }
@@ -1339,6 +1327,17 @@ export class AuthService {
     if (!user.isActive)
       throw new UnauthorizedError("User account is deactivated");
     const tokens = await this.issueTokens(user, { ipAddress, userAgent });
+    const [school] = user.schoolId
+      ? await db()
+          .select({
+            id: schools.id,
+            name: schools.schoolName,
+            slug: schools.schoolSlug,
+          })
+          .from(schools)
+          .where(eq(schools.id, user.schoolId))
+          .limit(1)
+      : [];
     await recordAudit({
       action: "AUTH_LOGIN_SUCCESS",
       actorId: user.id,
@@ -1354,9 +1353,11 @@ export class AuthService {
       requiresPasswordReset: false,
       user: {
         id: user.id,
+        fullName: user.fullName,
         email: user.email,
         role: user.role,
         schoolId: user.schoolId,
+        school: school ?? null,
       },
     };
   }
@@ -1447,6 +1448,17 @@ export class AuthService {
       );
     }
     const tokens = await this.issueTokens(actor, { ipAddress, userAgent });
+    const [school] = actor.schoolId
+      ? await db()
+          .select({
+            id: schools.id,
+            name: schools.schoolName,
+            slug: schools.schoolSlug,
+          })
+          .from(schools)
+          .where(eq(schools.id, actor.schoolId))
+          .limit(1)
+      : [];
     await recordAudit({
       action: "IMPERSONATION_ENDED",
       actorId: actor.id,
@@ -1461,10 +1473,11 @@ export class AuthService {
       ...tokens,
       user: {
         id: actor.id,
-        email: actor.email,
         fullName: actor.fullName,
+        email: actor.email,
         role: actor.role,
         schoolId: actor.schoolId,
+        school: school ?? null,
       },
     };
   }
@@ -1520,6 +1533,7 @@ export class AuthService {
       : [];
     return {
       id: user.id,
+      fullName: user.fullName,
       email: user.email,
       phone: user.phone,
       role: user.role,

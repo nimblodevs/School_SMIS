@@ -85,7 +85,7 @@ export function createApp(options = {}) {
         }
         callback(new Error("Origin is not permitted by the API CORS policy."));
       },
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
       credentials: true,
       maxAge: 600,
@@ -143,7 +143,11 @@ export function createApp(options = {}) {
   });
 
   app.use((error, request, response, _next) => {
-    const logDetails = { err: error, method: request.method, path: request.path };
+    const logDetails = {
+      err: error,
+      method: request.method,
+      path: request.path,
+    };
     if (error instanceof AppError && error.statusCode < 500) {
       requestLogger.warn(logDetails, "API request rejected");
     } else {

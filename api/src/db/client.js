@@ -19,7 +19,7 @@ export function getDatabase() {
   }
 
   pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  database = drizzle(pool, { schema });
+  database = drizzle({ client: pool, schema });
   return database;
 }
 

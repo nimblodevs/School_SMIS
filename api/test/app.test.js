@@ -36,6 +36,16 @@ describe("application configuration", () => {
     expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 
+  it("allows cross-origin school profile PATCH requests", async () => {
+    const response = await request(createApp())
+      .options("/api/v1/schools/school-id")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "PATCH");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-methods"]).toContain("PATCH");
+  });
+
   it("does not mount the removed compatibility auth and school routes", async () => {
     const authResponse = await request(createApp())
       .post("/api/auth/login")
@@ -46,19 +56,25 @@ describe("application configuration", () => {
     expect(schoolsResponse.status).toBe(404);
   });
 
-  it("requires authentication for modular school onboarding", async () => {
+  it("requires authentication for availability and school submissions", async () => {
     const app = createApp();
-    const [response, codeResponse, wizardResponse] = await Promise.all([
+    const [response, submitResponse] = await Promise.all([
       request(app).get("/api/v1/onboarding/availability?slug=green-school"),
-      request(app).get("/api/v1/onboarding/school-code?name=Green%20School"),
-      request(app).post("/api/v1/onboarding/school/wizard"),
+      request(app).post("/api/v1/onboarding/school").send({}),
     ]);
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("UNAUTHORIZED");
-    expect(codeResponse.status).toBe(401);
-    expect(codeResponse.body.error.code).toBe("UNAUTHORIZED");
-    expect(wizardResponse.status).toBe(401);
-    expect(wizardResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(submitResponse.status).toBe(401);
+    expect(submitResponse.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("allows public onboarding validation without a pre-existing account", async () => {
+    const response = await request(createApp())
+      .post("/api/v1/onboarding/school/wizard")
+      .field("school", "{}");
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 });

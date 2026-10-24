@@ -99,7 +99,13 @@ export class OnboardingController {
           userAgent: req.headers["user-agent"],
         },
       );
-      return res.status(201).json({ success: true, data });
+      return res.status(201).json({
+        success: true,
+        message: data.requiresEmailVerification
+          ? "School setup is complete. Check your email to verify your admin account."
+          : "School setup is complete.",
+        data,
+      });
     } catch (error) {
       next(error);
     }

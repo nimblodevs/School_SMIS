@@ -41,7 +41,11 @@ const schoolInformationSchema = z.object({
     .trim()
     .min(1, "NEMIS number is required")
     .max(50, "NEMIS number must be 50 characters or fewer"),
-  schoolKraPin: optionalText(32, "KRA PIN"),
+  schoolKraPin: z
+    .string()
+    .trim()
+    .min(1, "KRA PIN is required")
+    .max(32, "KRA PIN must be 32 characters or fewer"),
   slug: z.preprocess(blankToUndefined, schoolSlugSchema.optional()),
   motto: z
     .string()
@@ -114,9 +118,9 @@ const wizardLocationSchema = z.object({
   subCounty: z.string().trim().max(120),
   ward: z.string().trim().max(120),
   area: z.string().trim().max(160),
-  latitude: z.string().trim().max(32).default(""),
-  longitude: z.string().trim().max(32).default(""),
-  nearestLandmark: z.string().trim().max(240).default(""),
+  latitude: z.string().trim().max(32),
+  longitude: z.string().trim().max(32),
+  nearestLandmark: z.string().trim().max(240),
 });
 
 const wizardBranchSchema = wizardLocationSchema.extend({
@@ -142,6 +146,9 @@ function validateWizardLocation(location, path, context) {
     ["subCounty", "Sub County is required"],
     ["ward", "Ward is required"],
     ["area", "Area is required"],
+    ["latitude", "Latitude is required"],
+    ["longitude", "Longitude is required"],
+    ["nearestLandmark", "Nearest landmark is required"],
   ].forEach(([field, message]) => {
     if (!location[field]) {
       context.addIssue({
@@ -153,8 +160,8 @@ function validateWizardLocation(location, path, context) {
   });
 
   [
-    ["latitude", -90, 90, "Latitude must be between -90 and 90"],
-    ["longitude", -180, 180, "Longitude must be between -180 and 180"],
+    ["latitude", -90, 90, "Enter a valid latitude between -90 and 90"],
+    ["longitude", -180, 180, "Enter a valid longitude between -180 and 180"],
   ].forEach(([field, minimum, maximum, message]) => {
     const value = location[field];
     if (
@@ -174,11 +181,18 @@ function validateWizardLocation(location, path, context) {
 
 export const schoolWizardSchema = z
   .object({
-    schoolCode: z.string().trim().regex(/^[A-Z0-9]{1,4}$/),
+    schoolCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Z0-9]{1,4}$/),
     schoolName: z.string().trim().min(2).max(200),
     schoolSlug: schoolSlugSchema,
     schoolNemisNo: z.string().trim().min(1).max(50),
-    schoolKraPin: optionalText(32, "KRA PIN"),
+    schoolKraPin: z
+      .string()
+      .trim()
+      .min(1, "KRA PIN is required")
+      .max(32, "KRA PIN must be 32 characters or fewer"),
     schoolMotto: z.string().trim().min(3).max(300),
     visionStatement: z.string().trim().min(10).max(3000),
     missionStatement: z.string().trim().min(10).max(3000),
@@ -192,19 +206,33 @@ export const schoolWizardSchema = z
       z.string().trim().url().max(500).optional(),
     ),
     headOfficeAddress: optionalText(500, "Head office address"),
+    ownerPassword: z
+      .string()
+      .min(10)
+      .max(128)
+      .regex(/[^A-Za-z0-9\s]/, "Include at least one symbol in your password."),
+    confirmOwnerPassword: z.string().min(10).max(128),
     ownerships: z.array(wizardOwnershipSchema).min(1).max(50),
     confirmedAccurate: z.literal(true),
   })
   .superRefine((school, context) => {
+    if (school.ownerPassword !== school.confirmOwnerPassword) {
+      context.addIssue({
+        code: "custom",
+        path: ["confirmOwnerPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+
     const adminEmails = school.ownerships.map(
-        ({ schoolAdminEmail }) => schoolAdminEmail,
+      ({ schoolAdminEmail }) => schoolAdminEmail,
     );
     if (new Set(adminEmails).size !== adminEmails.length) {
-        context.addIssue({
-            code: "custom",
-            path: ["ownerships"],
-            message: "Each school admin must have a unique email address.",
-        });
+      context.addIssue({
+        code: "custom",
+        path: ["ownerships"],
+        message: "Each school admin must have a unique email address.",
+      });
     }
 
     if (school.schoolType === "standalone") {

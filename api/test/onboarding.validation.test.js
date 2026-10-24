@@ -16,9 +16,9 @@ const standaloneSchool = {
     subCounty: "Demo Sub County",
     ward: "Demo Ward",
     area: "Demo Area",
-    latitude: "",
-    longitude: "",
-    nearestLandmark: "",
+    latitude: "-1.2921",
+    longitude: "36.8219",
+    nearestLandmark: "Demo Town Centre",
   },
   branches: [],
   officialPhone: "+254700000001",
@@ -34,12 +34,74 @@ const standaloneSchool = {
       alternativeMobile: "",
     },
   ],
+  ownerPassword: "DemoPassword123!",
+  confirmOwnerPassword: "DemoPassword123!",
   confirmedAccurate: true,
 };
 
 describe("full school onboarding validation", () => {
   it("accepts a valid standalone wizard submission", () => {
     expect(schoolWizardSchema.safeParse(standaloneSchool).success).toBe(true);
+  });
+
+  it("requires a KRA PIN", () => {
+    const result = schoolWizardSchema.safeParse({
+      ...standaloneSchool,
+      schoolKraPin: "",
+    });
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error.issues.some((issue) => issue.path[0] === "schoolKraPin"),
+    ).toBe(true);
+  });
+
+  it.each(["latitude", "longitude", "nearestLandmark"])(
+    "requires %s in the school location",
+    (field) => {
+      const result = schoolWizardSchema.safeParse({
+        ...standaloneSchool,
+        schoolLocation: {
+          ...standaloneSchool.schoolLocation,
+          [field]: "",
+        },
+      });
+
+      expect(result.success).toBe(false);
+      expect(
+        result.error.issues.some(
+          (issue) => issue.path.join(".") === `schoolLocation.${field}`,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it("requires coordinates and a landmark for every branch", () => {
+    const result = schoolWizardSchema.safeParse({
+      ...standaloneSchool,
+      schoolType: "multi-branch",
+      branches: [
+        {
+          name: "Demo Branch",
+          county: "Nairobi",
+          subCounty: "Demo Sub County",
+          ward: "Demo Ward",
+          area: "Demo Area",
+          latitude: "",
+          longitude: "",
+          nearestLandmark: "",
+        },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    for (const field of ["latitude", "longitude", "nearestLandmark"]) {
+      expect(
+        result.error.issues.some(
+          (issue) => issue.path.join(".") === `branches.0.${field}`,
+        ),
+      ).toBe(true);
+    }
   });
 
   it("requires a branch for multi-branch schools", () => {
@@ -66,6 +128,33 @@ describe("full school onboarding validation", () => {
       result.error.issues.some(
         (issue) => issue.path[0] === "confirmedAccurate",
       ),
+    ).toBe(true);
+  });
+
+  it("requires matching admin account passwords", () => {
+    const result = schoolWizardSchema.safeParse({
+      ...standaloneSchool,
+      confirmOwnerPassword: "DifferentPassword123!",
+    });
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error.issues.some(
+        (issue) => issue.path[0] === "confirmOwnerPassword",
+      ),
+    ).toBe(true);
+  });
+
+  it("requires the admin password to contain a symbol", () => {
+    const result = schoolWizardSchema.safeParse({
+      ...standaloneSchool,
+      ownerPassword: "DemoPassword123",
+      confirmOwnerPassword: "DemoPassword123",
+    });
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error.issues.some((issue) => issue.path[0] === "ownerPassword"),
     ).toBe(true);
   });
 

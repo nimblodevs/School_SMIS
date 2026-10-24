@@ -52,7 +52,6 @@ async function request(
 }
 
 export const authApi = {
-  register: (values) => request('/register', values),
   login: (values) => request('/login', values),
   verifyLoginOtp: (values) => request('/verify-login-otp', values),
   resendLoginOtp: (challengeToken) => request('/resend-login-otp', { challengeToken }),

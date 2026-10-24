@@ -7,7 +7,6 @@ import {
     resendCodeSchema,
     resendLoginOtpSchema,
     resetPasswordSchema,
-    registerSchema,
     verifyEmailSchema,
     changePasswordSchema,
     verifyOtpSchema,
@@ -51,23 +50,6 @@ function requestCookie(req, name) {
 }
 
 export class AuthController {
-    static async register(req, res, next) {
-        try {
-            const validation = registerSchema.safeParse(req.body);
-            if (!validation.success) {
-                throw new BadRequestError('Validation error', validation.error.format());
-            }
-            const result = await AuthService.register(validation.data);
-            return res.status(201).json({
-                success: true,
-                message: 'Check your email for a verification code.',
-                data: result,
-            });
-        } catch (error) {
-            next(error);
-        }
-    }
-
     static async login(req, res, next) {
         try {
             const validation = loginSchema.safeParse(req.body);

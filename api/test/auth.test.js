@@ -39,7 +39,7 @@ describe("authentication API", () => {
     expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 
-  it("validates registration and email verification requests on their routes", async () => {
+  it("has no separate registration endpoint and validates email verification requests", async () => {
     const app = createApp();
     const registration = await request(app)
       .post("/api/v1/auth/register")
@@ -48,8 +48,8 @@ describe("authentication API", () => {
       .post("/api/v1/auth/verify-email")
       .send({});
 
-    expect(registration.status).toBe(400);
-    expect(registration.body.error.code).toBe("BAD_REQUEST");
+    expect(registration.status).toBe(404);
+    expect(registration.body.error.code).toBe("NOT_FOUND");
     expect(verification.status).toBe(400);
     expect(verification.body.error.code).toBe("BAD_REQUEST");
   });

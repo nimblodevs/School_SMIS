@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useFieldArray, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useState } from "react";
+import { useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
   Building2,
@@ -16,29 +16,34 @@ import {
   School,
   ShieldCheck,
   UserRound,
-} from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Button } from '../components/ui/Button.jsx';
-import { InputField } from '../components/ui/InputField.jsx';
-import { FormTextarea } from '../components/onboarding/FormTextarea.jsx';
-import { getMockSchoolAccount, saveMockSchoolAccount } from '../lib/mockSchoolAccount.js';
+} from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "../components/ui/Button.jsx";
+import { InputField } from "../components/ui/InputField.jsx";
+import { FormTextarea } from "../components/onboarding/FormTextarea.jsx";
+import { useAuth } from "../lib/useAuth.js";
+import {
+  getMockSchoolAccount,
+  saveMockSchoolAccount,
+} from "../lib/mockSchoolAccount.js";
 import {
   getSchool,
   ensureSchoolApiRecord,
   removeSchoolLogo,
   updateSchool,
   uploadSchoolLogo,
-} from '../lib/schoolApi.js';
-import { onboardingSchema } from '../schemas/onboardingSchema.js';
+} from "../lib/schoolApi.js";
+import { notifyError, notifySuccess } from "../lib/notifications.js";
+import { schoolProfileSchema } from "../schemas/onboardingSchema.js";
 
 const emptyLocation = {
-  county: '',
-  subCounty: '',
-  ward: '',
-  area: '',
-  latitude: '',
-  longitude: '',
-  nearestLandmark: '',
+  county: "",
+  subCounty: "",
+  ward: "",
+  area: "",
+  latitude: "",
+  longitude: "",
+  nearestLandmark: "",
 };
 
 function getProfileValues(account) {
@@ -56,12 +61,17 @@ function getProfileValues(account) {
         ? school.ownerships
         : [
             {
-              ownershipType: firstOwnership.ownershipType || '',
-              schoolAdminName: admin.name || firstOwnership.schoolAdminName || '',
-              schoolAdminEmail: admin.email || firstOwnership.schoolAdminEmail || '',
-              schoolAdminMobile: admin.mobile || firstOwnership.schoolAdminMobile || '',
+              ownershipType: firstOwnership.ownershipType || "",
+              schoolAdminName:
+                admin.name || firstOwnership.schoolAdminName || "",
+              schoolAdminEmail:
+                admin.email || firstOwnership.schoolAdminEmail || "",
+              schoolAdminMobile:
+                admin.mobile || firstOwnership.schoolAdminMobile || "",
               alternativeMobile:
-                admin.alternativeMobile || firstOwnership.alternativeMobile || '',
+                admin.alternativeMobile ||
+                firstOwnership.alternativeMobile ||
+                "",
             },
           ],
   };
@@ -81,7 +91,9 @@ function ProfileSection({ id, title, description, icon: Icon, children }) {
         ) : null}
         <div>
           <h2 className="text-base font-semibold text-deep">{title}</h2>
-          {description ? <p className="mt-1 text-sm leading-5 text-muted">{description}</p> : null}
+          {description ? (
+            <p className="mt-1 text-sm leading-5 text-muted">{description}</p>
+          ) : null}
         </div>
       </div>
       {children}
@@ -91,13 +103,13 @@ function ProfileSection({ id, title, description, icon: Icon, children }) {
 
 function LocationFields({ prefix, errors, register }) {
   const fields = [
-    ['county', 'County', MapPinned, true],
-    ['subCounty', 'Sub County', MapPinned, true],
-    ['ward', 'Ward', MapPinned, true],
-    ['area', 'Area', MapPin, true],
-    ['latitude', 'Latitude (optional)', MapPin, false],
-    ['longitude', 'Longitude (optional)', MapPin, false],
-    ['nearestLandmark', 'Nearest Landmark (optional)', MapPin, false],
+    ["county", "County", MapPinned, true],
+    ["subCounty", "Sub County", MapPinned, true],
+    ["ward", "Ward", MapPinned, true],
+    ["area", "Area", MapPin, true],
+    ["latitude", "Latitude", MapPin, true],
+    ["longitude", "Longitude", MapPin, true],
+    ["nearestLandmark", "Nearest Landmark", MapPin, true],
   ];
 
   return (
@@ -105,16 +117,20 @@ function LocationFields({ prefix, errors, register }) {
       {fields.map(([name, label, icon, required]) => {
         const path = prefix ? `${prefix}.${name}` : `schoolLocation.${name}`;
         const fieldErrors = prefix
-          ? errors.branches?.[Number(prefix.split('.')[1])]?.[name]
+          ? errors.branches?.[Number(prefix.split(".")[1])]?.[name]
           : errors.schoolLocation?.[name];
 
         return (
           <InputField
             key={path}
-            id={`profile-${path.replaceAll('.', '-')}`}
+            id={`profile-${path.replaceAll(".", "-")}`}
             label={label}
             icon={icon}
-            inputMode={name === 'latitude' || name === 'longitude' ? 'decimal' : undefined}
+            inputMode={
+              name === "latitude" || name === "longitude"
+                ? "decimal"
+                : undefined
+            }
             error={fieldErrors?.message}
             registration={register(path)}
             required={required}
@@ -128,23 +144,28 @@ function LocationFields({ prefix, errors, register }) {
 
 export function SchoolProfilePage() {
   const [searchParams] = useSearchParams();
+  const user = useAuth((state) => state.user);
+  const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
   const [account, setAccount] = useState(() => getMockSchoolAccount());
-  const [saveError, setSaveError] = useState('');
-  const [loadError, setLoadError] = useState('');
-  const [loadedSchoolId, setLoadedSchoolId] = useState('');
-  const [logoError, setLogoError] = useState('');
+  const [loadError, setLoadError] = useState("");
+  const [loadedSchoolId, setLoadedSchoolId] = useState("");
+  const [logoError, setLogoError] = useState("");
   const [logoFile, setLogoFile] = useState(null);
   const [logoChanged, setLogoChanged] = useState(false);
   const [logoDataUrl, setLogoDataUrl] = useState(
     () =>
       getMockSchoolAccount()?.school?.logoUrl ||
       getMockSchoolAccount()?.school?.logoDataUrl ||
-      '',
+      "",
   );
-  const [saved, setSaved] = useState(false);
   const schoolId =
-    searchParams.get('schoolId') || account?.schoolId || account?.school?.id;
-  const loadingProfile = Boolean(schoolId && loadedSchoolId !== schoolId && !loadError);
+    searchParams.get("schoolId") ||
+    user?.schoolId ||
+    account?.schoolId ||
+    account?.school?.id;
+  const loadingProfile = Boolean(
+    schoolId && loadedSchoolId !== schoolId && !loadError,
+  );
   const {
     control,
     register,
@@ -152,16 +173,12 @@ export function SchoolProfilePage() {
     reset,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
-    resolver: zodResolver(onboardingSchema),
+    resolver: zodResolver(schoolProfileSchema),
     defaultValues: account?.school ? getProfileValues(account) : undefined,
-    mode: 'onBlur',
+    mode: "onBlur",
   });
-  const {
-    fields: branches,
-  } = useFieldArray({ control, name: 'branches' });
-  const {
-    fields: ownerships,
-  } = useFieldArray({ control, name: 'ownerships' });
+  const { fields: branches } = useFieldArray({ control, name: "branches" });
+  const { fields: ownerships } = useFieldArray({ control, name: "ownerships" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -169,7 +186,9 @@ export function SchoolProfilePage() {
       ? getSchool(schoolId, { signal: controller.signal })
       : ensureSchoolApiRecord().then((updatedAccount) => {
           if (!updatedAccount?.school) {
-            throw new Error('No school profile exists. Complete school onboarding first.');
+            throw new Error(
+              "No school profile exists. Complete school onboarding first.",
+            );
           }
           return updatedAccount.school;
         });
@@ -184,10 +203,13 @@ export function SchoolProfilePage() {
         saveMockSchoolAccount(updatedAccount);
         setAccount(updatedAccount);
         setLoadedSchoolId(school.id);
-        setLoadError('');
+        setLoadError("");
       })
       .catch((error) => {
-        if (error.name !== 'AbortError') setLoadError(error.message);
+        if (error.name !== "AbortError") {
+          setLoadError(error.message);
+          notifyError(error);
+        }
       });
     return () => controller.abort();
   }, [schoolId]);
@@ -198,26 +220,28 @@ export function SchoolProfilePage() {
 
   const onLogoSelected = (event) => {
     const file = event.target.files?.[0];
-    event.target.value = '';
+    event.target.value = "";
     if (!file) return;
 
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setLogoError('Choose a PNG, JPEG, or WebP image.');
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setLogoError("Choose a PNG, JPEG, or WebP image.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setLogoError('Logo image must be 2 MB or smaller.');
+      setLogoError("Logo image must be 2 MB or smaller.");
       return;
     }
 
-    setLogoError('');
-    setSaved(false);
+    setLogoError("");
     setLogoFile(file);
     setLogoChanged(true);
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        setLogoError('The selected logo could not be read. Please choose another image.');
+      if (typeof reader.result !== "string") {
+        setLogoError(
+          "The selected logo could not be read. Please choose another image.",
+        );
+        notifyError("The selected logo could not be read. Please choose another image.");
         setLogoFile(null);
         setLogoChanged(false);
         return;
@@ -225,7 +249,10 @@ export function SchoolProfilePage() {
       setLogoDataUrl(reader.result);
     };
     reader.onerror = () => {
-      setLogoError('The selected logo could not be read. Please choose another image.');
+      setLogoError(
+        "The selected logo could not be read. Please choose another image.",
+      );
+      notifyError("The selected logo could not be read. Please choose another image.");
       setLogoFile(null);
       setLogoChanged(false);
     };
@@ -233,19 +260,30 @@ export function SchoolProfilePage() {
   };
 
   const onSubmit = async (values) => {
-    setSaveError('');
-    setSaved(false);
     const primaryOwnership = values.ownerships[0];
     try {
       if (!schoolId) {
-        throw new Error('This school does not have an API record yet. Complete school onboarding first.');
+        throw new Error(
+          "This school does not have an API record yet. Complete school onboarding first.",
+        );
       }
-      const {
-        schoolName: _schoolName,
-        schoolCode: _schoolCode,
-        confirmedAccurate: _confirmedAccurate,
-        ...profileData
-      } = values;
+      const profileData = {
+        slug: values.schoolSlug,
+        motto: values.schoolMotto,
+        vision: values.visionStatement,
+        mission: values.missionStatement,
+        address: values.headOfficeAddress,
+        website: values.website,
+        schoolLocation: values.schoolLocation,
+        branches: values.branches,
+        ownerships: values.ownerships,
+        ...(isPlatformAdmin
+          ? {
+              phone: values.officialPhone,
+              email: values.schoolEmail,
+            }
+          : {}),
+      };
       let updatedSchool = await updateSchool(schoolId, profileData);
       if (logoChanged) {
         updatedSchool = logoFile
@@ -267,11 +305,11 @@ export function SchoolProfilePage() {
       setAccount(updatedAccount);
       setLogoFile(null);
       setLogoChanged(false);
-      setLogoDataUrl(updatedSchool.logoUrl || '');
-      setSaved(true);
-      setLogoError('');
+      setLogoDataUrl(updatedSchool.logoUrl || "");
+      setLogoError("");
+      notifySuccess("School profile updated.");
     } catch (error) {
-      setSaveError(error.message);
+      notifyError(error);
     }
   };
 
@@ -281,12 +319,17 @@ export function SchoolProfilePage() {
         <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-mint text-forest">
           <School aria-hidden="true" className="size-6" />
         </span>
-        <h1 className="mt-5 text-2xl font-semibold text-deep">No school profile yet</h1>
+        <h1 className="mt-5 text-2xl font-semibold text-deep">
+          No school profile yet
+        </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           Create a school profile to manage its details and contact information.
         </p>
         {loadError ? (
-          <p role="alert" className="mt-4 rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error">
+          <p
+            role="alert"
+            className="mt-4 rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error"
+          >
             {loadError}
           </p>
         ) : null}
@@ -305,23 +348,29 @@ export function SchoolProfilePage() {
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
-    .join('');
+    .join("");
   const locationsCount =
-    account.school.schoolType === 'multi-branch' ? branches.length : 1;
+    account.school.schoolType === "multi-branch" ? branches.length : 1;
   const displayedLogo = logoChanged
     ? logoDataUrl
-    : account.school.logoUrl || account.school.logoDataUrl || '';
+    : account.school.logoUrl || account.school.logoDataUrl || "";
   const hasUnsavedChanges = isDirty || logoChanged;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       {loadError ? (
-        <p role="alert" className="rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error">
+        <p
+          role="alert"
+          className="rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error"
+        >
           {loadError}
         </p>
       ) : null}
       {loadingProfile ? (
-        <p role="status" className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted">
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted"
+        >
           Loading school profile…
         </p>
       ) : null}
@@ -331,14 +380,18 @@ export function SchoolProfilePage() {
           className="pointer-events-none absolute inset-0 -z-10 opacity-80"
           style={{
             background:
-              'radial-gradient(circle at 85% 10%, rgba(102,190,137,0.34), transparent 35%), radial-gradient(circle at 12% 110%, rgba(232,244,238,0.12), transparent 40%)',
+              "radial-gradient(circle at 85% 10%, rgba(102,190,137,0.34), transparent 35%), radial-gradient(circle at 12% 110%, rgba(232,244,238,0.12), transparent 40%)",
           }}
         />
         <div className="flex flex-col gap-7 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex items-start gap-4 sm:gap-5">
             <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-semibold tracking-tight text-mint-strong shadow-inner sm:size-20 sm:rounded-3xl sm:text-3xl">
               {displayedLogo ? (
-                <img src={displayedLogo} alt={`${account.school.schoolName} logo`} className="size-full bg-white object-contain p-1" />
+                <img
+                  src={displayedLogo}
+                  alt={`${account.school.schoolName} logo`}
+                  className="size-full bg-white object-contain p-1"
+                />
               ) : (
                 initials || <School aria-hidden="true" className="size-8" />
               )}
@@ -352,18 +405,23 @@ export function SchoolProfilePage() {
                 School directory
               </Link>
               <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-mint-strong">
-                School profile
+                Update school
               </p>
               <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight sm:text-3xl">
                 {account.school.schoolName}
               </h1>
               <p className="mt-2 max-w-xl text-sm italic text-white/70">
-                {account.school.schoolMotto || 'Your school, your story.'}
+                {account.school.schoolMotto || "Your school, your story."}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-white/85">
-                  <ShieldCheck aria-hidden="true" className="size-3.5 text-mint-strong" />
-                  {account.school.schoolType === 'multi-branch' ? 'Multi-branch school' : 'Standalone school'}
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="size-3.5 text-mint-strong"
+                  />
+                  {account.school.schoolType === "multi-branch"
+                    ? "Multi-branch school"
+                    : "Standalone school"}
                 </span>
                 <span className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-white/85">
                   Code · {account.school.schoolCode}
@@ -381,45 +439,68 @@ export function SchoolProfilePage() {
               </a>
             ) : null}
             <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                Locations
-              </p>
-              <p className="mt-2 text-2xl font-semibold">{locationsCount}</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
+                  Locations
+                </p>
+                <p className="mt-2 text-2xl font-semibold">{locationsCount}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
+                  School email
+                </p>
+                <p className="mt-2 truncate text-sm font-semibold">
+                  {account.school.schoolEmail || "Not provided"}
+                </p>
+              </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                School email
-              </p>
-              <p className="mt-2 truncate text-sm font-semibold">
-                {account.school.schoolEmail || 'Not provided'}
-              </p>
-            </div>
-          </div>
           </div>
         </div>
       </section>
 
       <div className="grid items-start gap-5 lg:grid-cols-[210px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-[20.125rem]">
-          <nav aria-label="School profile sections" className="rounded-2xl border border-line bg-white p-3 shadow-sm">
+          <nav
+            aria-label="School profile sections"
+            className="rounded-2xl border border-line bg-white p-3 shadow-sm"
+          >
             <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.15em] text-muted">
               Profile details
             </p>
-            <a href="#school-information" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent">
-              <School aria-hidden="true" className="size-4 text-forest" /> School information
+            <a
+              href="#school-information"
+              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
+            >
+              <School aria-hidden="true" className="size-4 text-forest" />{" "}
+              School information
             </a>
-            <a href="#school-locations" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent">
-              <MapPin aria-hidden="true" className="size-4 text-forest" /> Locations
+            <a
+              href="#school-locations"
+              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
+            >
+              <MapPin aria-hidden="true" className="size-4 text-forest" />{" "}
+              Locations
             </a>
-            <a href="#school-documents" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent">
-              <FileCheck2 aria-hidden="true" className="size-4 text-forest" /> Documents
+            <a
+              href="#school-documents"
+              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
+            >
+              <FileCheck2 aria-hidden="true" className="size-4 text-forest" />{" "}
+              Documents
             </a>
-            <a href="#school-contact" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent">
-              <Phone aria-hidden="true" className="size-4 text-forest" /> Contact
+            <a
+              href="#school-contact"
+              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
+            >
+              <Phone aria-hidden="true" className="size-4 text-forest" />{" "}
+              Contact
             </a>
-            <a href="#school-admin" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent">
-              <UserRound aria-hidden="true" className="size-4 text-forest" /> Ownership &amp; admin
+            <a
+              href="#school-admin"
+              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
+            >
+              <UserRound aria-hidden="true" className="size-4 text-forest" />{" "}
+              Ownership &amp; admin
             </a>
             <div className="mt-3 border-t border-line pt-3">
               <p className="px-3 text-[11px] leading-5 text-muted">
@@ -429,309 +510,390 @@ export function SchoolProfilePage() {
           </nav>
         </aside>
 
-        <form className="min-w-0 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <ProfileSection
-          id="school-information"
-          title="School information"
-          description="Basic identity and public-facing details."
-          icon={School}
+        <form
+          className="min-w-0 space-y-5"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
         >
-          <div className="flex flex-col items-center gap-2 sm:col-span-2">
-            <label
-              htmlFor="profile-logo-upload"
-              title={displayedLogo ? 'Click to change school logo' : 'Click to upload school logo'}
-              className="grid size-24 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-dashed border-line bg-page text-muted transition hover:border-forest hover:text-forest focus-within:ring-4 focus-within:ring-mint"
-            >
-              {displayedLogo ? (
-                <img src={displayedLogo} alt="School logo preview" className="size-full object-cover" />
-              ) : (
-                <Image aria-hidden="true" className="size-8" />
-              )}
-              <input
-                id="profile-logo-upload"
-                aria-label="Choose school logo"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={onLogoSelected}
-                className="sr-only"
-              />
-            </label>
-            {logoError ? (
-              <p role="alert" className="text-xs font-medium text-error">{logoError}</p>
-            ) : null}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <input type="hidden" {...register('schoolName')} />
-            <input type="hidden" {...register('schoolCode')} />
-            <div className="rounded-xl border border-line bg-page/60 p-4">
-              <p className="text-[11px] font-semibold text-muted">School name</p>
-              <p className="mt-1 text-sm font-semibold text-deep">{account.school.schoolName}</p>
-              <p className="mt-1 text-[11px] text-muted">Contact support to change the school name.</p>
-            </div>
-            <div className="rounded-xl border border-line bg-page/60 p-4">
-              <p className="text-[11px] font-semibold text-muted">School code</p>
-              <p className="mt-1 text-sm font-semibold text-deep">{account.school.schoolCode}</p>
-              <p className="mt-1 text-[11px] text-muted">School codes cannot be changed by admins.</p>
-            </div>
-            <InputField
-              id="profile-schoolSlug"
-              label="School slug"
-              icon={Building2}
-              error={errors.schoolSlug?.message}
-              registration={register('schoolSlug')}
-              required
-            />
-            <InputField
-              id="profile-schoolMotto"
-              label="School motto"
-              icon={Quote}
-              error={errors.schoolMotto?.message}
-              registration={register('schoolMotto')}
-              required
-            />
-          </div>
-          <FormTextarea
-            id="profile-visionStatement"
-            label="Vision statement"
-            rows={3}
-            error={errors.visionStatement?.message}
-            registration={register('visionStatement')}
-          />
-          <FormTextarea
-            id="profile-missionStatement"
-            label="Mission statement"
-            rows={3}
-            error={errors.missionStatement?.message}
-            registration={register('missionStatement')}
-          />
-        </ProfileSection>
-
-        <ProfileSection
-          id="school-locations"
-          title="School locations"
-          description="Edit location details for the school and its branches."
-          icon={MapPinned}
-        >
-          {account.school.schoolType === 'multi-branch' ? (
-            <div className="space-y-5">
-              {branches.map((branch, index) => (
-                <section key={branch.id} className="space-y-4 rounded-2xl border border-line bg-page/60 p-4 sm:p-5">
-                  <h3 className="text-sm font-semibold text-deep">Branch {index + 1}</h3>
-                  <InputField
-                    id={`profile-branch-${index}-name`}
-                    label="Branch name"
-                    icon={Building2}
-                    error={errors.branches?.[index]?.name?.message}
-                    registration={register(`branches.${index}.name`)}
-                    required
-                  />
-                  <LocationFields prefix={`branches.${index}`} errors={errors} register={register} />
-                </section>
-              ))}
-            </div>
-          ) : (
-            <LocationFields errors={errors} register={register} />
-          )}
-          {errors.branches?.message ? (
-            <p role="alert" className="text-xs font-medium text-error">{errors.branches.message}</p>
-          ) : null}
-        </ProfileSection>
-
-        <ProfileSection
-          id="school-documents"
-          title="School documents"
-          description="Documents submitted during school onboarding."
-          icon={FileCheck2}
-        >
-          {account.school.documents?.length ? (
-            <div className="divide-y divide-line rounded-2xl border border-line bg-page/50 px-4">
-              {account.school.documents.map((document) => (
-                <div
-                  key={document.id}
-                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-deep">{document.label}</p>
-                    <p className="mt-1 truncate text-xs text-muted">{document.originalName}</p>
-                  </div>
-                  <a
-                    href={document.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-                  >
-                    View document
-                  </a>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-line bg-page/50 px-4 py-6 text-center text-sm text-muted">
-              No documents have been uploaded for this school.
-            </p>
-          )}
-        </ProfileSection>
-
-        <ProfileSection
-          id="school-contact"
-          title="Contact information"
-          description="Public channels and head office details."
-          icon={Phone}
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <InputField
-              id="profile-officialPhone"
-              label="Official phone number"
-              icon={Phone}
-              type="tel"
-              error={errors.officialPhone?.message}
-              registration={register('officialPhone')}
-              required
-            />
-            <InputField
-              id="profile-schoolEmail"
-              label="School email"
-              icon={Mail}
-              type="email"
-              error={errors.schoolEmail?.message}
-              registration={register('schoolEmail')}
-              required
-            />
-          </div>
-          <InputField
-            id="profile-website"
-            label="Website (optional)"
-            icon={Globe}
-            type="url"
-            error={errors.website?.message}
-            registration={register('website')}
-          />
-          {account.school.schoolType === 'multi-branch' ? (
-            <InputField
-              id="profile-headOfficeAddress"
-              label="Head office address (optional)"
-              icon={MapPin}
-              error={errors.headOfficeAddress?.message}
-              registration={register('headOfficeAddress')}
-            />
-          ) : null}
-        </ProfileSection>
-
-        <ProfileSection
-          id="school-admin"
-          title="Ownership and school admin"
-          description="The first admin listed remains the primary administrator for this school workspace."
-          icon={UserRound}
-        >
-          {ownerships.map((ownership, index) => {
-            const prefix = `ownerships.${index}`;
-            const ownerErrors = errors.ownerships?.[index];
-
-            return (
-              <section key={ownership.id} className="space-y-4 rounded-2xl border border-line bg-page/60 p-4 sm:p-5">
-                <h3 className="text-sm font-semibold text-deep">
-                  {index === 0 ? 'Primary school admin' : `Owner / admin ${index + 1}`}
-                </h3>
-                <div className="space-y-1.5">
-                  <label htmlFor={`profile-ownershipType-${index}`} className="block text-xs font-semibold text-deep">
-                    Ownership type
-                  </label>
-                  <select
-                    id={`profile-ownershipType-${index}`}
-                    {...register(`${prefix}.ownershipType`)}
-                    aria-invalid={Boolean(ownerErrors?.ownershipType)}
-                    className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none focus:border-forest focus:ring-4 focus:ring-mint"
-                  >
-                    <option value="">Select ownership type</option>
-                    <option value="public">Public</option>
-                    <option value="private">Private</option>
-                  </select>
-                  {ownerErrors?.ownershipType?.message ? (
-                    <p role="alert" className="text-xs font-medium text-error">{ownerErrors.ownershipType.message}</p>
-                  ) : null}
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <InputField
-                    id={`profile-admin-name-${index}`}
-                    label="Admin name"
-                    icon={UserRound}
-                    error={ownerErrors?.schoolAdminName?.message}
-                    registration={register(`${prefix}.schoolAdminName`)}
-                    required
-                  />
-                  <InputField
-                    id={`profile-admin-email-${index}`}
-                    label="Admin email"
-                    icon={Mail}
-                    type="email"
-                    error={ownerErrors?.schoolAdminEmail?.message}
-                    registration={register(`${prefix}.schoolAdminEmail`)}
-                    required
-                  />
-                  <InputField
-                    id={`profile-admin-mobile-${index}`}
-                    label="Admin mobile"
-                    icon={Phone}
-                    type="tel"
-                    error={ownerErrors?.schoolAdminMobile?.message}
-                    registration={register(`${prefix}.schoolAdminMobile`)}
-                    required
-                  />
-                  <InputField
-                    id={`profile-admin-alt-mobile-${index}`}
-                    label="Alternative mobile (optional)"
-                    icon={Phone}
-                    type="tel"
-                    error={ownerErrors?.alternativeMobile?.message}
-                    registration={register(`${prefix}.alternativeMobile`)}
-                  />
-                </div>
-              </section>
-            );
-          })}
-          {errors.ownerships?.message ? (
-            <p role="alert" className="text-xs font-medium text-error">{errors.ownerships.message}</p>
-          ) : null}
-        </ProfileSection>
-
-        {saveError ? (
-          <p role="alert" className="rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error">
-            {saveError}
-          </p>
-        ) : null}
-        {saved ? (
-          <p role="status" className="rounded-xl border border-success/30 bg-mint/40 px-4 py-3 text-sm font-medium text-forest">
-            School profile updated.
-          </p>
-        ) : null}
-        <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_15px_45px_-25px_rgba(13,47,34,0.45)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-4">
-          <p className="px-1 text-xs text-muted">
-            {hasUnsavedChanges ? 'You have unsaved changes.' : saved ? 'All changes saved.' : 'Profile is up to date.'}
-          </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!hasUnsavedChanges || isSubmitting}
-            onClick={() => {
-              reset(getProfileValues(account));
-              setLogoDataUrl(account.school.logoUrl || account.school.logoDataUrl || '');
-              setLogoFile(null);
-              setLogoChanged(false);
-              setSaveError('');
-              setLogoError('');
-              setSaved(false);
-            }}
+          <ProfileSection
+            id="school-information"
+            title="School information"
+            description="Basic identity and public-facing details."
+            icon={School}
           >
-            Discard changes
-          </Button>
-          <Button type="submit" disabled={!hasUnsavedChanges || isSubmitting}>
-            <Save aria-hidden="true" className="size-4" />
-            {isSubmitting ? 'Saving…' : 'Save profile'}
-          </Button>
+            <div className="flex flex-col items-center gap-2 sm:col-span-2">
+              <label
+                htmlFor="profile-logo-upload"
+                title={
+                  displayedLogo
+                    ? "Click to change school logo"
+                    : "Click to upload school logo"
+                }
+                className="grid size-24 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-dashed border-line bg-page text-muted transition hover:border-forest hover:text-forest focus-within:ring-4 focus-within:ring-mint"
+              >
+                {displayedLogo ? (
+                  <img
+                    src={displayedLogo}
+                    alt="School logo preview"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <Image aria-hidden="true" className="size-8" />
+                )}
+                <input
+                  id="profile-logo-upload"
+                  aria-label="Choose school logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={onLogoSelected}
+                  className="sr-only"
+                />
+              </label>
+              {logoError ? (
+                <p role="alert" className="text-xs font-medium text-error">
+                  {logoError}
+                </p>
+              ) : null}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <input type="hidden" {...register("schoolName")} />
+              <input type="hidden" {...register("schoolCode")} />
+              <div className="rounded-xl border border-line bg-page/60 p-4">
+                <p className="text-[11px] font-semibold text-muted">
+                  School name
+                </p>
+                <p className="mt-1 text-sm font-semibold text-deep">
+                  {account.school.schoolName}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Contact support to change the school name.
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-page/60 p-4">
+                <p className="text-[11px] font-semibold text-muted">
+                  School code
+                </p>
+                <p className="mt-1 text-sm font-semibold text-deep">
+                  {account.school.schoolCode}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  School codes cannot be changed by admins.
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-page/60 p-4">
+                <p className="text-[11px] font-semibold text-muted">
+                  NEMIS number
+                </p>
+                <p className="mt-1 text-sm font-semibold text-deep">
+                  {account.school.schoolNemisNo || "Not provided"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-page/60 p-4">
+                <p className="text-[11px] font-semibold text-muted">KRA PIN</p>
+                <p className="mt-1 text-sm font-semibold text-deep">
+                  {account.school.schoolKraPin || "Not provided"}
+                </p>
+              </div>
+              <InputField
+                id="profile-schoolSlug"
+                label="School slug"
+                icon={Building2}
+                error={errors.schoolSlug?.message}
+                registration={register("schoolSlug")}
+                readOnly={!isPlatformAdmin}
+                required
+              />
+              <InputField
+                id="profile-schoolMotto"
+                label="School motto"
+                icon={Quote}
+                error={errors.schoolMotto?.message}
+                registration={register("schoolMotto")}
+                required
+              />
+            </div>
+            <FormTextarea
+              id="profile-visionStatement"
+              label="Vision statement"
+              rows={3}
+              error={errors.visionStatement?.message}
+              registration={register("visionStatement")}
+            />
+            <FormTextarea
+              id="profile-missionStatement"
+              label="Mission statement"
+              rows={3}
+              error={errors.missionStatement?.message}
+              registration={register("missionStatement")}
+            />
+          </ProfileSection>
+
+          <ProfileSection
+            id="school-locations"
+            title={
+              account.school.schoolType === "multi-branch"
+                ? "School branches"
+                : "School location"
+            }
+            description={
+              account.school.schoolType === "multi-branch"
+                ? "Edit location details for each school branch."
+                : "Edit the registered location for this school."
+            }
+            icon={MapPinned}
+          >
+            {account.school.schoolType === "multi-branch" ? (
+              <div className="space-y-5">
+                {branches.map((branch, index) => (
+                  <section
+                    key={branch.id}
+                    className="space-y-4 rounded-2xl border border-line bg-page/60 p-4 sm:p-5"
+                  >
+                    <h3 className="text-sm font-semibold text-deep">
+                      Branch {index + 1}
+                    </h3>
+                    <InputField
+                      id={`profile-branch-${index}-name`}
+                      label="Branch name"
+                      icon={Building2}
+                      error={errors.branches?.[index]?.name?.message}
+                      registration={register(`branches.${index}.name`)}
+                      required
+                    />
+                    <LocationFields
+                      prefix={`branches.${index}`}
+                      errors={errors}
+                      register={register}
+                    />
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <section className="space-y-4 rounded-2xl border border-line bg-page/60 p-4 sm:p-5">
+                <h3 className="text-sm font-semibold text-deep">
+                  School location
+                </h3>
+                <LocationFields errors={errors} register={register} />
+              </section>
+            )}
+            {errors.branches?.message ? (
+              <p role="alert" className="text-xs font-medium text-error">
+                {errors.branches.message}
+              </p>
+            ) : null}
+          </ProfileSection>
+
+          <ProfileSection
+            id="school-documents"
+            title="School documents"
+            description="Documents submitted during school onboarding."
+            icon={FileCheck2}
+          >
+            {account.school.documents?.length ? (
+              <div className="divide-y divide-line rounded-2xl border border-line bg-page/50 px-4">
+                {account.school.documents.map((document) => (
+                  <div
+                    key={document.id}
+                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-deep">
+                        {document.label}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-muted">
+                        {document.originalName}
+                      </p>
+                    </div>
+                    <a
+                      href={document.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                    >
+                      View document
+                    </a>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-dashed border-line bg-page/50 px-4 py-6 text-center text-sm text-muted">
+                No documents have been uploaded for this school.
+              </p>
+            )}
+          </ProfileSection>
+
+          <ProfileSection
+            id="school-contact"
+            title="Contact information"
+            description="Public channels and head office details."
+            icon={Phone}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <InputField
+                id="profile-officialPhone"
+                label="Official phone number"
+                icon={Phone}
+                type="tel"
+                error={errors.officialPhone?.message}
+                registration={register("officialPhone")}
+                readOnly={!isPlatformAdmin}
+                required
+              />
+              <InputField
+                id="profile-schoolEmail"
+                label="School email"
+                icon={Mail}
+                type="email"
+                error={errors.schoolEmail?.message}
+                registration={register("schoolEmail")}
+                readOnly={!isPlatformAdmin}
+                required
+              />
+            </div>
+            <InputField
+              id="profile-website"
+              label="Website (optional)"
+              icon={Globe}
+              type="url"
+              error={errors.website?.message}
+              registration={register("website")}
+            />
+            {account.school.schoolType === "multi-branch" ? (
+              <InputField
+                id="profile-headOfficeAddress"
+                label="Head office address (optional)"
+                icon={MapPin}
+                error={errors.headOfficeAddress?.message}
+                registration={register("headOfficeAddress")}
+              />
+            ) : null}
+          </ProfileSection>
+
+          <ProfileSection
+            id="school-admin"
+            title="Ownership and school admin"
+            description="The first admin listed remains the primary administrator for this school workspace."
+            icon={UserRound}
+          >
+            {ownerships.map((ownership, index) => {
+              const prefix = `ownerships.${index}`;
+              const ownerErrors = errors.ownerships?.[index];
+
+              return (
+                <section
+                  key={ownership.id}
+                  className="space-y-4 rounded-2xl border border-line bg-page/60 p-4 sm:p-5"
+                >
+                  <h3 className="text-sm font-semibold text-deep">
+                    {index === 0
+                      ? "Primary school admin"
+                      : `Owner / admin ${index + 1}`}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor={`profile-ownershipType-${index}`}
+                      className="block text-xs font-semibold text-deep"
+                    >
+                      Ownership type
+                    </label>
+                    <select
+                      id={`profile-ownershipType-${index}`}
+                      {...register(`${prefix}.ownershipType`)}
+                      aria-invalid={Boolean(ownerErrors?.ownershipType)}
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none focus:border-forest focus:ring-4 focus:ring-mint"
+                    >
+                      <option value="">Select ownership type</option>
+                      <option value="public">Public</option>
+                      <option value="private">Private</option>
+                    </select>
+                    {ownerErrors?.ownershipType?.message ? (
+                      <p
+                        role="alert"
+                        className="text-xs font-medium text-error"
+                      >
+                        {ownerErrors.ownershipType.message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <InputField
+                      id={`profile-admin-name-${index}`}
+                      label="Admin name"
+                      icon={UserRound}
+                      error={ownerErrors?.schoolAdminName?.message}
+                      registration={register(`${prefix}.schoolAdminName`)}
+                      required
+                    />
+                    <InputField
+                      id={`profile-admin-email-${index}`}
+                      label="Admin email"
+                      icon={Mail}
+                      type="email"
+                      error={ownerErrors?.schoolAdminEmail?.message}
+                      registration={register(`${prefix}.schoolAdminEmail`)}
+                      required
+                    />
+                    <InputField
+                      id={`profile-admin-mobile-${index}`}
+                      label="Admin mobile"
+                      icon={Phone}
+                      type="tel"
+                      error={ownerErrors?.schoolAdminMobile?.message}
+                      registration={register(`${prefix}.schoolAdminMobile`)}
+                      required
+                    />
+                    <InputField
+                      id={`profile-admin-alt-mobile-${index}`}
+                      label="Alternative mobile (optional)"
+                      icon={Phone}
+                      type="tel"
+                      error={ownerErrors?.alternativeMobile?.message}
+                      registration={register(`${prefix}.alternativeMobile`)}
+                    />
+                  </div>
+                </section>
+              );
+            })}
+            {errors.ownerships?.message ? (
+              <p role="alert" className="text-xs font-medium text-error">
+                {errors.ownerships.message}
+              </p>
+            ) : null}
+          </ProfileSection>
+
+          <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_15px_45px_-25px_rgba(13,47,34,0.45)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-4">
+            {hasUnsavedChanges ? (
+              <p className="px-1 text-xs text-muted">
+                You have unsaved changes.
+              </p>
+            ) : null}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!hasUnsavedChanges || isSubmitting}
+                onClick={() => {
+                  reset(getProfileValues(account));
+                  setLogoDataUrl(
+                    account.school.logoUrl || account.school.logoDataUrl || "",
+                  );
+                  setLogoFile(null);
+                  setLogoChanged(false);
+                  setLogoError("");
+                }}
+              >
+                Discard changes
+              </Button>
+              <Button
+                type="submit"
+                disabled={!hasUnsavedChanges || isSubmitting}
+              >
+                <Save aria-hidden="true" className="size-4" />
+                {isSubmitting ? "Saving…" : "Save profile"}
+              </Button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
       </div>
     </div>
   );

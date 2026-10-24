@@ -71,7 +71,6 @@ const resendIpLimiter = rateLimit({
 });
 
 // Public routes
-router.post('/register', authIpLimiter, loginIdentifierLimiter, AuthController.register);
 router.post('/login', authIpLimiter, loginIdentifierLimiter, AuthController.login);
 router.post('/verify-login-otp', authIpLimiter, otpUserLimiter, AuthController.verifyLoginOtp);
 router.post('/resend-login-otp', authIpLimiter, resendIpLimiter, otpUserLimiter, AuthController.resendLoginOtp);

@@ -129,3 +129,16 @@ export async function getSchoolLogoUrl(key) {
     { expiresIn: 3600 },
   );
 }
+
+export async function getSchoolDocumentUrl(key) {
+  if (!key) return null;
+  const config = getStorageConfig();
+  return getSignedUrl(
+    getClient(config),
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+    }),
+    { expiresIn: 3600 },
+  );
+}

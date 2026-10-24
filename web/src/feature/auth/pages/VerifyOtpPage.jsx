@@ -49,7 +49,7 @@ export function VerifyOtpPage() {
             ).trim();
             if (!submittedEmail) {
               setError(
-                "Your verification session is missing an email address. Return to sign in or registration and try again.",
+                "Your verification session is missing an email address. Return to school onboarding and try again.",
               );
               return;
             }
