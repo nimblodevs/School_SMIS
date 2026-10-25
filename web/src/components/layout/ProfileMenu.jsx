@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   BadgeCheck,
   ChevronDown,
@@ -12,42 +13,34 @@ import { useAuth } from "../../lib/useAuth.js";
 import { notifyError } from "../../lib/notifications.js";
 import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
 import { getCurrentSchool } from "../../lib/schoolApi.js";
+import { formatSchoolName } from "../../lib/formatSchoolName.js";
+import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 
 export function ProfileMenu({ signedIn }) {
   const navigate = useNavigate();
   const logout = useAuth((state) => state.logout);
   const [isOpen, setIsOpen] = useState(false);
-  const [loadedSchoolLogo, setLoadedSchoolLogo] = useState(null);
+  const [failedLogoUrl, setFailedLogoUrl] = useState("");
   const user = signedIn?.user;
   const isSchoolAdmin = signedIn?.isSchoolAdmin;
+  const schoolQuery = useQuery({
+    queryKey: schoolQueryKeys.current(user?.schoolId),
+    queryFn: () => getCurrentSchool(),
+    enabled: Boolean(isOpen && isSchoolAdmin && user?.schoolId),
+  });
   const cachedSchool = getMockSchoolAccount();
   const schoolLogo =
-    loadedSchoolLogo?.schoolId === user?.schoolId
-      ? loadedSchoolLogo.url
-      : cachedSchool?.schoolId === user?.schoolId
-        ? cachedSchool.school?.logoUrl || ""
-        : "";
+    schoolQuery.data?.logoUrl ||
+    (cachedSchool?.schoolId === user?.schoolId
+      ? cachedSchool.school?.logoUrl || ""
+      : "");
+  const visibleSchoolLogo = schoolLogo === failedLogoUrl ? "" : schoolLogo;
 
   useEffect(() => {
-    if (!isSchoolAdmin) return undefined;
-
-    const controller = new AbortController();
-    getCurrentSchool({ signal: controller.signal })
-      .then((school) => {
-        if (!controller.signal.aborted) {
-          setLoadedSchoolLogo({
-            schoolId: user?.schoolId,
-            url: school.logoUrl || "",
-          });
-        }
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          notifyError(error, { id: "profile-menu-school-logo" });
-        }
-      });
-    return () => controller.abort();
-  }, [isSchoolAdmin, user?.schoolId]);
+    if (schoolQuery.error) {
+      notifyError(schoolQuery.error, { id: "profile-menu-school-logo" });
+    }
+  }, [schoolQuery.error]);
 
   if (!signedIn) return null;
 
@@ -134,17 +127,12 @@ export function ProfileMenu({ signedIn }) {
           {isSchoolAdmin ? (
             <div className="relative mt-3 flex min-w-0 items-center gap-2.5 border-t border-white/10 pt-3">
               <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/15 bg-white text-forest">
-                {schoolLogo ? (
+                {visibleSchoolLogo ? (
                   <img
-                    src={schoolLogo}
+                    src={visibleSchoolLogo}
                     alt="School logo"
                     className="size-full object-contain p-1"
-                    onError={() =>
-                      setLoadedSchoolLogo({
-                        schoolId: user?.schoolId,
-                        url: "",
-                      })
-                    }
+                    onError={() => setFailedLogoUrl(visibleSchoolLogo)}
                   />
                 ) : (
                   <School aria-hidden="true" className="size-4" />
@@ -155,9 +143,11 @@ export function ProfileMenu({ signedIn }) {
                   School workspace
                 </span>
                 <span className="mt-0.5 block truncate text-xs font-semibold text-white/90">
-                  {user?.school?.schoolName ||
-                    getMockSchoolAccount()?.school?.schoolName ||
-                    "Your school"}
+                  {formatSchoolName(
+                    user?.school?.schoolName ||
+                      getMockSchoolAccount()?.school?.schoolName ||
+                      "Your school",
+                  )}
                 </span>
               </span>
             </div>

@@ -12,6 +12,10 @@ import {
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
 import {
+  isSchoolContactEmailConflict,
+  unwrapDatabaseError,
+} from "../../shared/school-contact-email.js";
+import {
   assertAuthenticationEmailConfigured,
   assertTemporaryCredentialsEmailConfigured,
   sendTemporaryCredentials,
@@ -351,13 +355,20 @@ export class OnboardingService {
         return created;
       });
     } catch (error) {
-      if (error.code !== "23505") throw error;
+      if (isSchoolContactEmailConflict(error)) {
+        throw new ConflictError(
+          "The school contact email is already used by a school or branch.",
+          { email: AVAILABILITY_REASONS.taken },
+        );
+      }
+      const databaseError = unwrapDatabaseError(error);
+      if (databaseError?.code !== "23505") throw error;
       const details = {};
-      if (error.constraint?.includes("school_slug"))
+      if (databaseError.constraint?.includes("school_slug"))
         details.slug = AVAILABILITY_REASONS.taken;
-      if (error.constraint?.includes("school_code"))
+      if (databaseError.constraint?.includes("school_code"))
         details.schoolCode = AVAILABILITY_REASONS.taken;
-      if (error.constraint?.includes("official_phone"))
+      if (databaseError.constraint?.includes("official_phone"))
         details.phone = AVAILABILITY_REASONS.taken;
       throw new ConflictError(
         "One or more school identifiers are already in use",
@@ -438,6 +449,7 @@ export class OnboardingService {
           id: randomUUID(),
           email: ownership.schoolAdminEmail,
           fullName: ownership.schoolAdminName,
+          phone: ownership.schoolAdminMobile,
           isInitialOwner,
           temporaryPassword,
           passwordHash: await argon2.hash(
@@ -586,6 +598,7 @@ export class OnboardingService {
               id: admin.id,
               fullName: admin.fullName,
               email: admin.email,
+              phone: admin.phone,
               passwordHash: admin.passwordHash,
               role: "ADMIN",
               schoolId,
@@ -648,21 +661,28 @@ export class OnboardingService {
           "School onboarding failed and uploaded files could not all be removed.",
         );
       }
-      if (error.code === "23505") {
+      const databaseError = unwrapDatabaseError(error);
+      if (databaseError?.code === "23505") {
+        if (isSchoolContactEmailConflict(error)) {
+          throw new ConflictError(
+            "The school contact email is already used by a school or branch.",
+            { schoolEmail: AVAILABILITY_REASONS.taken },
+          );
+        }
         const details = {};
-        if (error.constraint?.includes("school_slug")) {
+        if (databaseError.constraint?.includes("school_slug")) {
           details.slug = AVAILABILITY_REASONS.taken;
         }
-        if (error.constraint?.includes("official_phone")) {
+        if (databaseError.constraint?.includes("official_phone")) {
           details.phone = AVAILABILITY_REASONS.taken;
         }
-        if (error.constraint?.includes("school_nemis_no")) {
+        if (databaseError.constraint?.includes("school_nemis_no")) {
           details.schoolNemisNo = AVAILABILITY_REASONS.taken;
         }
-        if (error.constraint?.includes("school_kra_pin")) {
+        if (databaseError.constraint?.includes("school_kra_pin")) {
           details.schoolKraPin = AVAILABILITY_REASONS.taken;
         }
-        if (error.constraint?.includes("users_email")) {
+        if (databaseError.constraint?.includes("users_email")) {
           throw new ConflictError(
             "One or more school admin emails already belong to an account.",
           );
@@ -746,9 +766,7 @@ export class OnboardingService {
       submittedAt: school.createdAt.toISOString(),
       ownerLinked,
       requiresEmailVerification: isPublicOwner,
-      ...(isPublicOwner
-        ? { verificationEmail: adminAccounts[0].email }
-        : {}),
+      ...(isPublicOwner ? { verificationEmail: adminAccounts[0].email } : {}),
       school: responseSchool,
     };
   }

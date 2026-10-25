@@ -62,6 +62,7 @@ export const authApi = {
   resetPassword: (values) => request('/reset-password', values),
   changePassword: (values) => request('/change-password', values, 'POST', {}, true),
   currentUser: () => request('/me', undefined, 'GET', {}, true),
+  updateMyProfile: (values) => request('/me', values, 'PATCH', {}, true),
   logout: () => request('/logout', undefined, 'POST', {}, true),
   impersonate: (userId) => request(`/impersonate/${encodeURIComponent(userId)}`, undefined, 'POST', {}, true),
   stopImpersonation: () => request('/stop-impersonation', undefined, 'POST', {}, true),

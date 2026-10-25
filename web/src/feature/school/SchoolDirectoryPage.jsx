@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -13,15 +14,18 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getMockSchoolAccount } from "../lib/mockSchoolAccount.js";
+import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
 import {
   addSchoolBranch,
-  ensureSchoolApiRecord,
+  getSchool,
   listSchools,
-} from "../lib/schoolApi.js";
-import { notifyError, notifySuccess } from "../lib/notifications.js";
-import { useAuth } from "../lib/useAuth.js";
-import { AddBranchForm } from "../components/dashboard/AddBranchForm.jsx";
+} from "../../lib/schoolApi.js";
+import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
+import { notifyError, notifySuccess } from "../../lib/notifications.js";
+import { useAuth } from "../../lib/useAuth.js";
+import { AddBranchForm } from "../../components/dashboard/AddBranchForm.jsx";
+import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { formatSchoolName } from "../../lib/formatSchoolName.js";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
@@ -144,19 +148,34 @@ export function SchoolDirectoryPage() {
   const navigate = useNavigate();
   const account = getMockSchoolAccount();
   const user = useAuth((state) => state.user);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [schoolType, setSchoolType] = useState("all");
   const [ownershipType, setOwnershipType] = useState("all");
   const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const [page, setPage] = useState(1);
   const [sortAscending, setSortAscending] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
   const showAddBranchModal =
     isAddBranchOpen || Boolean(location.state?.openAddBranch);
+  const directoryScope = [user?.id, user?.role, user?.schoolId];
+  const directoryFilters = {
+    page,
+    pageSize,
+    search: debouncedSearch,
+    schoolType,
+    ownershipType,
+    sort: sortAscending ? "asc" : "desc",
+  };
+  const query = useQuery({
+    queryKey: schoolQueryKeys.directory(directoryScope, directoryFilters),
+    queryFn: () => listSchools(directoryFilters),
+  });
+  const loadError = query.error && !query.data ? query.error : null;
+  const result = query.data;
+  const loading = query.isPending;
+  const refetch = query.refetch;
   const schools = result?.data?.schools || [];
   const filteredCount = result?.data?.total || 0;
   const pageCount = Math.max(1, result?.data?.totalPages || 1);
@@ -170,53 +189,32 @@ export function SchoolDirectoryPage() {
   };
 
   useEffect(() => {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      setLoading(true);
-      setLoadError("");
-      ensureSchoolApiRecord()
-        .then(() =>
-          listSchools({
-            page,
-            pageSize,
-            search,
-            schoolType,
-            ownershipType,
-            sort: sortAscending ? "asc" : "desc",
-            signal: controller.signal,
-          }),
-        )
-        .then((response) => setResult(response))
-        .catch((error) => {
-          if (error.name !== "AbortError") {
-            setLoadError(error.message);
-            notifyError(error);
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
-        });
-    }, 200);
+    const timeout = window.setTimeout(() => setDebouncedSearch(search), 200);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
 
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [
-    page,
-    pageSize,
-    search,
-    schoolType,
-    ownershipType,
-    sortAscending,
-    reloadKey,
-  ]);
+  useEffect(() => {
+    if (query.error) notifyError(query.error);
+  }, [query.error]);
 
   const profileTarget =
     user?.schoolId ||
     window.sessionStorage.getItem("schoolSmisSupportSchoolId") ||
     account?.schoolId ||
     schools[0]?.id;
+  const branchSchoolQuery = useQuery({
+    queryKey: schoolQueryKeys.detail(profileTarget || "add-branch"),
+    queryFn: () => getSchool(profileTarget),
+    enabled: showAddBranchModal && Boolean(profileTarget),
+  });
+  const branchSchoolName =
+    branchSchoolQuery.data?.schoolName ||
+    schools.find(({ id }) => id === profileTarget)?.schoolName ||
+    account?.school?.schoolName;
+
+  useEffect(() => {
+    if (branchSchoolQuery.error) notifyError(branchSchoolQuery.error);
+  }, [branchSchoolQuery.error]);
 
   const updateSearch = (value) => {
     setSearch(value);
@@ -231,16 +229,18 @@ export function SchoolDirectoryPage() {
     setPage(1);
   };
 
-  const addBranch = async (branch) => {
+  const addBranch = async (branch, documents) => {
     if (!profileTarget) {
       notifyError("Select a school before adding a branch.");
       return false;
     }
 
     try {
-      await addSchoolBranch(profileTarget, branch);
+      await addSchoolBranch(profileTarget, branch, documents);
       notifySuccess("School branch added.");
-      setReloadKey((current) => current + 1);
+      await queryClient.invalidateQueries({
+        queryKey: schoolQueryKeys.directoryPrefix,
+      });
       return true;
     } catch (error) {
       notifyError(error);
@@ -391,12 +391,7 @@ export function SchoolDirectoryPage() {
         </div>
 
         {loading ? (
-          <div
-            role="status"
-            className="px-5 py-14 text-center text-sm text-muted"
-          >
-            Loading schools…
-          </div>
+          <LoadingState label="Loading schools…" />
         ) : loadError ? (
           <div className="px-5 py-14 text-center">
             <h3 className="text-base font-semibold text-deep">
@@ -406,11 +401,11 @@ export function SchoolDirectoryPage() {
               role="alert"
               className="mx-auto mt-2 max-w-lg text-sm leading-6 text-error"
             >
-              {loadError}
+              {loadError.message}
             </p>
             <button
               type="button"
-              onClick={() => setReloadKey((current) => current + 1)}
+              onClick={() => void refetch()}
               className="mt-4 inline-flex h-9 items-center rounded-xl border border-line px-3 text-xs font-semibold text-forest hover:bg-mint focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
             >
               Retry
@@ -477,7 +472,7 @@ export function SchoolDirectoryPage() {
                             />
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-deep">
-                                {school.schoolName}
+                                {formatSchoolName(school.schoolName)}
                               </p>
                               <p className="mt-1 text-xs text-muted">
                                 {school.schoolCode} · {school.schoolEmail}
@@ -518,7 +513,10 @@ export function SchoolDirectoryPage() {
                               Multi-branch
                             </span>
                           ) : (
-                            <span className="text-xs text-muted">—</span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-page px-2.5 py-1 text-[10px] font-semibold text-muted">
+                              <span className="size-1.5 rounded-full bg-muted" />
+                              Standalone
+                            </span>
                           )}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -557,26 +555,39 @@ export function SchoolDirectoryPage() {
                   <li key={school.id} className="space-y-4 p-4">
                     <div className="flex items-start gap-3">
                       <SchoolAvatar
-                        name={school.schoolName || "School"}
+                        name={formatSchoolName(school.schoolName) || "School"}
                         logoDataUrl={school.logoUrl}
                       />
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-sm font-semibold text-deep">
-                          {school.schoolName}
+                          {formatSchoolName(school.schoolName)}
                         </h3>
                         <p className="mt-1 text-xs text-muted">
                           {school.schoolCode} · {school.schoolEmail}
                         </p>
-                        {school.schoolType === "multi-branch" ? (
-                          <span className="mt-2 inline-flex rounded-full bg-mint/60 px-2.5 py-1 text-[10px] font-semibold text-forest">
-                            Multi-branch
-                          </span>
-                        ) : null}
+                        <span
+                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                            school.schoolType === "multi-branch"
+                              ? "bg-mint/60 text-forest"
+                              : "bg-page text-muted"
+                          }`}
+                        >
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              school.schoolType === "multi-branch"
+                                ? "bg-forest"
+                                : "bg-muted"
+                            }`}
+                          />
+                          {school.schoolType === "multi-branch"
+                            ? "Multi-branch"
+                            : "Standalone"}
+                        </span>
                       </div>
                       {school.canManage ? (
                         <Link
                           to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
-                          aria-label={`Update ${school.schoolName}`}
+                          aria-label={`Update ${formatSchoolName(school.schoolName)}`}
                           className="grid size-9 shrink-0 place-items-center rounded-xl border border-line text-accent hover:bg-mint hover:text-accent-dark focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                         >
                           <ArrowRight aria-hidden="true" className="size-4" />
@@ -692,6 +703,7 @@ export function SchoolDirectoryPage() {
       </p>
       {showAddBranchModal ? (
         <AddBranchForm
+          schoolName={branchSchoolName}
           onAdd={addBranch}
           onCancel={() => {
             setIsAddBranchOpen(false);

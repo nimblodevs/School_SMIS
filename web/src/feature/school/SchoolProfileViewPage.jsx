@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Building2,
@@ -16,8 +17,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { getCurrentSchool } from "../lib/schoolApi.js";
-import { notifyError } from "../lib/notifications.js";
+import { getCurrentSchool, getSchool } from "../../lib/schoolApi.js";
+import { notifyError } from "../../lib/notifications.js";
+import { formatSchoolName } from "../../lib/formatSchoolName.js";
+import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
+import { useAuth } from "../../lib/useAuth.js";
 
 function Detail({ label, value }) {
   return (
@@ -52,40 +56,27 @@ function Section({ id, title, description, icon: Icon, children }) {
   );
 }
 
-export function SchoolProfileViewPage() {
-  const [school, setSchool] = useState(null);
-  const [loadError, setLoadError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
+  const user = useAuth((state) => state.user);
+  const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const schoolId = selectedSchoolId || user?.schoolId;
+  const {
+    data: school,
+    error: loadError,
+    isPending: isLoading,
+  } = useQuery({
+    queryKey: isPlatformAdmin
+      ? schoolQueryKeys.detail(schoolId)
+      : schoolQueryKeys.current(user?.schoolId),
+    queryFn: () => (isPlatformAdmin ? getSchool(schoolId) : getCurrentSchool()),
+    enabled: Boolean(schoolId),
+  });
 
   useEffect(() => {
-    const controller = new AbortController();
-    getCurrentSchool({ signal: controller.signal })
-      .then((result) => {
-        setSchool(result);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          setLoadError(error.message);
-          notifyError(error);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
+    if (loadError) notifyError(loadError);
+  }, [loadError]);
 
-  if (isLoading) {
-    return (
-      <p
-        role="status"
-        className="rounded-2xl border border-line bg-white px-5 py-4 text-sm text-muted"
-      >
-        Loading school profile…
-      </p>
-    );
-  }
+  if (isLoading) return null;
 
   if (loadError || !school) {
     return (
@@ -94,16 +85,35 @@ export function SchoolProfileViewPage() {
           School profile unavailable
         </h1>
         <p role="alert" className="mt-2 text-sm text-error">
-          {loadError || "No school profile is assigned to this account."}
+          {loadError?.message ||
+            "No school profile is assigned to this account."}
         </p>
       </section>
     );
   }
 
+  const primaryOwnership = school.ownerships?.find(
+    ({ isPrimary }) => isPrimary,
+  );
+  const primaryAdmin = school.primaryAdmin ?? {
+    name: primaryOwnership?.schoolAdminName,
+    email: primaryOwnership?.schoolAdminEmail,
+    mobile: primaryOwnership?.schoolAdminMobile,
+    alternativeMobile: primaryOwnership?.alternativeMobile,
+  };
   const locations =
     school.schoolType === "multi-branch"
       ? school.branches || []
-      : [{ ...school.schoolLocation, name: school.schoolName }];
+      : [
+          {
+            ...school.schoolLocation,
+            name: formatSchoolName(school.schoolName),
+            branchAdminName: primaryAdmin.name,
+            branchAdminEmail: primaryAdmin.email,
+            branchAdminMobile: primaryAdmin.mobile,
+            branchAdminAlternativeMobile: primaryAdmin.alternativeMobile,
+          },
+        ];
   const initials = school.schoolName
     .split(/\s+/)
     .filter(Boolean)
@@ -128,7 +138,7 @@ export function SchoolProfileViewPage() {
               {school.logoUrl ? (
                 <img
                   src={school.logoUrl}
-                  alt={`${school.schoolName} logo`}
+                  alt={`${formatSchoolName(school.schoolName)} logo`}
                   className="size-full bg-white object-contain p-1"
                 />
               ) : (
@@ -141,7 +151,7 @@ export function SchoolProfileViewPage() {
                 School profile
               </p>
               <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-4xl">
-                {school.schoolName}
+                {formatSchoolName(school.schoolName)}
               </h1>
               {school.schoolMotto ? (
                 <p className="mt-2 max-w-xl text-sm italic text-white/70">
@@ -174,7 +184,11 @@ export function SchoolProfileViewPage() {
               Add branches
             </Link>
             <Link
-              to="/school/profile"
+              to={
+                isPlatformAdmin
+                  ? `/school/profile?schoolId=${encodeURIComponent(school.id)}`
+                  : "/school/profile"
+              }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none"
             >
               <Pencil aria-hidden="true" className="size-4" />
@@ -192,7 +206,10 @@ export function SchoolProfileViewPage() {
           {
             label: "Locations",
             value: locations.length,
-            note: school.schoolType === "multi-branch" ? "Active campuses" : "School campus",
+            note:
+              school.schoolType === "multi-branch"
+                ? "Active campuses"
+                : "School campus",
             icon: MapPinned,
           },
           {
@@ -210,7 +227,10 @@ export function SchoolProfileViewPage() {
           {
             label: "School structure",
             value: school.schoolType === "multi-branch" ? "Multi" : "Single",
-            note: school.schoolType === "multi-branch" ? "Multiple locations" : "Standalone",
+            note:
+              school.schoolType === "multi-branch"
+                ? "Multiple locations"
+                : "Standalone",
             icon: Building2,
           },
         ].map(({ label, value, note, icon: Icon }) => (
@@ -403,6 +423,8 @@ export function SchoolProfileViewPage() {
                     "Latitude",
                     "Longitude",
                     "Nearest landmark",
+                    "Admin name",
+                    "Admin contact and email",
                   ].map((label) => (
                     <th
                       key={label}
@@ -448,6 +470,59 @@ export function SchoolProfileViewPage() {
                         {value || "—"}
                       </td>
                     ))}
+                    <td className="px-4 py-3 text-xs font-semibold text-deep">
+                      {location.branchAdminName ? (
+                        <div>
+                          <p>{location.branchAdminName}</p>
+                          {location.branchAdminTitle ? (
+                            <p className="mt-1 text-[11px] font-medium text-muted">
+                              {location.branchAdminTitle === "HEAD_TEACHER"
+                                ? "Head Teacher"
+                                : location.branchAdminTitle === "PRINCIPAL"
+                                  ? "Principal"
+                                  : "Branch Admin"}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-deep">
+                      {location.branchAdminName ||
+                      location.branchAdminEmail ||
+                      location.branchAdminMobile ||
+                      location.branchAdminAlternativeMobile ? (
+                        <div className="space-y-1">
+                          {location.branchAdminMobile ? (
+                            <a
+                              href={`tel:${location.branchAdminMobile}`}
+                              className="block text-forest hover:text-accent"
+                            >
+                              {location.branchAdminMobile}
+                            </a>
+                          ) : null}
+                          {location.branchAdminAlternativeMobile ? (
+                            <a
+                              href={`tel:${location.branchAdminAlternativeMobile}`}
+                              className="block text-forest hover:text-accent"
+                            >
+                              Alt: {location.branchAdminAlternativeMobile}
+                            </a>
+                          ) : null}
+                          {location.branchAdminEmail ? (
+                            <a
+                              href={`mailto:${location.branchAdminEmail}`}
+                              className="block text-forest hover:text-accent"
+                            >
+                              {location.branchAdminEmail}
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -566,7 +641,6 @@ export function SchoolProfileViewPage() {
           </p>
         )}
       </Section>
-
     </div>
   );
 }

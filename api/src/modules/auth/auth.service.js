@@ -628,6 +628,8 @@ export class AuthService {
         username: result.user.username,
         role: result.user.role,
         schoolId: result.user.schoolId,
+        branchId: result.user.branchId,
+        branchAdminTitle: result.user.branchAdminTitle,
         school: result.school,
       },
     };
@@ -1195,22 +1197,25 @@ export class AuthService {
     role,
     search,
     branchId,
+    isActive,
     page = 1,
     pageSize = 50,
   }) {
     const filters = [];
     if (schoolId) filters.push(eq(users.schoolId, schoolId));
     if (role) filters.push(eq(users.role, role));
+    if (typeof isActive === "boolean")
+      filters.push(eq(users.isActive, isActive));
     if (branchId === "unassigned") {
       filters.push(
         or(
           and(
-            eq(users.role, "TEACHER"),
+            inArray(users.role, ["TEACHER", "MANAGER", "BURSAR"]),
             isNotNull(teachers.id),
             isNull(teachers.branchId),
           ),
           and(
-            eq(users.role, "STAFF"),
+            inArray(users.role, ["STAFF", "MANAGER", "BURSAR"]),
             isNotNull(staff.id),
             isNull(staff.branchId),
           ),
@@ -1219,14 +1224,24 @@ export class AuthService {
             isNotNull(students.id),
             isNull(students.branchId),
           ),
+          and(eq(users.role, "PARENT"), isNull(users.branchId)),
+          and(eq(users.role, "ADMIN"), isNull(users.branchId)),
         ),
       );
     } else if (branchId) {
       filters.push(
         or(
-          and(eq(users.role, "TEACHER"), eq(teachers.branchId, branchId)),
-          and(eq(users.role, "STAFF"), eq(staff.branchId, branchId)),
+          eq(users.branchId, branchId),
+          and(
+            inArray(users.role, ["TEACHER", "MANAGER", "BURSAR"]),
+            eq(teachers.branchId, branchId),
+          ),
+          and(
+            inArray(users.role, ["STAFF", "MANAGER", "BURSAR"]),
+            eq(staff.branchId, branchId),
+          ),
           and(eq(users.role, "STUDENT"), eq(students.branchId, branchId)),
+          and(eq(users.role, "BRANCH_ADMIN"), eq(users.branchId, branchId)),
         ),
       );
     }
@@ -1246,10 +1261,22 @@ export class AuthService {
         .select({
           id: users.id,
           fullName: users.fullName,
+          firstName: sql`coalesce(${teachers.firstName}, ${staff.firstName}, ${students.firstName})`,
+          middleName: sql`coalesce(${teachers.middleName}, ${staff.middleName}, ${students.middleName})`,
+          lastName: sql`coalesce(${teachers.lastName}, ${staff.lastName}, ${students.lastName})`,
+          profileType: sql`case
+            when ${teachers.id} is not null or ${staff.id} is not null then 'EMPLOYEE'
+            when ${students.id} is not null then 'STUDENT'
+            when ${parents.id} is not null then 'PARENT'
+            else 'ADMINISTRATION'
+          end`,
+          username: users.username,
           email: users.email,
           phone: users.phone,
           role: users.role,
           schoolId: users.schoolId,
+          branchId: users.branchId,
+          branchAdminTitle: users.branchAdminTitle,
           isActive: users.isActive,
           mustChangePassword: users.mustChangePassword,
           authProvider: users.authProvider,
@@ -1260,6 +1287,7 @@ export class AuthService {
         .leftJoin(teachers, eq(teachers.userId, users.id))
         .leftJoin(staff, eq(staff.userId, users.id))
         .leftJoin(students, eq(students.userId, users.id))
+        .leftJoin(parents, eq(parents.userId, users.id))
         .where(where)
         .orderBy(desc(users.createdAt))
         .limit(pageSize)
@@ -1270,6 +1298,7 @@ export class AuthService {
         .leftJoin(teachers, eq(teachers.userId, users.id))
         .leftJoin(staff, eq(staff.userId, users.id))
         .leftJoin(students, eq(students.userId, users.id))
+        .leftJoin(parents, eq(parents.userId, users.id))
         .where(where),
     ]);
     return {
@@ -1357,6 +1386,8 @@ export class AuthService {
         email: user.email,
         role: user.role,
         schoolId: user.schoolId,
+        branchId: user.branchId,
+        branchAdminTitle: user.branchAdminTitle,
         school: school ?? null,
       },
     };
@@ -1374,6 +1405,8 @@ export class AuthService {
         email: users.email,
         role: users.role,
         schoolId: users.schoolId,
+        branchId: users.branchId,
+        branchAdminTitle: users.branchAdminTitle,
         isActive: users.isActive,
       })
       .from(users)
@@ -1477,53 +1510,34 @@ export class AuthService {
         email: actor.email,
         role: actor.role,
         schoolId: actor.schoolId,
+        branchId: actor.branchId,
+        branchAdminTitle: actor.branchAdminTitle,
         school: school ?? null,
       },
     };
   }
 
-  static async getMe(userId) {
-    const [user] = await db()
-      .select()
+  static async getMe(userId, authenticatedUser) {
+    const user = authenticatedUser;
+    if (!user || user.id !== userId) {
+      throw new NotFoundError("User profile not found");
+    }
+    const [profiles] = await db()
+      .select({
+        teacher: teachers,
+        staff: staff,
+        student: students,
+        parent: parents,
+      })
       .from(users)
+      .leftJoin(teachers, eq(teachers.userId, users.id))
+      .leftJoin(staff, eq(staff.userId, users.id))
+      .leftJoin(students, eq(students.userId, users.id))
+      .leftJoin(parents, eq(parents.userId, users.id))
       .where(eq(users.id, userId))
       .limit(1);
-    if (!user) throw new NotFoundError("User profile not found");
-    const [school] = user.schoolId
-      ? await db()
-          .select({
-            id: schools.id,
-            name: schools.schoolName,
-            slug: schools.schoolSlug,
-          })
-          .from(schools)
-          .where(eq(schools.id, user.schoolId))
-          .limit(1)
-      : [];
-    const [teacher] = await db()
-      .select()
-      .from(teachers)
-      .where(eq(teachers.userId, userId))
-      .limit(1);
-    const [staffProfile] = await db()
-      .select()
-      .from(staff)
-      .where(eq(staff.userId, userId))
-      .limit(1);
-    const [student] = await db()
-      .select()
-      .from(students)
-      .where(eq(students.userId, userId))
-      .limit(1);
-    const [parent] = await db()
-      .select()
-      .from(parents)
-      .where(eq(parents.userId, userId))
-      .limit(1);
-    const accessRows = await db()
-      .select({ module: staffModuleAccess.module })
-      .from(staffModuleAccess)
-      .where(eq(staffModuleAccess.userId, userId));
+    if (!profiles) throw new NotFoundError("User profile not found");
+    const parent = profiles.parent;
     const parentStudentRows = parent
       ? await db()
           .select({ student: students })
@@ -1536,14 +1550,16 @@ export class AuthService {
       fullName: user.fullName,
       email: user.email,
       phone: user.phone,
-      role: user.role,
-      schoolId: user.schoolId,
+      role: user.accountRole,
+      schoolId: user.accountSchoolId,
+      branchId: user.branchId,
+      branchAdminTitle: user.branchAdminTitle,
       isActive: user.isActive,
       createdAt: user.createdAt,
-      school: school ?? null,
-      teacher: teacher ?? null,
-      staff: staffProfile ?? null,
-      student: student ?? null,
+      school: user.school,
+      teacher: profiles.teacher,
+      staff: profiles.staff,
+      student: profiles.student,
       parent: parent
         ? {
             ...parent,
@@ -1552,7 +1568,7 @@ export class AuthService {
             })),
           }
         : null,
-      modulePermissions: accessRows.map(({ module }) => module),
+      modulePermissions: user.modulePermissions,
     };
   }
 
@@ -1572,22 +1588,42 @@ export class AuthService {
         (field) => profileData[field] !== undefined,
       );
       const [teacher] = await tx
-        .select({ id: teachers.id })
+        .select({
+          id: teachers.id,
+          firstName: teachers.firstName,
+          middleName: teachers.middleName,
+          lastName: teachers.lastName,
+        })
         .from(teachers)
         .where(eq(teachers.userId, userId))
         .limit(1);
       const [staffProfile] = await tx
-        .select({ id: staff.id })
+        .select({
+          id: staff.id,
+          firstName: staff.firstName,
+          middleName: staff.middleName,
+          lastName: staff.lastName,
+        })
         .from(staff)
         .where(eq(staff.userId, userId))
         .limit(1);
       const [student] = await tx
-        .select({ id: students.id })
+        .select({
+          id: students.id,
+          firstName: students.firstName,
+          middleName: students.middleName,
+          lastName: students.lastName,
+        })
         .from(students)
         .where(eq(students.userId, userId))
         .limit(1);
       const [parent] = await tx
-        .select({ id: parents.id })
+        .select({
+          id: parents.id,
+          firstName: parents.firstName,
+          middleName: parents.middleName,
+          lastName: parents.lastName,
+        })
         .from(parents)
         .where(eq(parents.userId, userId))
         .limit(1);
@@ -1604,11 +1640,28 @@ export class AuthService {
       }
       const userPatch = {};
       if (profileData.phone !== undefined) userPatch.phone = profileData.phone;
+      if (nameIsBeingUpdated) {
+        const currentProfile = linked[0]?.[1];
+        userPatch.fullName = [
+          profileData.firstName,
+          profileData.middleName !== undefined
+            ? profileData.middleName
+            : currentProfile?.middleName,
+          profileData.lastName,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
       const [userUpdate] = await tx
         .update(users)
         .set(userPatch)
         .where(eq(users.id, userId))
-        .returning({ id: users.id, phone: users.phone });
+        .returning({
+          id: users.id,
+          fullName: users.fullName,
+          phone: users.phone,
+          schoolId: users.schoolId,
+        });
       if (nameIsBeingUpdated) {
         const namePatch = {};
         for (const field of ["firstName", "middleName", "lastName"]) {
@@ -1637,6 +1690,7 @@ export class AuthService {
     await recordAudit({
       action: "UPDATE",
       actorId: userId,
+      schoolId: updated.schoolId,
       entityType: "User",
       entityId: userId,
       ipAddress,

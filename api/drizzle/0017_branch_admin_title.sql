@@ -1,0 +1,1 @@
+ALTER TABLE "school_branches" ADD COLUMN "branch_admin_title" "BranchAdminTitle";

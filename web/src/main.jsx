@@ -1,20 +1,34 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import App from './App.jsx';
 import { AuthToastListener } from './components/Auth/AuthToastListener.jsx';
 import './index.css';
 import { AuthBootstrap } from './lib/AuthBootstrap.jsx';
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthBootstrap>
-        <App />
-      </AuthBootstrap>
-      <AuthToastListener />
-      <Toaster position="top-center" richColors closeButton />
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthBootstrap>
+          <App />
+        </AuthBootstrap>
+        <AuthToastListener />
+        <Toaster position="top-center" richColors closeButton />
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );

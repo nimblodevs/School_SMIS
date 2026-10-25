@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/useAuth.js';
+import { LoadingState } from '../components/ui/LoadingState.jsx';
 
 const features = [
   {
@@ -187,7 +188,9 @@ export function LandingPage() {
   const user = useAuth((state) => state.user);
   const isLoading = useAuth((state) => state.isLoading);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return <LoadingState label="Checking your session…" fullScreen />;
+  }
   if (user) {
     return <Navigate to="/overview" replace />;
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ChevronRight } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
@@ -8,6 +9,8 @@ import { listSchoolBranches, listSchools } from "../../lib/schoolApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { ProfileMenu } from "./ProfileMenu.jsx";
+import { formatSchoolName } from "../../lib/formatSchoolName.js";
+import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 
 const scopeStorageKeys = {
   school: "schoolSmisSupportSchoolId",
@@ -21,6 +24,10 @@ const pageTitles = {
   "/school/profile": "Update school",
   "/school/view": "School profile",
   "/school/directory": "School directory",
+  "/users": "User directory",
+  "/students": "Students",
+  "/parents": "Parents",
+  "/audit-logs": "Audit trail",
   "/profile": "My profile",
   "/auth": "Sign in",
   "/auth/login": "Sign in",
@@ -39,173 +46,136 @@ export function Navbar() {
   const user = useAuth((state) => state.user);
   const setUser = useAuth((state) => state.setUser);
   const stopImpersonation = useAuth((state) => state.stopImpersonation);
-  const [schools, setSchools] = useState([]);
-  const [branches, setBranches] = useState([]);
-  const [impersonationUsers, setImpersonationUsers] = useState([]);
-  const [schoolId, setSchoolId] = useState(
+  const [selectedSchoolId, setSelectedSchoolId] = useState(
     () => window.sessionStorage.getItem(scopeStorageKeys.school) || "",
   );
-  const [branchId, setBranchId] = useState(
+  const [selectedBranchId, setSelectedBranchId] = useState(
     () => window.sessionStorage.getItem(scopeStorageKeys.branch) || "all",
   );
-  const [userId, setUserId] = useState("");
-  const [userSearch, setUserSearch] = useState("");
-  const [scopeError, setScopeError] = useState("");
-  const [isLoadingSchools, setIsLoadingSchools] = useState(false);
-  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
-  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
-  const [isSwitching, setIsSwitching] = useState(false);
+  const [manualScopeError, setScopeError] = useState("");
+  const [hasFocusedSchoolSelector, setHasFocusedSchoolSelector] =
+    useState(false);
+  const [hasFocusedBranchSelector, setHasFocusedBranchSelector] =
+    useState(false);
+  const isImpersonating = Boolean(user?.isImpersonated);
   const isSuperAdmin =
     !import.meta.env.PROD &&
     user?.role === "SUPER_ADMIN" &&
-    !user.isImpersonated;
-  const isImpersonating = Boolean(user?.isImpersonated);
+    !isImpersonating;
+  const isDevelopmentSupportSession =
+    !import.meta.env.PROD &&
+    isImpersonating &&
+    user?.role === "ADMIN" &&
+    Boolean(user.actorId);
+  const isSupportContext = isSuperAdmin || isDevelopmentSupportSession;
+  const schoolsQuery = useQuery({
+    queryKey: [...schoolQueryKeys.all, "support-scope", user?.id],
+    queryFn: () => listSchools({ page: 1, pageSize: 100, isActive: true }),
+    enabled: isSupportContext && hasFocusedSchoolSelector,
+  });
+  const schools = schoolsQuery.data?.data?.schools || [];
+  const schoolId = schools.some(({ id }) => id === selectedSchoolId)
+    ? selectedSchoolId
+    : schools[0]?.id || "";
+  const branchesQuery = useQuery({
+    queryKey: schoolQueryKeys.branches(schoolId),
+    queryFn: () => listSchoolBranches(schoolId),
+    enabled:
+      isSupportContext && hasFocusedBranchSelector && Boolean(schoolId),
+  });
+  const branches = branchesQuery.data || [];
+  const branchId =
+    selectedBranchId === "all" ||
+    selectedBranchId === "unassigned" ||
+    branches.some(({ id }) => id === selectedBranchId)
+      ? selectedBranchId
+      : "all";
+  const isLoadingSchools = schoolsQuery.isPending;
+  const isLoadingBranches = branchesQuery.isPending;
+  const [isSwitching, setIsSwitching] = useState(false);
+  const scopeError =
+    schoolsQuery.error?.message ||
+    branchesQuery.error?.message ||
+    manualScopeError;
 
   useEffect(() => {
-    if (!isSuperAdmin) return undefined;
-    let active = true;
-    Promise.resolve()
-      .then(() => {
-        if (active) setIsLoadingSchools(true);
-        return listSchools({ page: 1, pageSize: 100, isActive: true });
-      })
-      .then((result) => {
-        if (!active) return;
-        const activeSchools = result.data.schools;
-        setSchools(activeSchools);
-        setSchoolId((currentId) => {
-          const nextId = activeSchools.some(({ id }) => id === currentId)
-            ? currentId
-            : activeSchools[0]?.id || "";
-          if (nextId)
-            window.sessionStorage.setItem(scopeStorageKeys.school, nextId);
-          else window.sessionStorage.removeItem(scopeStorageKeys.school);
-          return nextId;
-        });
-      })
-      .catch((error) => {
-        if (active) {
-          setScopeError(error.message);
-          notifyError(error, { id: "support-schools-load" });
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoadingSchools(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSuperAdmin]);
+    if (schoolsQuery.error) {
+      notifyError(schoolsQuery.error, { id: "support-schools-load" });
+    }
+  }, [schoolsQuery.error]);
 
   useEffect(() => {
-    if (!isSuperAdmin || !schoolId) return undefined;
-    let active = true;
-    Promise.resolve()
-      .then(() => {
-        if (active) {
-          setIsLoadingBranches(true);
-          setScopeError("");
-        }
-        return listSchoolBranches(schoolId);
-      })
-      .then((result) => {
-        if (!active) return;
-        setBranches(result);
-        setBranchId((currentId) => {
-          const nextId =
-            currentId === "all" ||
-            currentId === "unassigned" ||
-            result.some(({ id }) => id === currentId)
-              ? currentId
-              : "all";
-          window.sessionStorage.setItem(scopeStorageKeys.branch, nextId);
-          return nextId;
-        });
-      })
-      .catch((error) => {
-        if (active) {
-          setScopeError(error.message);
-          notifyError(error, { id: "support-branches-load" });
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoadingBranches(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSuperAdmin, schoolId]);
+    if (branchesQuery.error) {
+      notifyError(branchesQuery.error, { id: "support-branches-load" });
+    }
+  }, [branchesQuery.error]);
 
   useEffect(() => {
-    if (!isSuperAdmin || !schoolId) return undefined;
-    let active = true;
-    const searchTimer = window.setTimeout(() => {
-      if (!active) return;
-      setIsLoadingUsers(true);
-      setScopeError("");
-      void authApi
-        .listImpersonationUsers(schoolId, branchId, userSearch)
-        .then((result) => {
-          if (!active) return;
-          const activeUsers = result.data.users.filter(
-            ({ role, isActive }) => role !== "SUPER_ADMIN" && isActive,
-          );
-          setImpersonationUsers(activeUsers);
-          setUserId((currentId) =>
-            activeUsers.some(({ id }) => id === currentId) ? currentId : "",
-          );
-        })
-        .catch((error) => {
-          if (active) {
-            setScopeError(error.message);
-            notifyError(error, { id: "support-users-load" });
-          }
-        })
-        .finally(() => {
-          if (active) setIsLoadingUsers(false);
-        });
-    }, 250);
-    return () => {
-      active = false;
-      window.clearTimeout(searchTimer);
-    };
-  }, [isSuperAdmin, schoolId, branchId, userSearch]);
+    if (isSupportContext && schoolId) {
+      window.sessionStorage.setItem(scopeStorageKeys.school, schoolId);
+      window.sessionStorage.setItem(scopeStorageKeys.branch, branchId);
+    }
+  }, [branchId, isSupportContext, schoolId]);
 
-  const changeSchool = (nextSchoolId) => {
-    setSchoolId(nextSchoolId);
-    setBranchId("all");
-    setUserId("");
+  const changeSchool = async (nextSchoolId) => {
+    setSelectedSchoolId(nextSchoolId);
+    setSelectedBranchId("all");
     window.sessionStorage.setItem(scopeStorageKeys.school, nextSchoolId);
     window.sessionStorage.setItem(scopeStorageKeys.branch, "all");
     window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
+    if (pathname === "/school/view") {
+      navigate(`/school/view?schoolId=${encodeURIComponent(nextSchoolId)}`, {
+        replace: true,
+      });
+    }
+    if (isSuperAdmin && nextSchoolId) {
+      setScopeError("");
+      setIsSwitching(true);
+      try {
+        const selectedSchool = schools.find(({ id }) => id === nextSchoolId);
+        const primaryAdminEmail = selectedSchool?.primaryAdmin?.email?.trim();
+        if (!primaryAdminEmail) {
+          throw new Error(
+            "The selected school does not have a primary admin contact.",
+          );
+        }
+        const result = await authApi.listImpersonationUsers(
+          nextSchoolId,
+          "all",
+          primaryAdminEmail,
+        );
+        const targetUser = result.data.users.find(
+          ({ email, isActive, role }) =>
+            isActive &&
+            role === "ADMIN" &&
+            email?.toLowerCase() === primaryAdminEmail.toLowerCase(),
+        );
+        if (!targetUser) {
+          throw new Error(
+            "No active school admin account matches the primary admin contact.",
+          );
+        }
+        const impersonation = await authApi.impersonate(targetUser.id);
+        setUser({
+          ...impersonation.data.user,
+          isImpersonated: true,
+          actorId: impersonation.data.actorId,
+        });
+        notifySuccess("You are now viewing the school admin's workspace.");
+        navigate("/overview", { replace: true });
+      } catch (error) {
+        setScopeError(error.message);
+        notifyError(error);
+      } finally {
+        setIsSwitching(false);
+      }
+    }
   };
 
   const changeBranch = (nextBranchId) => {
-    setBranchId(nextBranchId);
-    setUserId("");
+    setSelectedBranchId(nextBranchId);
     window.sessionStorage.setItem(scopeStorageKeys.branch, nextBranchId);
     window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
-  };
-
-  const beginImpersonation = async () => {
-    if (!userId) return;
-    setScopeError("");
-    setIsSwitching(true);
-    try {
-      const result = await authApi.impersonate(userId);
-      setUser({
-        ...result.data.user,
-        isImpersonated: true,
-        actorId: result.data.actorId,
-      });
-      notifySuccess("You are now viewing the selected user's workspace.");
-      navigate("/overview", { replace: true });
-    } catch (error) {
-      setScopeError(error.message);
-      notifyError(error);
-    } finally {
-      setIsSwitching(false);
-    }
   };
 
   const endImpersonation = async () => {
@@ -223,7 +193,9 @@ export function Navbar() {
     }
   };
 
-  const title = pageTitles[pathname] || "Page not found";
+  const title =
+    pageTitles[pathname] ||
+    (pathname.startsWith("/users/") ? "User details" : "Page not found");
   const account = getMockSchoolAccount();
   const signedIn = user
     ? {
@@ -234,7 +206,7 @@ export function Navbar() {
   const selectedSchool = schools.find(({ id }) => id === schoolId);
   const selectedBranch = branches.find(({ id }) => id === branchId);
   const schoolName =
-    (isSuperAdmin && selectedSchool?.schoolName) ||
+    (isSupportContext && selectedSchool?.schoolName) ||
     user?.school?.name ||
     state?.school?.schoolName ||
     (user?.schoolId && account?.schoolId === user.schoolId
@@ -275,9 +247,9 @@ export function Navbar() {
         <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 sm:px-5 lg:px-8">
           <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
             <span className="truncate text-xs font-medium text-muted">
-              {schoolName}
+              {formatSchoolName(schoolName)}
             </span>
-            {isSuperAdmin && scopeLabel ? (
+            {isSupportContext && scopeLabel ? (
               <>
                 <ChevronRight
                   aria-hidden="true"
@@ -298,7 +270,7 @@ export function Navbar() {
           </div>
 
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-sm">
-            {isSuperAdmin ? (
+            {isSupportContext ? (
               <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
                 <label className="sr-only" htmlFor="support-school">
                   School context
@@ -306,6 +278,7 @@ export function Navbar() {
                 <select
                   id="support-school"
                   aria-label="School context"
+                  onFocus={() => setHasFocusedSchoolSelector(true)}
                   value={schoolId}
                   onChange={(event) => changeSchool(event.target.value)}
                   disabled={
@@ -313,12 +286,9 @@ export function Navbar() {
                   }
                   className="max-w-52 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
                 >
-                  {isLoadingSchools && schools.length === 0 ? (
-                    <option value="">Loading schools…</option>
-                  ) : null}
                   {schools.map((school) => (
                     <option key={school.id} value={school.id}>
-                      {school.schoolName}
+                      {formatSchoolName(school.schoolName)}
                     </option>
                   ))}
                 </select>
@@ -328,6 +298,7 @@ export function Navbar() {
                 <select
                   id="support-branch"
                   aria-label="Branch context"
+                  onFocus={() => setHasFocusedBranchSelector(true)}
                   value={branchId}
                   onChange={(event) => changeBranch(event.target.value)}
                   disabled={isLoadingBranches || !schoolId || isSwitching}
@@ -341,55 +312,6 @@ export function Navbar() {
                     </option>
                   ))}
                 </select>
-                <label className="sr-only" htmlFor="support-user-search">
-                  Search users to impersonate
-                </label>
-                <input
-                  id="support-user-search"
-                  type="search"
-                  value={userSearch}
-                  onChange={(event) => setUserSearch(event.target.value)}
-                  placeholder="Search users"
-                  disabled={!schoolId || isSwitching}
-                  className="max-w-36 rounded-xl border border-line bg-white px-3 py-2 text-xs text-deep placeholder:text-muted focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-                />
-                <label className="sr-only" htmlFor="support-user">
-                  Impersonate user
-                </label>
-                <select
-                  id="support-user"
-                  aria-label="User to impersonate"
-                  value={userId}
-                  onChange={(event) => setUserId(event.target.value)}
-                  disabled={
-                    isLoadingUsers ||
-                    !schoolId ||
-                    isSwitching ||
-                    impersonationUsers.length === 0
-                  }
-                  className="max-w-52 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-                >
-                  <option value="">
-                    {isLoadingUsers
-                      ? "Loading users…"
-                      : impersonationUsers.length
-                        ? "Select a user…"
-                        : "No users found"}
-                  </option>
-                  {impersonationUsers.map((targetUser) => (
-                    <option key={targetUser.id} value={targetUser.id}>
-                      {targetUser.fullName} · {targetUser.role}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => void beginImpersonation()}
-                  disabled={!userId || isSwitching}
-                  className="rounded-xl bg-forest px-3 py-2 text-xs font-semibold text-white transition hover:bg-deep disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isSwitching ? "Switching…" : "View as"}
-                </button>
               </div>
             ) : null}
             {isImpersonating ? (

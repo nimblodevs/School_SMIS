@@ -1,5 +1,6 @@
 import { Building2, FileCheck2, MapPin, Pencil, Phone, Quote, UserRound } from 'lucide-react';
 import { Button } from '../ui/Button.jsx';
+import { formatSchoolName } from '../../lib/formatSchoolName.js';
 
 function ReviewRow({ label, value }) {
   return (
@@ -52,7 +53,10 @@ export function SchoolReviewStep({
         icon={Quote}
         onEdit={() => onEditSection(0)}
       >
-        <ReviewRow label="School name" value={values.schoolName} />
+        <ReviewRow
+          label="School name"
+          value={formatSchoolName(values.schoolName)}
+        />
         <ReviewRow label="School logo" value={documents.logo?.name} />
         <ReviewRow label="School code" value={schoolCode} />
         <ReviewRow label="NEMIS code" value={values.schoolNemisNo} />

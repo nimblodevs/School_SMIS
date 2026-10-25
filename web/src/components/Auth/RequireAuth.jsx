@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/useAuth.js';
+import { LoadingState } from '../ui/LoadingState.jsx';
 
 export function RequireAuth({ children }) {
   const user = useAuth((state) => state.user);
@@ -8,11 +9,7 @@ export function RequireAuth({ children }) {
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="grid min-h-svh place-items-center text-sm font-medium text-muted" role="status">
-        Checking your session…
-      </div>
-    );
+    return <LoadingState label="Checking your session…" fullScreen />;
   }
 
   if (initializationError) {

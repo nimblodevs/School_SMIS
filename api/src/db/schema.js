@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm';
 export const roleEnum = pgEnum('Role', [
   'SUPER_ADMIN',
   'ADMIN',
+  'BRANCH_ADMIN',
   'MANAGER',
   'TEACHER',
   'STAFF',
@@ -28,8 +29,17 @@ export const roleEnum = pgEnum('Role', [
   'PARENT',
   'BURSAR',
 ]);
+export const branchAdminTitleEnum = pgEnum('BranchAdminTitle', [
+  'HEAD_TEACHER',
+  'PRINCIPAL',
+  'BRANCH_ADMIN',
+]);
 export const genderEnum = pgEnum('Gender', ['MALE', 'FEMALE', 'OTHER']);
-export const parentRelationEnum = pgEnum('ParentRelation', ['MOTHER', 'FATHER', 'GUARDIAN']);
+export const parentRelationEnum = pgEnum('ParentRelation', [
+  'MOTHER',
+  'FATHER',
+  'GUARDIAN',
+]);
 export const staffModuleEnum = pgEnum('StaffModule', [
   'STUDENTS',
   'ATTENDANCE',
@@ -70,17 +80,20 @@ export const bloodGroupEnum = pgEnum('BloodGroup', [
   'O_POSITIVE',
   'O_NEGATIVE',
 ]);
-export const admissionApplicationStatusEnum = pgEnum('AdmissionApplicationStatus', [
-  'SUBMITTED',
-  'RESUBMITTED',
-  'UNDER_REVIEW',
-  'RETURNED',
-  'ACCEPTED',
-  'WAITLISTED',
-  'REJECTED',
-  'WITHDRAWN',
-  'ENROLLED',
-]);
+export const admissionApplicationStatusEnum = pgEnum(
+  'AdmissionApplicationStatus',
+  [
+    'SUBMITTED',
+    'RESUBMITTED',
+    'UNDER_REVIEW',
+    'RETURNED',
+    'ACCEPTED',
+    'WAITLISTED',
+    'REJECTED',
+    'WITHDRAWN',
+    'ENROLLED',
+  ],
+);
 export const enrollmentStatusEnum = pgEnum('EnrollmentStatus', [
   'ACTIVE',
   'COMPLETED',
@@ -88,13 +101,16 @@ export const enrollmentStatusEnum = pgEnum('EnrollmentStatus', [
   'GRADUATED',
   'WITHDRAWN',
 ]);
-export const curriculumEnum = pgEnum('Curriculum', ['KCSE', 'CBC', 'CAMBRIDGE', 'IB']);
-export const curriculumFrameworkStatusEnum = pgEnum('CurriculumFrameworkStatus', [
-  'DRAFT',
-  'ACTIVE',
-  'ARCHIVED',
-  'LEGACY',
+export const curriculumEnum = pgEnum('Curriculum', [
+  'KCSE',
+  'CBC',
+  'CAMBRIDGE',
+  'IB',
 ]);
+export const curriculumFrameworkStatusEnum = pgEnum(
+  'CurriculumFrameworkStatus',
+  ['DRAFT', 'ACTIVE', 'ARCHIVED', 'LEGACY'],
+);
 export const weekdayEnum = pgEnum('Weekday', [
   'MONDAY',
   'TUESDAY',
@@ -134,7 +150,10 @@ export const invoiceStatusEnum = pgEnum('InvoiceStatus', [
   'PAID',
   'OVERDUE',
 ]);
-export const allocationStatusEnum = pgEnum('AllocationStatus', ['ACTIVE', 'REVERSED']);
+export const allocationStatusEnum = pgEnum('AllocationStatus', [
+  'ACTIVE',
+  'REVERSED',
+]);
 export const creditNoteStatusEnum = pgEnum('CreditNoteStatus', [
   'ISSUED',
   'PARTIALLY_APPLIED',
@@ -149,7 +168,10 @@ export const refundStatusEnum = pgEnum('RefundStatus', [
   'FAILED',
   'CANCELLED',
 ]);
-export const feeReminderProviderEnum = pgEnum('FeeReminderProvider', ['GMAIL', 'OUTLOOK']);
+export const feeReminderProviderEnum = pgEnum('FeeReminderProvider', [
+  'GMAIL',
+  'OUTLOOK',
+]);
 export const feeReminderStatusEnum = pgEnum('FeeReminderStatus', [
   'PENDING',
   'SENT',
@@ -173,8 +195,16 @@ export const paymentMethodEnum = pgEnum('PaymentMethod', [
   'BANK_TRANSFER',
   'CARD',
 ]);
-export const paymentStatusEnum = pgEnum('PaymentStatus', ['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED']);
-export const ledgerDirectionEnum = pgEnum('LedgerDirection', ['DEBIT', 'CREDIT']);
+export const paymentStatusEnum = pgEnum('PaymentStatus', [
+  'PENDING',
+  'COMPLETED',
+  'FAILED',
+  'REFUNDED',
+]);
+export const ledgerDirectionEnum = pgEnum('LedgerDirection', [
+  'DEBIT',
+  'CREDIT',
+]);
 export const allowanceApplicabilityEnum = pgEnum('AllowanceApplicability', [
   'ALL_EMPLOYEES',
   'TEACHERS',
@@ -193,7 +223,12 @@ export const loanRequestStatusEnum = pgEnum('LoanRequestStatus', [
   'REJECTED',
   'CANCELLED',
 ]);
-export const loanSourceTypeEnum = pgEnum('LoanSourceType', ['SCHOOL', 'BANK', 'SACCO', 'OTHER']);
+export const loanSourceTypeEnum = pgEnum('LoanSourceType', [
+  'SCHOOL',
+  'BANK',
+  'SACCO',
+  'OTHER',
+]);
 export const payrollStatusEnum = pgEnum('PayrollStatus', [
   'PENDING',
   'DRAFT',
@@ -209,7 +244,12 @@ export const contractTypeEnum = pgEnum('ContractType', [
   'CASUAL',
   'INTERNSHIP',
 ]);
-export const leaveStatusEnum = pgEnum('LeaveStatus', ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']);
+export const leaveStatusEnum = pgEnum('LeaveStatus', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+]);
 export const resignationStatusEnum = pgEnum('ResignationStatus', [
   'PENDING',
   'REVIEWED',
@@ -242,21 +282,32 @@ export const schools = pgTable(
     nextTeacherSequence: integer('next_teacher_sequence').notNull().default(0),
     nextStaffSequence: integer('next_staff_sequence').notNull().default(0),
     nextStudentSequence: integer('next_student_sequence').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('schools_school_code_unique').on(table.schoolCode),
     uniqueIndex('schools_school_slug_unique').on(table.schoolSlug),
     uniqueIndex('schools_school_nemis_no_unique')
       .on(table.schoolNemisNo)
-      .where(sql`${table.schoolNemisNo} IS NOT NULL AND ${table.schoolNemisNo} <> ''`),
+      .where(
+        sql`${table.schoolNemisNo} IS NOT NULL AND ${table.schoolNemisNo} <> ''`,
+      ),
     uniqueIndex('schools_school_kra_pin_unique')
       .on(table.schoolKraPin)
-      .where(sql`${table.schoolKraPin} IS NOT NULL AND ${table.schoolKraPin} <> ''`),
+      .where(
+        sql`${table.schoolKraPin} IS NOT NULL AND ${table.schoolKraPin} <> ''`,
+      ),
     uniqueIndex('schools_official_phone_nonempty_unique')
       .on(table.officialPhone)
       .where(sql`${table.officialPhone} <> ''`),
+    uniqueIndex('schools_school_email_normalized_unique')
+      .on(sql`lower(btrim(${table.schoolEmail}))`)
+      .where(sql`btrim(${table.schoolEmail}) <> ''`),
     index('schools_school_name_idx').on(table.schoolName),
   ],
 );
@@ -276,11 +327,41 @@ export const schoolBranches = pgTable(
     latitude: text('latitude').notNull().default(''),
     longitude: text('longitude').notNull().default(''),
     nearestLandmark: text('nearest_landmark').notNull().default(''),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    branchAdminName: text('branch_admin_name').notNull().default(''),
+    branchAdminTitle: branchAdminTitleEnum('branch_admin_title'),
+    branchAdminEmail: text('branch_admin_email').notNull().default(''),
+    branchAdminMobile: text('branch_admin_mobile').notNull().default(''),
+    branchAdminAlternativeMobile: text('branch_admin_alternative_mobile')
+      .notNull()
+      .default(''),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('school_branches_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('school_branches_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex('school_branches_admin_email_normalized_unique')
+      .on(sql`lower(btrim(${table.branchAdminEmail}))`)
+      .where(sql`btrim(${table.branchAdminEmail}) <> ''`),
     index('school_branches_school_id_idx').on(table.schoolId),
+  ],
+);
+
+export const schoolContactEmails = pgTable(
+  'school_contact_emails',
+  {
+    email: text('email').primaryKey(),
+    sourceType: text('source_type').notNull(),
+    sourceId: uuid('source_id').notNull(),
+  },
+  (table) => [
+    uniqueIndex('school_contact_emails_source_unique').on(
+      table.sourceType,
+      table.sourceId,
+    ),
   ],
 );
 
@@ -297,7 +378,9 @@ export const schoolOwnerships = pgTable(
     schoolAdminMobile: text('school_admin_mobile').notNull(),
     alternativeMobile: text('alternative_mobile').notNull().default(''),
     isPrimary: boolean('is_primary').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('school_ownerships_one_primary_per_school_unique')
@@ -311,11 +394,15 @@ export const jobGroups = pgTable(
   'job_groups',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     code: text('code').notNull(),
     description: text('description'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('job_groups_id_school_unique').on(table.id, table.schoolId),
@@ -331,13 +418,24 @@ export const schoolDocuments = pgTable(
     schoolId: uuid('school_id')
       .notNull()
       .references(() => schools.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id'),
     documentType: text('document_type').notNull(),
     originalName: text('original_name').notNull(),
     contentType: text('content_type').notNull(),
     objectKey: text('object_key').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (table) => [index('school_documents_school_id_idx').on(table.schoolId)],
+  (table) => [
+    foreignKey({
+      columns: [table.branchId, table.schoolId],
+      foreignColumns: [schoolBranches.id, schoolBranches.schoolId],
+      name: 'school_documents_branch_school_fk',
+    }).onDelete('cascade'),
+    index('school_documents_school_id_idx').on(table.schoolId),
+    index('school_documents_branch_id_idx').on(table.branchId),
+  ],
 );
 
 export const users = pgTable(
@@ -350,9 +448,15 @@ export const users = pgTable(
     phone: text('phone'),
     passwordHash: text('password_hash').notNull(),
     role: roleEnum('role').notNull().default('ADMIN'),
-    schoolId: uuid('school_id').references(() => schools.id, { onDelete: 'set null' }),
+    schoolId: uuid('school_id').references(() => schools.id, {
+      onDelete: 'set null',
+    }),
+    branchId: uuid('branch_id'),
+    branchAdminTitle: branchAdminTitleEnum('branch_admin_title'),
     isActive: boolean('is_active').notNull().default(true),
-    mustChangePassword: boolean('must_change_password').notNull().default(false),
+    mustChangePassword: boolean('must_change_password')
+      .notNull()
+      .default(false),
     authProvider: text('auth_provider').notNull().default('LOCAL'),
     googleSubject: text('google_subject'),
     currentSessionId: uuid('current_session_id'),
@@ -361,10 +465,19 @@ export const users = pgTable(
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     lastLoginIp: text('last_login_ip'),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.branchId, table.schoolId],
+      foreignColumns: [schoolBranches.id, schoolBranches.schoolId],
+      name: 'users_branch_school_fk',
+    }),
     uniqueIndex('users_id_school_unique').on(table.id, table.schoolId),
     uniqueIndex('users_email_unique').on(table.email),
     uniqueIndex('users_username_unique').on(table.username),
@@ -383,7 +496,9 @@ export const authSessions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('auth_sessions_token_hash_unique').on(table.tokenHash),
@@ -404,7 +519,9 @@ export const authChallenges = pgTable(
     attempts: integer('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index('auth_challenges_user_purpose_idx').on(table.userId, table.purpose),
@@ -422,10 +539,15 @@ export const schoolUserMemberships = pgTable(
     schoolId: uuid('school_id')
       .notNull()
       .references(() => schools.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('school_user_memberships_user_school_unique').on(table.userId, table.schoolId),
+    uniqueIndex('school_user_memberships_user_school_unique').on(
+      table.userId,
+      table.schoolId,
+    ),
     index('school_user_memberships_school_id_idx').on(table.schoolId),
   ],
 );
@@ -439,12 +561,18 @@ export const schoolSettings = pgTable(
       .references(() => schools.id, { onDelete: 'cascade' }),
     mpesaShortcode: text('mpesa_shortcode'),
     mpesaEnabled: boolean('mpesa_enabled').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('school_settings_school_id_unique').on(table.schoolId),
-    uniqueIndex('school_settings_mpesa_shortcode_unique').on(table.mpesaShortcode),
+    uniqueIndex('school_settings_mpesa_shortcode_unique').on(
+      table.mpesaShortcode,
+    ),
   ],
 );
 
@@ -456,9 +584,16 @@ export const userPasswordHistory = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     passwordHash: text('password_hash').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (table) => [index('user_password_history_user_created_idx').on(table.userId, table.createdAt)],
+  (table) => [
+    index('user_password_history_user_created_idx').on(
+      table.userId,
+      table.createdAt,
+    ),
+  ],
 );
 
 export const passwordResetOtps = pgTable(
@@ -475,7 +610,9 @@ export const passwordResetOtps = pgTable(
     attempts: integer('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index('password_reset_otps_user_purpose_created_idx').on(
@@ -483,7 +620,9 @@ export const passwordResetOtps = pgTable(
       table.purpose,
       table.createdAt,
     ),
-    uniqueIndex('password_reset_otps_challenge_token_unique').on(table.challengeTokenHash),
+    uniqueIndex('password_reset_otps_challenge_token_unique').on(
+      table.challengeTokenHash,
+    ),
   ],
 );
 
@@ -501,14 +640,21 @@ export const refreshSessions = pgTable(
     replacedById: text('replaced_by_id'),
     reusedAt: timestamp('reused_at', { withTimezone: true }),
     isImpersonated: boolean('is_impersonated').notNull().default(false),
-    impersonatedUserId: uuid('impersonated_user_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
+    impersonatedUserId: uuid('impersonated_user_id').references(
+      () => users.id,
+      {
+        onDelete: 'set null',
+      },
+    ),
     actorSessionId: uuid('actor_session_id'),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('refresh_sessions_token_hash_unique').on(table.tokenHash),
@@ -531,10 +677,15 @@ export const staffModuleAccess = pgTable(
     grantedById: uuid('granted_by_id')
       .notNull()
       .references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('staff_module_access_user_module_unique').on(table.userId, table.module),
+    uniqueIndex('staff_module_access_user_module_unique').on(
+      table.userId,
+      table.module,
+    ),
     index('staff_module_access_school_id_idx').on(table.schoolId),
   ],
 );
@@ -562,7 +713,9 @@ function employeeProfileColumns() {
     shaNumber: text('sha_number'),
     jobGroupId: uuid('job_group_id').references(() => jobGroups.id),
     hireDate: timestamp('hire_date', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   };
 }
 
@@ -589,11 +742,23 @@ export const teachers = pgTable(
     uniqueIndex('teachers_user_id_unique').on(table.userId),
     uniqueIndex('teachers_employee_key_unique').on(table.employeeKey),
     index('teachers_school_id_idx').on(table.schoolId),
-    uniqueIndex('teachers_school_nssf_unique').on(table.schoolId, table.nssfNumber),
+    uniqueIndex('teachers_school_nssf_unique').on(
+      table.schoolId,
+      table.nssfNumber,
+    ),
     uniqueIndex('teachers_school_kra_unique').on(table.schoolId, table.kraPin),
-    uniqueIndex('teachers_school_sha_unique').on(table.schoolId, table.shaNumber),
-    uniqueIndex('teachers_school_national_id_unique').on(table.schoolId, table.nationalIdNumber),
-    uniqueIndex('teachers_school_passport_unique').on(table.schoolId, table.passportNumber),
+    uniqueIndex('teachers_school_sha_unique').on(
+      table.schoolId,
+      table.shaNumber,
+    ),
+    uniqueIndex('teachers_school_national_id_unique').on(
+      table.schoolId,
+      table.nationalIdNumber,
+    ),
+    uniqueIndex('teachers_school_passport_unique').on(
+      table.schoolId,
+      table.passportNumber,
+    ),
   ],
 );
 
@@ -624,11 +789,20 @@ export const staff = pgTable(
     uniqueIndex('staff_user_id_unique').on(table.userId),
     uniqueIndex('staff_employee_key_unique').on(table.employeeKey),
     index('staff_school_id_idx').on(table.schoolId),
-    uniqueIndex('staff_school_nssf_unique').on(table.schoolId, table.nssfNumber),
+    uniqueIndex('staff_school_nssf_unique').on(
+      table.schoolId,
+      table.nssfNumber,
+    ),
     uniqueIndex('staff_school_kra_unique').on(table.schoolId, table.kraPin),
     uniqueIndex('staff_school_sha_unique').on(table.schoolId, table.shaNumber),
-    uniqueIndex('staff_school_national_id_unique').on(table.schoolId, table.nationalIdNumber),
-    uniqueIndex('staff_school_passport_unique').on(table.schoolId, table.passportNumber),
+    uniqueIndex('staff_school_national_id_unique').on(
+      table.schoolId,
+      table.nationalIdNumber,
+    ),
+    uniqueIndex('staff_school_passport_unique').on(
+      table.schoolId,
+      table.passportNumber,
+    ),
   ],
 );
 
@@ -640,7 +814,9 @@ export const students = pgTable(
       .notNull()
       .references(() => schools.id, { onDelete: 'cascade' }),
     branchId: uuid('branch_id'),
-    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     firstName: text('first_name').notNull(),
     middleName: text('middle_name'),
     lastName: text('last_name').notNull(),
@@ -653,7 +829,9 @@ export const students = pgTable(
     bloodGroup: bloodGroupEnum('blood_group'),
     admissionDate: date('admission_date').notNull().defaultNow(),
     isActive: boolean('is_active').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -663,10 +841,22 @@ export const students = pgTable(
     }),
     uniqueIndex('students_user_id_unique').on(table.userId),
     index('students_school_id_idx').on(table.schoolId),
-    uniqueIndex('students_school_admission_no_unique').on(table.schoolId, table.admissionNo),
-    uniqueIndex('students_school_national_id_unique').on(table.schoolId, table.nationalIdNumber),
-    uniqueIndex('students_school_birth_certificate_unique').on(table.schoolId, table.birthCertificateNumber),
-    uniqueIndex('students_school_passport_unique').on(table.schoolId, table.passportNumber),
+    uniqueIndex('students_school_admission_no_unique').on(
+      table.schoolId,
+      table.admissionNo,
+    ),
+    uniqueIndex('students_school_national_id_unique').on(
+      table.schoolId,
+      table.nationalIdNumber,
+    ),
+    uniqueIndex('students_school_birth_certificate_unique').on(
+      table.schoolId,
+      table.birthCertificateNumber,
+    ),
+    uniqueIndex('students_school_passport_unique').on(
+      table.schoolId,
+      table.passportNumber,
+    ),
     uniqueIndex('students_id_school_unique').on(table.id, table.schoolId),
   ],
 );
@@ -678,7 +868,9 @@ export const parents = pgTable(
     schoolId: uuid('school_id')
       .notNull()
       .references(() => schools.id, { onDelete: 'cascade' }),
-    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     firstName: text('first_name').notNull(),
     middleName: text('middle_name'),
     lastName: text('last_name').notNull(),
@@ -687,16 +879,24 @@ export const parents = pgTable(
     phone: text('phone'),
     email: text('email'),
     relation: parentRelationEnum('relation'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('parents_id_school_unique').on(table.id, table.schoolId),
     uniqueIndex('parents_user_id_unique').on(table.userId),
     index('parents_school_id_idx').on(table.schoolId),
-    uniqueIndex('parents_school_national_id_unique').on(table.schoolId, table.nationalIdNumber),
+    uniqueIndex('parents_school_national_id_unique').on(
+      table.schoolId,
+      table.nationalIdNumber,
+    ),
     uniqueIndex('parents_school_phone_unique').on(table.schoolId, table.phone),
     uniqueIndex('parents_school_email_unique').on(table.schoolId, table.email),
-    uniqueIndex('parents_school_passport_unique').on(table.schoolId, table.passportNumber),
+    uniqueIndex('parents_school_passport_unique').on(
+      table.schoolId,
+      table.passportNumber,
+    ),
   ],
 );
 
@@ -710,14 +910,18 @@ export const parentStudents = pgTable(
       .notNull()
       .references(() => students.id, { onDelete: 'cascade' }),
     isPrimaryContact: boolean('is_primary_contact').notNull().default(false),
-    isFinanciallyResponsible: boolean('is_financially_responsible').notNull().default(false),
+    isFinanciallyResponsible: boolean('is_financially_responsible')
+      .notNull()
+      .default(false),
     canPickUp: boolean('can_pick_up').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (table) => [
-    primaryKey({ columns: [table.studentId, table.parentId] }),
-  ],
+  (table) => [primaryKey({ columns: [table.studentId, table.parentId] })],
 );
 
 export const employeeNumbers = pgTable(
@@ -731,7 +935,10 @@ export const employeeNumbers = pgTable(
     ownerKey: text('owner_key').notNull(),
   },
   (table) => [
-    uniqueIndex('employee_numbers_school_employee_no_unique').on(table.schoolId, table.employeeNo),
+    uniqueIndex('employee_numbers_school_employee_no_unique').on(
+      table.schoolId,
+      table.employeeNo,
+    ),
     uniqueIndex('employee_numbers_owner_key_unique').on(table.ownerKey),
   ],
 );
@@ -739,7 +946,9 @@ export const employeeNumbers = pgTable(
 export const systemSequences = pgTable('system_sequences', {
   key: text('key').primaryKey(),
   nextSchoolCode: integer('next_school_code').notNull().default(1),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 export const auditLogs = pgTable(
@@ -748,18 +957,25 @@ export const auditLogs = pgTable(
     id: uuid('id').primaryKey(),
     action: auditActionEnum('action').notNull(),
     actorId: uuid('actor_id'),
-    schoolId: uuid('school_id').references(() => schools.id, { onDelete: 'set null' }),
+    schoolId: uuid('school_id').references(() => schools.id, {
+      onDelete: 'set null',
+    }),
     entityType: text('entity_type').notNull(),
     entityId: text('entity_id'),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     traceId: text('trace_id').notNull(),
     metadata: jsonb('metadata'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index('audit_logs_school_id_idx').on(table.schoolId),
-    index('audit_logs_entity_type_entity_id_idx').on(table.entityType, table.entityId),
+    index('audit_logs_entity_type_entity_id_idx').on(
+      table.entityType,
+      table.entityId,
+    ),
     index('audit_logs_action_created_at_idx').on(table.action, table.createdAt),
   ],
 );
@@ -774,11 +990,16 @@ export const activationTokens = pgTable(
     tokenHash: text('token_hash').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     isUsed: boolean('is_used').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('activation_tokens_token_hash_unique').on(table.tokenHash),
-    index('activation_tokens_user_expires_idx').on(table.userId, table.expiresAt),
+    index('activation_tokens_user_expires_idx').on(
+      table.userId,
+      table.expiresAt,
+    ),
   ],
 );
 
@@ -821,9 +1042,13 @@ export const fileUploads = pgTable(
     relatedType: text('related_type'),
     relatedId: text('related_id'),
     uploadedById: uuid('uploaded_by_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (table) => [index('file_uploads_related_idx').on(table.relatedType, table.relatedId)],
+  (table) => [
+    index('file_uploads_related_idx').on(table.relatedType, table.relatedId),
+  ],
 );
 
 export const backgroundJobs = pgTable(
@@ -836,17 +1061,30 @@ export const backgroundJobs = pgTable(
     payload: jsonb('payload').notNull(),
     attempts: integer('attempts').notNull().default(0),
     maxAttempts: integer('max_attempts').notNull().default(3),
-    availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+    availableAt: timestamp('available_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     lockedAt: timestamp('locked_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     error: text('error'),
     result: jsonb('result'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    index('background_jobs_status_available_idx').on(table.status, table.availableAt),
-    index('background_jobs_school_type_status_idx').on(table.schoolId, table.type, table.status),
+    index('background_jobs_status_available_idx').on(
+      table.status,
+      table.availableAt,
+    ),
+    index('background_jobs_school_type_status_idx').on(
+      table.schoolId,
+      table.type,
+      table.status,
+    ),
   ],
 );
 
@@ -876,14 +1114,20 @@ export const admissionApplications = pgTable(
     guardianRelation: parentRelationEnum('guardian_relation'),
     guardianNationalIdNumber: text('guardian_national_id_number'),
     guardianPassportNumber: text('guardian_passport_number'),
-    status: admissionApplicationStatusEnum('status').notNull().default('SUBMITTED'),
+    status: admissionApplicationStatusEnum('status')
+      .notNull()
+      .default('SUBMITTED'),
     notes: text('notes'),
     createdById: uuid('created_by_id').notNull(),
     reviewedById: uuid('reviewed_by_id'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     convertedStudentId: uuid('converted_student_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -903,7 +1147,10 @@ export const admissionApplications = pgTable(
       table.schoolId,
       table.applicationNo,
     ),
-    uniqueIndex('admission_applications_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('admission_applications_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
     uniqueIndex('admission_applications_converted_student_school_unique').on(
       table.convertedStudentId,
       table.schoolId,
@@ -913,7 +1160,10 @@ export const admissionApplications = pgTable(
       table.status,
       table.createdAt,
     ),
-    index('admission_applications_school_year_idx').on(table.schoolId, table.academicYearId),
+    index('admission_applications_school_year_idx').on(
+      table.schoolId,
+      table.academicYearId,
+    ),
   ],
 );
 
@@ -929,12 +1179,17 @@ export const admissionApplicationEvents = pgTable(
     fromStatus: admissionApplicationStatusEnum('from_status'),
     toStatus: admissionApplicationStatusEnum('to_status').notNull(),
     note: text('note'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
       columns: [table.applicationId, table.schoolId],
-      foreignColumns: [admissionApplications.id, admissionApplications.schoolId],
+      foreignColumns: [
+        admissionApplications.id,
+        admissionApplications.schoolId,
+      ],
       name: 'admission_app_events_application_school_fk',
       onDelete: 'cascade',
     }),
@@ -950,19 +1205,27 @@ export const academicYears = pgTable(
   'academic_years',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
     isCurrent: boolean('is_current').notNull().default(false),
   },
   (table) => [
-    uniqueIndex('academic_years_school_name_unique').on(table.schoolId, table.name),
+    uniqueIndex('academic_years_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
     uniqueIndex('academic_years_id_school_unique').on(table.id, table.schoolId),
     uniqueIndex('academic_years_one_current_per_school_unique')
       .on(table.schoolId)
       .where(sql`${table.isCurrent}`),
-    check('academic_years_date_range_check', sql`${table.endDate} >= ${table.startDate}`),
+    check(
+      'academic_years_date_range_check',
+      sql`${table.endDate} >= ${table.startDate}`,
+    ),
     index('academic_years_school_id_idx').on(table.schoolId),
   ],
 );
@@ -971,9 +1234,13 @@ export const terms = pgTable(
   'terms',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
-    academicYearId: uuid('academic_year_id').notNull().references(() => academicYears.id),
+    academicYearId: uuid('academic_year_id')
+      .notNull()
+      .references(() => academicYears.id),
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
   },
@@ -984,8 +1251,14 @@ export const terms = pgTable(
       foreignColumns: [academicYears.id, academicYears.schoolId],
       name: 'terms_academic_year_school_fk',
     }),
-    uniqueIndex('terms_academic_year_name_unique').on(table.academicYearId, table.name),
-    check('terms_date_range_check', sql`${table.endDate} >= ${table.startDate}`),
+    uniqueIndex('terms_academic_year_name_unique').on(
+      table.academicYearId,
+      table.name,
+    ),
+    check(
+      'terms_date_range_check',
+      sql`${table.endDate} >= ${table.startDate}`,
+    ),
     index('terms_school_id_idx').on(table.schoolId),
   ],
 );
@@ -994,7 +1267,9 @@ export const curriculumFrameworks = pgTable(
   'curriculum_frameworks',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     code: text('code').notNull(),
     name: text('name').notNull(),
     version: text('version'),
@@ -1003,12 +1278,22 @@ export const curriculumFrameworks = pgTable(
     status: curriculumFrameworkStatusEnum('status').notNull().default('ACTIVE'),
     isDefault: boolean('is_default').notNull().default(false),
     description: text('description'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('curriculum_frameworks_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('curriculum_frameworks_school_code_unique').on(table.schoolId, table.code),
+    uniqueIndex('curriculum_frameworks_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex('curriculum_frameworks_school_code_unique').on(
+      table.schoolId,
+      table.code,
+    ),
     index('curriculum_frameworks_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1017,7 +1302,9 @@ export const educationLevels = pgTable(
   'education_levels',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     curriculumFrameworkId: uuid('curriculum_framework_id')
       .notNull()
       .references(() => curriculumFrameworks.id),
@@ -1027,9 +1314,18 @@ export const educationLevels = pgTable(
     parentId: uuid('parent_id'),
   },
   (table) => [
-    uniqueIndex('education_levels_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('education_levels_id_framework_unique').on(table.id, table.curriculumFrameworkId),
-    uniqueIndex('education_levels_framework_code_unique').on(table.curriculumFrameworkId, table.code),
+    uniqueIndex('education_levels_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex('education_levels_id_framework_unique').on(
+      table.id,
+      table.curriculumFrameworkId,
+    ),
+    uniqueIndex('education_levels_framework_code_unique').on(
+      table.curriculumFrameworkId,
+      table.code,
+    ),
     foreignKey({
       columns: [table.curriculumFrameworkId, table.schoolId],
       foreignColumns: [curriculumFrameworks.id, curriculumFrameworks.schoolId],
@@ -1048,11 +1344,15 @@ export const grades = pgTable(
   'grades',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     curriculumFrameworkId: uuid('curriculum_framework_id')
       .notNull()
       .references(() => curriculumFrameworks.id),
-    educationLevelId: uuid('education_level_id').notNull().references(() => educationLevels.id),
+    educationLevelId: uuid('education_level_id')
+      .notNull()
+      .references(() => educationLevels.id),
     name: text('name').notNull(),
     code: text('code').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -1060,7 +1360,10 @@ export const grades = pgTable(
   },
   (table) => [
     uniqueIndex('grades_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('grades_framework_code_unique').on(table.curriculumFrameworkId, table.code),
+    uniqueIndex('grades_framework_code_unique').on(
+      table.curriculumFrameworkId,
+      table.code,
+    ),
     foreignKey({
       columns: [table.curriculumFrameworkId, table.schoolId],
       foreignColumns: [curriculumFrameworks.id, curriculumFrameworks.schoolId],
@@ -1079,7 +1382,9 @@ export const pathways = pgTable(
   'pathways',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     curriculumFrameworkId: uuid('curriculum_framework_id')
       .notNull()
       .references(() => curriculumFrameworks.id),
@@ -1090,7 +1395,10 @@ export const pathways = pgTable(
   },
   (table) => [
     uniqueIndex('pathways_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('pathways_framework_code_unique').on(table.curriculumFrameworkId, table.code),
+    uniqueIndex('pathways_framework_code_unique').on(
+      table.curriculumFrameworkId,
+      table.code,
+    ),
     foreignKey({
       columns: [table.curriculumFrameworkId, table.schoolId],
       foreignColumns: [curriculumFrameworks.id, curriculumFrameworks.schoolId],
@@ -1104,13 +1412,18 @@ export const classLevels = pgTable(
   'class_levels',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     curriculum: curriculumEnum('curriculum').notNull().default('KCSE'),
   },
   (table) => [
     uniqueIndex('class_levels_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('class_levels_school_name_unique').on(table.schoolId, table.name),
+    uniqueIndex('class_levels_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
     index('class_levels_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1119,9 +1432,13 @@ export const streams = pgTable(
   'streams',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
-    classLevelId: uuid('class_level_id').notNull().references(() => classLevels.id),
+    classLevelId: uuid('class_level_id')
+      .notNull()
+      .references(() => classLevels.id),
     gradeId: uuid('grade_id').references(() => grades.id),
   },
   (table) => [
@@ -1135,7 +1452,10 @@ export const streams = pgTable(
       foreignColumns: [grades.id, grades.schoolId],
       name: 'streams_grade_school_fk',
     }),
-    uniqueIndex('streams_class_level_name_unique').on(table.classLevelId, table.name),
+    uniqueIndex('streams_class_level_name_unique').on(
+      table.classLevelId,
+      table.name,
+    ),
     uniqueIndex('streams_id_school_unique').on(table.id, table.schoolId),
     index('streams_school_id_idx').on(table.schoolId),
   ],
@@ -1145,7 +1465,9 @@ export const subjects = pgTable(
   'subjects',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     code: text('code').notNull(),
     curriculum: curriculumEnum('curriculum').notNull().default('KCSE'),
@@ -1174,10 +1496,18 @@ export const classSubjects = pgTable(
   'class_subjects',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    streamId: uuid('stream_id').notNull().references(() => streams.id),
-    subjectId: uuid('subject_id').notNull().references(() => subjects.id),
-    teacherId: uuid('teacher_id').notNull().references(() => teachers.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    streamId: uuid('stream_id')
+      .notNull()
+      .references(() => streams.id),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id),
+    teacherId: uuid('teacher_id')
+      .notNull()
+      .references(() => teachers.id),
   },
   (table) => [
     uniqueIndex('class_subjects_id_school_unique').on(table.id, table.schoolId),
@@ -1196,7 +1526,10 @@ export const classSubjects = pgTable(
       foreignColumns: [teachers.id, teachers.schoolId],
       name: 'class_subjects_teacher_school_fk',
     }),
-    uniqueIndex('class_subjects_stream_subject_unique').on(table.streamId, table.subjectId),
+    uniqueIndex('class_subjects_stream_subject_unique').on(
+      table.streamId,
+      table.subjectId,
+    ),
     index('class_subjects_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1205,9 +1538,15 @@ export const timetableSlots = pgTable(
   'timetable_slots',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    streamId: uuid('stream_id').notNull().references(() => streams.id),
-    classSubjectId: uuid('class_subject_id').notNull().references(() => classSubjects.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    streamId: uuid('stream_id')
+      .notNull()
+      .references(() => streams.id),
+    classSubjectId: uuid('class_subject_id')
+      .notNull()
+      .references(() => classSubjects.id),
     day: weekdayEnum('day').notNull(),
     startTime: time('start_time').notNull(),
     endTime: time('end_time').notNull(),
@@ -1224,7 +1563,10 @@ export const timetableSlots = pgTable(
       foreignColumns: [classSubjects.id, classSubjects.schoolId],
       name: 'timetable_slots_class_subject_school_fk',
     }),
-    check('timetable_slots_time_range_check', sql`${table.endTime} > ${table.startTime}`),
+    check(
+      'timetable_slots_time_range_check',
+      sql`${table.endTime} > ${table.startTime}`,
+    ),
     index('timetable_slots_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1233,13 +1575,23 @@ export const enrollments = pgTable(
   'enrollments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
-    streamId: uuid('stream_id').notNull().references(() => streams.id),
-    academicYearId: uuid('academic_year_id').notNull().references(() => academicYears.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
+    streamId: uuid('stream_id')
+      .notNull()
+      .references(() => streams.id),
+    academicYearId: uuid('academic_year_id')
+      .notNull()
+      .references(() => academicYears.id),
     gradeId: uuid('grade_id').references(() => grades.id),
     pathwayId: uuid('pathway_id').references(() => pathways.id),
-    enrolledAt: timestamp('enrolled_at', { withTimezone: true }).notNull().defaultNow(),
+    enrolledAt: timestamp('enrolled_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     status: enrollmentStatusEnum('status').notNull().default('ACTIVE'),
   },
   (table) => [
@@ -1269,7 +1621,10 @@ export const enrollments = pgTable(
       foreignColumns: [pathways.id, pathways.schoolId],
       name: 'enrollments_pathway_school_fk',
     }),
-    uniqueIndex('enrollments_student_year_unique').on(table.studentId, table.academicYearId),
+    uniqueIndex('enrollments_student_year_unique').on(
+      table.studentId,
+      table.academicYearId,
+    ),
     index('enrollments_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1278,7 +1633,9 @@ export const studentTransportAssignments = pgTable(
   'student_transport_assignments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id, { onDelete: 'cascade' }),
     studentId: uuid('student_id').notNull(),
     routeName: text('route_name').notNull(),
     vehicleRegistration: text('vehicle_registration').notNull(),
@@ -1286,8 +1643,12 @@ export const studentTransportAssignments = pgTable(
     dropoffLocation: text('dropoff_location').notNull(),
     driverName: text('driver_name'),
     driverPhone: text('driver_phone'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1299,7 +1660,10 @@ export const studentTransportAssignments = pgTable(
       table.studentId,
       table.schoolId,
     ),
-    index('student_transport_assignments_school_route_idx').on(table.schoolId, table.routeName),
+    index('student_transport_assignments_school_route_idx').on(
+      table.schoolId,
+      table.routeName,
+    ),
   ],
 );
 
@@ -1307,8 +1671,12 @@ export const pathwayLearningAreas = pgTable(
   'pathway_learning_areas',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    pathwayId: uuid('pathway_id').notNull().references(() => pathways.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    pathwayId: uuid('pathway_id')
+      .notNull()
+      .references(() => pathways.id),
     learningAreaId: uuid('learning_area_id').notNull(),
     required: boolean('required').notNull().default(false),
     elective: boolean('elective').notNull().default(false),
@@ -1337,12 +1705,20 @@ export const learnerPathways = pgTable(
   'learner_pathways',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
-    pathwayId: uuid('pathway_id').notNull().references(() => pathways.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
+    pathwayId: uuid('pathway_id')
+      .notNull()
+      .references(() => pathways.id),
     academicYearId: uuid('academic_year_id'),
     status: text('status').notNull().default('ACTIVE'),
-    selectedAt: timestamp('selected_at', { withTimezone: true }).notNull().defaultNow(),
+    selectedAt: timestamp('selected_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1360,7 +1736,10 @@ export const learnerPathways = pgTable(
       foreignColumns: [academicYears.id, academicYears.schoolId],
       name: 'learner_pathways_academic_year_school_fk',
     }),
-    uniqueIndex('learner_pathways_student_pathway_unique').on(table.studentId, table.pathwayId),
+    uniqueIndex('learner_pathways_student_pathway_unique').on(
+      table.studentId,
+      table.pathwayId,
+    ),
     index('learner_pathways_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1369,13 +1748,23 @@ export const attendance = pgTable(
   'attendance',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
-    enrollmentId: uuid('enrollment_id').notNull().references(() => enrollments.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
+    enrollmentId: uuid('enrollment_id')
+      .notNull()
+      .references(() => enrollments.id),
     date: date('date').notNull(),
     status: attendanceStatusEnum('status').notNull(),
-    markedById: uuid('marked_by_id').notNull().references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    markedById: uuid('marked_by_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1388,7 +1777,10 @@ export const attendance = pgTable(
       foreignColumns: [enrollments.id, enrollments.schoolId],
       name: 'attendance_enrollment_school_fk',
     }),
-    uniqueIndex('attendance_student_date_unique').on(table.studentId, table.date),
+    uniqueIndex('attendance_student_date_unique').on(
+      table.studentId,
+      table.date,
+    ),
     index('attendance_school_id_idx').on(table.schoolId),
     index('attendance_enrollment_date_idx').on(table.enrollmentId, table.date),
   ],
@@ -1398,12 +1790,20 @@ export const exams = pgTable(
   'exams',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
-    termId: uuid('term_id').notNull().references(() => terms.id),
-    subjectId: uuid('subject_id').notNull().references(() => subjects.id),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id),
     examDate: date('exam_date').notNull(),
-    maxScore: numeric('max_score', { precision: 7, scale: 2 }).notNull().default('100'),
+    maxScore: numeric('max_score', { precision: 7, scale: 2 })
+      .notNull()
+      .default('100'),
   },
   (table) => [
     uniqueIndex('exams_id_school_unique').on(table.id, table.schoolId),
@@ -1418,7 +1818,11 @@ export const exams = pgTable(
       name: 'exams_subject_school_fk',
     }),
     check('exams_max_score_positive_check', sql`${table.maxScore} > 0`),
-    uniqueIndex('exams_term_subject_name_unique').on(table.termId, table.subjectId, table.name),
+    uniqueIndex('exams_term_subject_name_unique').on(
+      table.termId,
+      table.subjectId,
+      table.name,
+    ),
     index('exams_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1427,10 +1831,18 @@ export const examResults = pgTable(
   'exam_results',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    examId: uuid('exam_id').notNull().references(() => exams.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
-    enrollmentId: uuid('enrollment_id').notNull().references(() => enrollments.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    examId: uuid('exam_id')
+      .notNull()
+      .references(() => exams.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
+    enrollmentId: uuid('enrollment_id')
+      .notNull()
+      .references(() => enrollments.id),
     score: numeric('score', { precision: 7, scale: 2 }).notNull(),
     grade: text('grade'),
     remarks: text('remarks'),
@@ -1452,7 +1864,10 @@ export const examResults = pgTable(
       name: 'exam_results_enrollment_school_fk',
     }),
     check('exam_results_score_nonnegative_check', sql`${table.score} >= 0`),
-    uniqueIndex('exam_results_exam_student_unique').on(table.examId, table.studentId),
+    uniqueIndex('exam_results_exam_student_unique').on(
+      table.examId,
+      table.studentId,
+    ),
     index('exam_results_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1461,7 +1876,9 @@ export const learningAreas = pgTable(
   'learning_areas',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     curriculumFrameworkId: uuid('curriculum_framework_id').references(
       () => curriculumFrameworks.id,
     ),
@@ -1478,7 +1895,10 @@ export const learningAreas = pgTable(
       foreignColumns: [curriculumFrameworks.id, curriculumFrameworks.schoolId],
       name: 'learning_areas_framework_school_fk',
     }),
-    uniqueIndex('learning_areas_school_name_unique').on(table.schoolId, table.name),
+    uniqueIndex('learning_areas_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
     index('learning_areas_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1487,14 +1907,19 @@ export const competencies = pgTable(
   'competencies',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     code: text('code').notNull(),
     name: text('name').notNull(),
     description: text('description'),
     active: boolean('active').notNull().default(true),
   },
   (table) => [
-    uniqueIndex('competencies_school_code_unique').on(table.schoolId, table.code),
+    uniqueIndex('competencies_school_code_unique').on(
+      table.schoolId,
+      table.code,
+    ),
     uniqueIndex('competencies_id_school_unique').on(table.id, table.schoolId),
     index('competencies_school_id_idx').on(table.schoolId),
   ],
@@ -1504,8 +1929,12 @@ export const strands = pgTable(
   'strands',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    learningAreaId: uuid('learning_area_id').notNull().references(() => learningAreas.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    learningAreaId: uuid('learning_area_id')
+      .notNull()
+      .references(() => learningAreas.id),
     name: text('name').notNull(),
     code: text('code'),
     description: text('description'),
@@ -1525,8 +1954,12 @@ export const subStrands = pgTable(
   'sub_strands',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    strandId: uuid('strand_id').notNull().references(() => strands.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    strandId: uuid('strand_id')
+      .notNull()
+      .references(() => strands.id),
     name: text('name').notNull(),
     code: text('code'),
   },
@@ -1545,15 +1978,22 @@ export const learningOutcomes = pgTable(
   'learning_outcomes',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    strandId: uuid('strand_id').notNull().references(() => strands.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    strandId: uuid('strand_id')
+      .notNull()
+      .references(() => strands.id),
     competencyId: uuid('competency_id').references(() => competencies.id),
     code: text('code').notNull(),
     description: text('description').notNull(),
     active: boolean('active').notNull().default(true),
   },
   (table) => [
-    uniqueIndex('learning_outcomes_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('learning_outcomes_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
     foreignKey({
       columns: [table.strandId, table.schoolId],
       foreignColumns: [strands.id, strands.schoolId],
@@ -1564,7 +2004,10 @@ export const learningOutcomes = pgTable(
       foreignColumns: [competencies.id, competencies.schoolId],
       name: 'learning_outcomes_competency_school_fk',
     }),
-    uniqueIndex('learning_outcomes_strand_code_unique').on(table.strandId, table.code),
+    uniqueIndex('learning_outcomes_strand_code_unique').on(
+      table.strandId,
+      table.code,
+    ),
     index('learning_outcomes_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1573,7 +2016,9 @@ export const assessmentScales = pgTable(
   'assessment_scales',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     curriculumFrameworkId: uuid('curriculum_framework_id')
       .notNull()
       .references(() => curriculumFrameworks.id),
@@ -1581,16 +2026,24 @@ export const assessmentScales = pgTable(
     type: text('type').notNull(),
     version: text('version'),
     active: boolean('active').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('assessment_scales_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('assessment_scales_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
     foreignKey({
       columns: [table.curriculumFrameworkId, table.schoolId],
       foreignColumns: [curriculumFrameworks.id, curriculumFrameworks.schoolId],
       name: 'assessment_scales_framework_school_fk',
     }),
-    uniqueIndex('assessment_scales_school_name_unique').on(table.schoolId, table.name),
+    uniqueIndex('assessment_scales_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
     index('assessment_scales_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1599,8 +2052,12 @@ export const assessmentLevels = pgTable(
   'assessment_levels',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    scaleId: uuid('scale_id').notNull().references(() => assessmentScales.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    scaleId: uuid('scale_id')
+      .notNull()
+      .references(() => assessmentScales.id),
     code: text('code').notNull(),
     label: text('label').notNull(),
     description: text('description'),
@@ -1608,7 +2065,10 @@ export const assessmentLevels = pgTable(
     maxScore: numeric('max_score', { precision: 5, scale: 2 }),
   },
   (table) => [
-    uniqueIndex('assessment_levels_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('assessment_levels_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
     foreignKey({
       columns: [table.scaleId, table.schoolId],
       foreignColumns: [assessmentScales.id, assessmentScales.schoolId],
@@ -1618,7 +2078,10 @@ export const assessmentLevels = pgTable(
       'assessment_levels_score_range_check',
       sql`(${table.minScore} IS NULL OR ${table.minScore} >= 0) AND (${table.maxScore} IS NULL OR ${table.maxScore} >= 0) AND (${table.minScore} IS NULL OR ${table.maxScore} IS NULL OR ${table.maxScore} >= ${table.minScore})`,
     ),
-    uniqueIndex('assessment_levels_scale_code_unique').on(table.scaleId, table.code),
+    uniqueIndex('assessment_levels_scale_code_unique').on(
+      table.scaleId,
+      table.code,
+    ),
     index('assessment_levels_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1627,11 +2090,15 @@ export const rubrics = pgTable(
   'rubrics',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     description: text('description'),
     criteria: jsonb('criteria'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('rubrics_id_school_unique').on(table.id, table.schoolId),
@@ -1643,7 +2110,9 @@ export const assessments = pgTable(
   'assessments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     termId: uuid('term_id').references(() => terms.id),
     rubricId: uuid('rubric_id').references(() => rubrics.id),
     type: assessmentTypeEnum('type').notNull(),
@@ -1651,7 +2120,9 @@ export const assessments = pgTable(
     description: text('description'),
     learningAreaId: uuid('learning_area_id').references(() => learningAreas.id),
     dueDate: date('due_date'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('assessments_id_school_unique').on(table.id, table.schoolId),
@@ -1678,12 +2149,20 @@ export const assessmentItems = pgTable(
   'assessment_items',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    assessmentId: uuid('assessment_id').notNull().references(() => assessments.id),
-    learningOutcomeId: uuid('learning_outcome_id').references(() => learningOutcomes.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    assessmentId: uuid('assessment_id')
+      .notNull()
+      .references(() => assessments.id),
+    learningOutcomeId: uuid('learning_outcome_id').references(
+      () => learningOutcomes.id,
+    ),
     prompt: text('prompt').notNull(),
     maxScore: numeric('max_score', { precision: 7, scale: 2 }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1708,17 +2187,25 @@ export const learnerAssessments = pgTable(
   'learner_assessments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
     enrollmentId: uuid('enrollment_id').references(() => enrollments.id),
-    assessmentId: uuid('assessment_id').notNull().references(() => assessments.id),
+    assessmentId: uuid('assessment_id')
+      .notNull()
+      .references(() => assessments.id),
     termId: uuid('term_id').references(() => terms.id),
     score: numeric('score', { precision: 7, scale: 2 }),
     level: competencyLevelEnum('level'),
     remarks: text('remarks'),
     evidenceUrl: text('evidence_url'),
     assessedById: uuid('assessed_by_id').references(() => users.id),
-    assessedAt: timestamp('assessed_at', { withTimezone: true }).notNull().defaultNow(),
+    assessedAt: timestamp('assessed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1745,7 +2232,10 @@ export const learnerAssessments = pgTable(
       'learner_assessments_score_nonnegative_check',
       sql`${table.score} IS NULL OR ${table.score} >= 0`,
     ),
-    index('learner_assessments_student_assessment_idx').on(table.studentId, table.assessmentId),
+    index('learner_assessments_student_assessment_idx').on(
+      table.studentId,
+      table.assessmentId,
+    ),
     index('learner_assessments_school_id_idx').on(table.schoolId),
   ],
 );
@@ -1754,11 +2244,17 @@ export const portfolios = pgTable(
   'portfolios',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
     title: text('title').notNull(),
     description: text('description'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('portfolios_id_school_unique').on(table.id, table.schoolId),
@@ -1775,14 +2271,18 @@ export const evidence = pgTable(
   'evidence',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     portfolioId: uuid('portfolio_id').references(() => portfolios.id),
     title: text('title').notNull(),
     kind: text('kind').notNull(),
     url: text('url'),
     description: text('description'),
     teacherComment: text('teacher_comment'),
-    uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1798,16 +2298,32 @@ export const competencyAssessments = pgTable(
   'competency_assessments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
-    enrollmentId: uuid('enrollment_id').notNull().references(() => enrollments.id),
-    subStrandId: uuid('sub_strand_id').notNull().references(() => subStrands.id),
-    termId: uuid('term_id').notNull().references(() => terms.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
+    enrollmentId: uuid('enrollment_id')
+      .notNull()
+      .references(() => enrollments.id),
+    subStrandId: uuid('sub_strand_id')
+      .notNull()
+      .references(() => subStrands.id),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id),
     level: competencyLevelEnum('level').notNull(),
     remarks: text('remarks'),
-    assessedById: uuid('assessed_by_id').notNull().references(() => users.id),
-    assessedAt: timestamp('assessed_at', { withTimezone: true }).notNull().defaultNow(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    assessedById: uuid('assessed_by_id')
+      .notNull()
+      .references(() => users.id),
+    assessedAt: timestamp('assessed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1844,17 +2360,27 @@ export const feeStructures = pgTable(
   'fee_structures',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    academicYearId: uuid('academic_year_id').notNull().references(() => academicYears.id),
-    termId: uuid('term_id').notNull().references(() => terms.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    academicYearId: uuid('academic_year_id')
+      .notNull()
+      .references(() => academicYears.id),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id),
     gradeId: uuid('grade_id').references(() => grades.id),
     streamId: uuid('stream_id').references(() => streams.id),
     name: text('name').notNull(),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     description: text('description'),
     dueDate: date('due_date'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('fee_structures_id_school_unique').on(table.id, table.schoolId),
@@ -1879,7 +2405,11 @@ export const feeStructures = pgTable(
       name: 'fee_structures_stream_school_fk',
     }),
     check('fee_structures_amount_nonnegative_check', sql`${table.amount} >= 0`),
-    index('fee_structures_school_year_term_idx').on(table.schoolId, table.academicYearId, table.termId),
+    index('fee_structures_school_year_term_idx').on(
+      table.schoolId,
+      table.academicYearId,
+      table.termId,
+    ),
   ],
 );
 
@@ -1887,18 +2417,28 @@ export const invoices = pgTable(
   'invoices',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
     enrollmentId: uuid('enrollment_id').references(() => enrollments.id),
     termId: uuid('term_id').references(() => terms.id),
     invoiceNumber: text('invoice_number').notNull(),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
-    amountPaid: numeric('amount_paid', { precision: 12, scale: 2 }).notNull().default('0'),
+    amountPaid: numeric('amount_paid', { precision: 12, scale: 2 })
+      .notNull()
+      .default('0'),
     balance: numeric('balance', { precision: 12, scale: 2 }).notNull(),
     dueDate: date('due_date'),
     status: invoiceStatusEnum('status').notNull().default('UNPAID'),
-    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    issuedAt: timestamp('issued_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('invoices_id_school_unique').on(table.id, table.schoolId),
@@ -1921,8 +2461,15 @@ export const invoices = pgTable(
       'invoices_amounts_nonnegative_check',
       sql`${table.amount} >= 0 AND ${table.amountPaid} >= 0 AND ${table.balance} >= 0 AND ${table.amountPaid} <= ${table.amount}`,
     ),
-    uniqueIndex('invoices_school_number_unique').on(table.schoolId, table.invoiceNumber),
-    index('invoices_school_student_status_idx').on(table.schoolId, table.studentId, table.status),
+    uniqueIndex('invoices_school_number_unique').on(
+      table.schoolId,
+      table.invoiceNumber,
+    ),
+    index('invoices_school_student_status_idx').on(
+      table.schoolId,
+      table.studentId,
+      table.status,
+    ),
   ],
 );
 
@@ -1930,8 +2477,12 @@ export const feeReminders = pgTable(
   'fee_reminders',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    invoiceId: uuid('invoice_id').notNull().references(() => invoices.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id),
     sentById: uuid('sent_by_id').references(() => users.id),
     provider: feeReminderProviderEnum('provider').notNull(),
     status: feeReminderStatusEnum('status').notNull().default('PENDING'),
@@ -1939,7 +2490,9 @@ export const feeReminders = pgTable(
     message: text('message'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text('error'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -1955,16 +2508,24 @@ export const payments = pgTable(
   'payments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
     recordedById: uuid('recorded_by_id').references(() => users.id),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     method: paymentMethodEnum('method').notNull(),
     status: paymentStatusEnum('status').notNull().default('COMPLETED'),
     reference: text('reference'),
-    transactionDate: timestamp('transaction_date', { withTimezone: true }).notNull().defaultNow(),
+    transactionDate: timestamp('transaction_date', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     notes: text('notes'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('payments_id_school_unique').on(table.id, table.schoolId),
@@ -1974,8 +2535,15 @@ export const payments = pgTable(
       name: 'payments_student_school_fk',
     }),
     check('payments_amount_positive_check', sql`${table.amount} > 0`),
-    uniqueIndex('payments_school_reference_unique').on(table.schoolId, table.reference),
-    index('payments_school_student_date_idx').on(table.schoolId, table.studentId, table.transactionDate),
+    uniqueIndex('payments_school_reference_unique').on(
+      table.schoolId,
+      table.reference,
+    ),
+    index('payments_school_student_date_idx').on(
+      table.schoolId,
+      table.studentId,
+      table.transactionDate,
+    ),
   ],
 );
 
@@ -1983,12 +2551,20 @@ export const paymentAllocations = pgTable(
   'payment_allocations',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    paymentId: uuid('payment_id').notNull().references(() => payments.id),
-    invoiceId: uuid('invoice_id').notNull().references(() => invoices.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     status: allocationStatusEnum('status').notNull().default('ACTIVE'),
-    allocatedAt: timestamp('allocated_at', { withTimezone: true }).notNull().defaultNow(),
+    allocatedAt: timestamp('allocated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     reversedAt: timestamp('reversed_at', { withTimezone: true }),
   },
   (table) => [
@@ -2002,7 +2578,10 @@ export const paymentAllocations = pgTable(
       foreignColumns: [invoices.id, invoices.schoolId],
       name: 'payment_allocations_invoice_school_fk',
     }),
-    check('payment_allocations_amount_positive_check', sql`${table.amount} > 0`),
+    check(
+      'payment_allocations_amount_positive_check',
+      sql`${table.amount} > 0`,
+    ),
     index('payment_allocations_school_id_idx').on(table.schoolId),
     index('payment_allocations_invoice_id_idx').on(table.invoiceId),
   ],
@@ -2012,7 +2591,9 @@ export const ledgerEntries = pgTable(
   'ledger_entries',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     studentId: uuid('student_id').references(() => students.id),
     invoiceId: uuid('invoice_id').references(() => invoices.id),
     paymentId: uuid('payment_id').references(() => payments.id),
@@ -2020,7 +2601,9 @@ export const ledgerEntries = pgTable(
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     description: text('description').notNull(),
     reference: text('reference'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2039,7 +2622,11 @@ export const ledgerEntries = pgTable(
       name: 'ledger_entries_payment_school_fk',
     }),
     check('ledger_entries_amount_positive_check', sql`${table.amount} > 0`),
-    index('ledger_entries_school_student_created_idx').on(table.schoolId, table.studentId, table.createdAt),
+    index('ledger_entries_school_student_created_idx').on(
+      table.schoolId,
+      table.studentId,
+      table.createdAt,
+    ),
   ],
 );
 
@@ -2047,17 +2634,28 @@ export const creditNotes = pgTable(
   'credit_notes',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    studentId: uuid('student_id').notNull().references(() => students.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id),
     invoiceId: uuid('invoice_id').references(() => invoices.id),
     creditNoteNumber: text('credit_note_number').notNull(),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
-    remainingAmount: numeric('remaining_amount', { precision: 12, scale: 2 }).notNull(),
+    remainingAmount: numeric('remaining_amount', {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
     reason: creditNoteReasonEnum('reason').notNull(),
     status: creditNoteStatusEnum('status').notNull().default('ISSUED'),
     notes: text('notes'),
-    issuedById: uuid('issued_by_id').notNull().references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    issuedById: uuid('issued_by_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('credit_notes_id_school_unique').on(table.id, table.schoolId),
@@ -2075,8 +2673,14 @@ export const creditNotes = pgTable(
       'credit_notes_amounts_nonnegative_check',
       sql`${table.amount} > 0 AND ${table.remainingAmount} >= 0 AND ${table.remainingAmount} <= ${table.amount}`,
     ),
-    uniqueIndex('credit_notes_school_number_unique').on(table.schoolId, table.creditNoteNumber),
-    index('credit_notes_school_student_idx').on(table.schoolId, table.studentId),
+    uniqueIndex('credit_notes_school_number_unique').on(
+      table.schoolId,
+      table.creditNoteNumber,
+    ),
+    index('credit_notes_school_student_idx').on(
+      table.schoolId,
+      table.studentId,
+    ),
   ],
 );
 
@@ -2084,12 +2688,22 @@ export const creditNoteApplications = pgTable(
   'credit_note_applications',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    creditNoteId: uuid('credit_note_id').notNull().references(() => creditNotes.id),
-    invoiceId: uuid('invoice_id').notNull().references(() => invoices.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    creditNoteId: uuid('credit_note_id')
+      .notNull()
+      .references(() => creditNotes.id),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
-    appliedById: uuid('applied_by_id').notNull().references(() => users.id),
-    appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
+    appliedById: uuid('applied_by_id')
+      .notNull()
+      .references(() => users.id),
+    appliedAt: timestamp('applied_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2102,7 +2716,10 @@ export const creditNoteApplications = pgTable(
       foreignColumns: [invoices.id, invoices.schoolId],
       name: 'credit_note_applications_invoice_school_fk',
     }),
-    check('credit_note_applications_amount_positive_check', sql`${table.amount} > 0`),
+    check(
+      'credit_note_applications_amount_positive_check',
+      sql`${table.amount} > 0`,
+    ),
     index('credit_note_applications_school_id_idx').on(table.schoolId),
   ],
 );
@@ -2111,15 +2728,21 @@ export const paymentRefunds = pgTable(
   'payment_refunds',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    paymentId: uuid('payment_id').notNull().references(() => payments.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     status: refundStatusEnum('status').notNull().default('PENDING'),
     reason: text('reason'),
     reference: text('reference'),
     processedById: uuid('processed_by_id').references(() => users.id),
     processedAt: timestamp('processed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2128,7 +2751,10 @@ export const paymentRefunds = pgTable(
       name: 'payment_refunds_payment_school_fk',
     }),
     check('payment_refunds_amount_positive_check', sql`${table.amount} > 0`),
-    index('payment_refunds_school_payment_idx').on(table.schoolId, table.paymentId),
+    index('payment_refunds_school_payment_idx').on(
+      table.schoolId,
+      table.paymentId,
+    ),
   ],
 );
 
@@ -2136,15 +2762,22 @@ export const idempotencyKeys = pgTable(
   'idempotency_keys',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     key: text('key').notNull(),
     requestHash: text('request_hash').notNull(),
     response: jsonb('response'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('idempotency_keys_school_key_unique').on(table.schoolId, table.key),
+    uniqueIndex('idempotency_keys_school_key_unique').on(
+      table.schoolId,
+      table.key,
+    ),
     index('idempotency_keys_expires_at_idx').on(table.expiresAt),
   ],
 );
@@ -2153,14 +2786,18 @@ export const salaryStructures = pgTable(
   'salary_structures',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     basicSalary: numeric('basic_salary', { precision: 12, scale: 2 }).notNull(),
     effectiveFrom: date('effective_from').notNull(),
     effectiveTo: date('effective_to'),
     isActive: boolean('is_active').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2189,7 +2826,9 @@ export const allowanceTypes = pgTable(
   'allowance_types',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     description: text('description'),
     applicability: allowanceApplicabilityEnum('applicability').notNull(),
@@ -2197,21 +2836,34 @@ export const allowanceTypes = pgTable(
     taxable: boolean('taxable').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
   },
-  (table) => [uniqueIndex('allowance_types_school_name_unique').on(table.schoolId, table.name)],
+  (table) => [
+    uniqueIndex('allowance_types_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
+  ],
 );
 
 export const statutoryDeductions = pgTable(
   'statutory_deductions',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     code: text('code').notNull(),
     isActive: boolean('is_active').notNull().default(true),
   },
   (table) => [
-    uniqueIndex('statutory_deductions_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('statutory_deductions_school_code_unique').on(table.schoolId, table.code),
+    uniqueIndex('statutory_deductions_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex('statutory_deductions_school_code_unique').on(
+      table.schoolId,
+      table.code,
+    ),
   ],
 );
 
@@ -2219,8 +2871,12 @@ export const statutoryRateConfigs = pgTable(
   'statutory_rate_configs',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    deductionId: uuid('deduction_id').notNull().references(() => statutoryDeductions.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    deductionId: uuid('deduction_id')
+      .notNull()
+      .references(() => statutoryDeductions.id),
     effectiveFrom: date('effective_from').notNull(),
     effectiveTo: date('effective_to'),
     rate: numeric('rate', { precision: 8, scale: 4 }),
@@ -2239,7 +2895,10 @@ export const statutoryRateConfigs = pgTable(
       'statutory_rate_configs_values_check',
       sql`(${table.effectiveTo} IS NULL OR ${table.effectiveTo} >= ${table.effectiveFrom}) AND (${table.rate} IS NULL OR ${table.rate} >= 0) AND (${table.lowerLimit} IS NULL OR ${table.lowerLimit} >= 0) AND (${table.upperLimit} IS NULL OR ${table.upperLimit} >= 0) AND (${table.fixedAmount} IS NULL OR ${table.fixedAmount} >= 0) AND (${table.lowerLimit} IS NULL OR ${table.upperLimit} IS NULL OR ${table.upperLimit} >= ${table.lowerLimit})`,
     ),
-    index('statutory_rate_configs_school_deduction_idx').on(table.schoolId, table.deductionId),
+    index('statutory_rate_configs_school_deduction_idx').on(
+      table.schoolId,
+      table.deductionId,
+    ),
   ],
 );
 
@@ -2247,7 +2906,9 @@ export const customDeductions = pgTable(
   'custom_deductions',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     name: text('name').notNull(),
@@ -2271,7 +2932,10 @@ export const customDeductions = pgTable(
       'custom_deductions_exactly_one_employee_check',
       sql`(CASE WHEN ${table.teacherId} IS NULL THEN 0 ELSE 1 END + CASE WHEN ${table.staffId} IS NULL THEN 0 ELSE 1 END) = 1`,
     ),
-    check('custom_deductions_amount_nonnegative_check', sql`${table.amount} >= 0`),
+    check(
+      'custom_deductions_amount_nonnegative_check',
+      sql`${table.amount} >= 0`,
+    ),
     index('custom_deductions_school_id_idx').on(table.schoolId),
   ],
 );
@@ -2280,16 +2944,26 @@ export const payrollRuns = pgTable(
   'payroll_runs',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     periodStart: date('period_start').notNull(),
     periodEnd: date('period_end').notNull(),
     status: payrollStatusEnum('status').notNull().default('PENDING'),
-    totalGross: numeric('total_gross', { precision: 14, scale: 2 }).notNull().default('0'),
-    totalDeductions: numeric('total_deductions', { precision: 14, scale: 2 }).notNull().default('0'),
-    totalNet: numeric('total_net', { precision: 14, scale: 2 }).notNull().default('0'),
+    totalGross: numeric('total_gross', { precision: 14, scale: 2 })
+      .notNull()
+      .default('0'),
+    totalDeductions: numeric('total_deductions', { precision: 14, scale: 2 })
+      .notNull()
+      .default('0'),
+    totalNet: numeric('total_net', { precision: 14, scale: 2 })
+      .notNull()
+      .default('0'),
     processedById: uuid('processed_by_id').references(() => users.id),
     processedAt: timestamp('processed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('payroll_runs_id_school_unique').on(table.id, table.schoolId),
@@ -2297,7 +2971,11 @@ export const payrollRuns = pgTable(
       'payroll_runs_period_and_totals_check',
       sql`${table.periodEnd} >= ${table.periodStart} AND ${table.totalGross} >= 0 AND ${table.totalDeductions} >= 0 AND ${table.totalNet} >= 0 AND ${table.totalNet} <= ${table.totalGross}`,
     ),
-    index('payroll_runs_school_period_idx').on(table.schoolId, table.periodStart, table.periodEnd),
+    index('payroll_runs_school_period_idx').on(
+      table.schoolId,
+      table.periodStart,
+      table.periodEnd,
+    ),
   ],
 );
 
@@ -2305,8 +2983,12 @@ export const payslips = pgTable(
   'payslips',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    payrollRunId: uuid('payroll_run_id').notNull().references(() => payrollRuns.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    payrollRunId: uuid('payroll_run_id')
+      .notNull()
+      .references(() => payrollRuns.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     basicSalary: numeric('basic_salary', { precision: 12, scale: 2 }).notNull(),
@@ -2315,7 +2997,9 @@ export const payslips = pgTable(
     grossPay: numeric('gross_pay', { precision: 12, scale: 2 }).notNull(),
     netPay: numeric('net_pay', { precision: 12, scale: 2 }).notNull(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2342,8 +3026,14 @@ export const payslips = pgTable(
       sql`${table.basicSalary} >= 0 AND ${table.grossPay} >= 0 AND ${table.netPay} >= 0 AND ${table.netPay} <= ${table.grossPay}`,
     ),
     index('payslips_school_run_idx').on(table.schoolId, table.payrollRunId),
-    uniqueIndex('payslips_run_teacher_unique').on(table.payrollRunId, table.teacherId),
-    uniqueIndex('payslips_run_staff_unique').on(table.payrollRunId, table.staffId),
+    uniqueIndex('payslips_run_teacher_unique').on(
+      table.payrollRunId,
+      table.teacherId,
+    ),
+    uniqueIndex('payslips_run_staff_unique').on(
+      table.payrollRunId,
+      table.staffId,
+    ),
   ],
 );
 
@@ -2351,14 +3041,18 @@ export const employmentContracts = pgTable(
   'employment_contracts',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     contractType: contractTypeEnum('contract_type').notNull(),
     startDate: date('start_date').notNull(),
     endDate: date('end_date'),
     documentUrl: text('document_url'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2387,7 +3081,9 @@ export const leaveTypes = pgTable(
   'leave_types',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     annualDays: numeric('annual_days', { precision: 6, scale: 2 }).notNull(),
     description: text('description'),
@@ -2395,8 +3091,14 @@ export const leaveTypes = pgTable(
   },
   (table) => [
     uniqueIndex('leave_types_id_school_unique').on(table.id, table.schoolId),
-    uniqueIndex('leave_types_school_name_unique').on(table.schoolId, table.name),
-    check('leave_types_annual_days_positive_check', sql`${table.annualDays} > 0`),
+    uniqueIndex('leave_types_school_name_unique').on(
+      table.schoolId,
+      table.name,
+    ),
+    check(
+      'leave_types_annual_days_positive_check',
+      sql`${table.annualDays} > 0`,
+    ),
   ],
 );
 
@@ -2404,14 +3106,28 @@ export const leaveBalances = pgTable(
   'leave_balances',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveTypes.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    leaveTypeId: uuid('leave_type_id')
+      .notNull()
+      .references(() => leaveTypes.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     year: integer('year').notNull(),
-    entitledDays: numeric('entitled_days', { precision: 6, scale: 2 }).notNull(),
-    usedDays: numeric('used_days', { precision: 6, scale: 2 }).notNull().default('0'),
-    carriedForwardDays: numeric('carried_forward_days', { precision: 6, scale: 2 }).notNull().default('0'),
+    entitledDays: numeric('entitled_days', {
+      precision: 6,
+      scale: 2,
+    }).notNull(),
+    usedDays: numeric('used_days', { precision: 6, scale: 2 })
+      .notNull()
+      .default('0'),
+    carriedForwardDays: numeric('carried_forward_days', {
+      precision: 6,
+      scale: 2,
+    })
+      .notNull()
+      .default('0'),
   },
   (table) => [
     foreignKey({
@@ -2445,18 +3161,27 @@ export const leaveRequests = pgTable(
   'leave_requests',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveTypes.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    leaveTypeId: uuid('leave_type_id')
+      .notNull()
+      .references(() => leaveTypes.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
-    daysRequested: numeric('days_requested', { precision: 6, scale: 2 }).notNull(),
+    daysRequested: numeric('days_requested', {
+      precision: 6,
+      scale: 2,
+    }).notNull(),
     reason: text('reason'),
     status: leaveStatusEnum('status').notNull().default('PENDING'),
     reviewedById: uuid('reviewed_by_id').references(() => users.id),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2490,7 +3215,9 @@ export const bankAccounts = pgTable(
   'bank_accounts',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     bankName: text('bank_name').notNull(),
@@ -2498,7 +3225,9 @@ export const bankAccounts = pgTable(
     accountName: text('account_name').notNull(),
     accountNumber: text('account_number').notNull(),
     isPrimary: boolean('is_primary').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2529,7 +3258,9 @@ export const loanProviders = pgTable(
   'loan_providers',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     name: text('name').notNull(),
     sourceType: loanSourceTypeEnum('source_type').notNull(),
     contactPhone: text('contact_phone'),
@@ -2546,20 +3277,33 @@ export const employeeSalaryLoans = pgTable(
   'employee_salary_loans',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     providerId: uuid('provider_id').references(() => loanProviders.id),
-    principalAmount: numeric('principal_amount', { precision: 12, scale: 2 }).notNull(),
+    principalAmount: numeric('principal_amount', {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
     balance: numeric('balance', { precision: 12, scale: 2 }).notNull(),
-    monthlyDeduction: numeric('monthly_deduction', { precision: 12, scale: 2 }).notNull(),
+    monthlyDeduction: numeric('monthly_deduction', {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
     status: loanStatusEnum('status').notNull().default('ACTIVE'),
     startDate: date('start_date').notNull(),
     endDate: date('end_date'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
-    uniqueIndex('employee_salary_loans_id_school_unique').on(table.id, table.schoolId),
+    uniqueIndex('employee_salary_loans_id_school_unique').on(
+      table.id,
+      table.schoolId,
+    ),
     foreignKey({
       columns: [table.teacherId, table.schoolId],
       foreignColumns: [teachers.id, teachers.schoolId],
@@ -2583,7 +3327,10 @@ export const employeeSalaryLoans = pgTable(
       'employee_salary_loans_amounts_and_dates_check',
       sql`${table.principalAmount} > 0 AND ${table.balance} >= 0 AND ${table.balance} <= ${table.principalAmount} AND ${table.monthlyDeduction} > 0 AND (${table.endDate} IS NULL OR ${table.endDate} >= ${table.startDate})`,
     ),
-    index('employee_salary_loans_school_status_idx').on(table.schoolId, table.status),
+    index('employee_salary_loans_school_status_idx').on(
+      table.schoolId,
+      table.status,
+    ),
   ],
 );
 
@@ -2591,12 +3338,18 @@ export const loanRepayments = pgTable(
   'loan_repayments',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
-    loanId: uuid('loan_id').notNull().references(() => employeeSalaryLoans.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
+    loanId: uuid('loan_id')
+      .notNull()
+      .references(() => employeeSalaryLoans.id),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
     paymentDate: date('payment_date').notNull(),
     reference: text('reference'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2613,17 +3366,24 @@ export const employeeLoanRequests = pgTable(
   'employee_loan_requests',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
     providerId: uuid('provider_id').references(() => loanProviders.id),
-    requestedAmount: numeric('requested_amount', { precision: 12, scale: 2 }).notNull(),
+    requestedAmount: numeric('requested_amount', {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
     approvedAmount: numeric('approved_amount', { precision: 12, scale: 2 }),
     reason: text('reason'),
     status: loanRequestStatusEnum('status').notNull().default('PENDING'),
     reviewedById: uuid('reviewed_by_id').references(() => users.id),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2649,7 +3409,10 @@ export const employeeLoanRequests = pgTable(
       'employee_loan_requests_amounts_check',
       sql`${table.requestedAmount} > 0 AND (${table.approvedAmount} IS NULL OR ${table.approvedAmount} >= 0)`,
     ),
-    index('employee_loan_requests_school_status_idx').on(table.schoolId, table.status),
+    index('employee_loan_requests_school_status_idx').on(
+      table.schoolId,
+      table.status,
+    ),
   ],
 );
 
@@ -2657,17 +3420,23 @@ export const resignationRecords = pgTable(
   'resignation_records',
   {
     id: uuid('id').primaryKey(),
-    schoolId: uuid('school_id').notNull().references(() => schools.id),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id),
     teacherId: uuid('teacher_id').references(() => teachers.id),
     staffId: uuid('staff_id').references(() => staff.id),
-    initiatedById: uuid('initiated_by_id').notNull().references(() => users.id),
+    initiatedById: uuid('initiated_by_id')
+      .notNull()
+      .references(() => users.id),
     reviewedById: uuid('reviewed_by_id').references(() => users.id),
     reason: text('reason'),
     status: resignationStatusEnum('status').notNull().default('PENDING'),
     noticeDate: date('notice_date').notNull(),
     lastWorkingDate: date('last_working_date'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -2688,6 +3457,9 @@ export const resignationRecords = pgTable(
       'resignation_records_last_working_date_check',
       sql`${table.lastWorkingDate} IS NULL OR ${table.lastWorkingDate} >= ${table.noticeDate}`,
     ),
-    index('resignation_records_school_status_idx').on(table.schoolId, table.status),
+    index('resignation_records_school_status_idx').on(
+      table.schoolId,
+      table.status,
+    ),
   ],
 );

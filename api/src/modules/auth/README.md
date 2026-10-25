@@ -30,7 +30,9 @@ The access token is an RS256 JWT. Production must configure both `JWT_PRIVATE_KE
 | POST       | `/change-password`     | Authenticated                  | Change password and revoke sessions                                      |
 | POST       | `/impersonate/:userId` | ADMIN, SUPER_ADMIN             | Start an audited impersonation session                                   |
 | POST       | `/stop-impersonation`  | Active impersonation           | Restore the original administrator session                               |
-| GET        | `/users`               | ADMIN, SUPER_ADMIN             | List users in the resolved school context, optionally filtered by branch |
+| GET        | `/users`               | ADMIN, BRANCH_ADMIN, SUPER_ADMIN | List users in the resolved school context, optionally filtered by branch |
+
+`BRANCH_ADMIN` accounts are assigned to exactly one branch and have either the `HEAD_TEACHER` or `PRINCIPAL` designation. Their school context is restricted to that branch; attempts to select another branch are rejected. They can create teacher and staff accounts only within their assigned branch and are granted branch-operations permissions (students, attendance, timetable, exams, CBC, and reports), not fees or payroll.
 
 The module router exposes the authentication API at `/api/v1/auth`.
 
@@ -41,6 +43,7 @@ The module router exposes the authentication API at `/api/v1/auth`.
 - Impersonation records the actor and target; sensitive actions should continue to preserve that audit context.
 - In development and test, super admins may impersonate any active non-super-admin account in a school; school admins remain restricted to their own school. Production retains the existing teacher, parent, and student support roles. The `branchId` filter accepts a branch ID or `unassigned` and applies to student, teacher, and staff profiles only. Other school data remains school-wide.
 - Self-service profile updates are restricted to the authenticated account and its linked profile.
+- `PATCH /me` accepts a phone-only update or a paired first/last-name update; names are synchronized with the linked profile and account display name.
 
 ## Throttling and OTP configuration
 

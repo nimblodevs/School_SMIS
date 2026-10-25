@@ -1,0 +1,3 @@
+ALTER TABLE "school_documents" ADD COLUMN "branch_id" uuid;--> statement-breakpoint
+ALTER TABLE "school_documents" ADD CONSTRAINT "school_documents_branch_school_fk" FOREIGN KEY ("branch_id","school_id") REFERENCES "public"."school_branches"("id","school_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "school_documents_branch_id_idx" ON "school_documents" USING btree ("branch_id");

@@ -2,6 +2,10 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
 
 let sessionRefresh;
 
+function expireSession() {
+  window.dispatchEvent(new Event('schoolSmisSessionExpired'));
+}
+
 async function refreshSession() {
   if (!sessionRefresh) {
     sessionRefresh = fetch(`${apiBaseUrl}/auth/refresh`, {
@@ -10,7 +14,7 @@ async function refreshSession() {
     })
       .then((response) => {
         if (!response.ok && [400, 401].includes(response.status)) {
-          window.dispatchEvent(new Event('schoolSmisSessionExpired'));
+          expireSession();
         }
         return response.ok;
       })
@@ -23,8 +27,20 @@ async function refreshSession() {
 
 export async function fetchWithSessionRefresh(url, options, refreshOnUnauthorized = true) {
   const response = await fetch(url, options);
-  if (response.status !== 401 || !refreshOnUnauthorized) return response;
+  if (
+    response.status !== 401 ||
+    !refreshOnUnauthorized ||
+    options?.signal?.aborted
+  ) {
+    return response;
+  }
 
   const refreshed = await refreshSession();
-  return refreshed ? fetch(url, options) : response;
+  if (!refreshed) return response;
+
+  const retriedResponse = await fetch(url, options);
+  if (retriedResponse.status === 401 && !options?.signal?.aborted) {
+    expireSession();
+  }
+  return retriedResponse;
 }

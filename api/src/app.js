@@ -12,12 +12,17 @@ import authModuleRouter from "./modules/auth/auth.router.js";
 import schoolModuleRouter from "./modules/schools/school.router.js";
 import onboardingModuleRouter from "./modules/onboarding/onboarding.router.js";
 import userModuleRouter from "./modules/users/user.router.js";
+import auditModuleRouter from "./modules/audit/audit.router.js";
 import { rlsContextMiddleware } from "./middlewares/rlsContextMiddleware.js";
 import { AppError } from "./shared/errors/AppError.js";
 
 const logger = pino({
   level: process.env.LOG_LEVEL || "info",
-  redact: ["req.headers.authorization", "req.headers.cookie"],
+  redact: [
+    "req.headers.authorization",
+    "req.headers.cookie",
+    'res.headers["set-cookie"]',
+  ],
   ...(process.env.NODE_ENV === "development"
     ? {
         transport: {
@@ -86,7 +91,12 @@ export function createApp(options = {}) {
         callback(new Error("Origin is not permitted by the API CORS policy."));
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "x-school-id",
+        "x-branch-id",
+      ],
       credentials: true,
       maxAge: 600,
     }),
@@ -98,6 +108,17 @@ export function createApp(options = {}) {
     pinoHttp({
       logger: requestLogger,
       autoLogging: { ignore: (request) => request.url === "/api/health" },
+      serializers: {
+        req: (request) => ({
+          id: request.id,
+          method: request.method,
+          url: request.path,
+          remoteAddress: request.ip,
+        }),
+        res: (response) => ({
+          statusCode: response.statusCode,
+        }),
+      },
       customLogLevel: (_request, response, error) => {
         if (error || response.statusCode >= 500) return "error";
         if (response.statusCode >= 400) return "warn";
@@ -132,6 +153,7 @@ export function createApp(options = {}) {
   app.use("/api/v1/onboarding", onboardingModuleRouter);
   app.use("/api/v1/schools", schoolModuleRouter);
   app.use("/api/v1/users", userModuleRouter);
+  app.use("/api/v1/audit-logs", auditModuleRouter);
 
   app.use((request, response) => {
     response.status(404).json({

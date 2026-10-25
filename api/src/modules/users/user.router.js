@@ -1,12 +1,63 @@
-import { Router } from 'express';
-import { authenticate } from '../../middlewares/authMiddleware.js';
-import { requirePermission } from '../../middlewares/roleMiddleware.js';
-import { UserController } from './user.controller.js';
+import { Router } from "express";
+import { authenticate } from "../../middlewares/authMiddleware.js";
+import { resolveSchoolContext } from "../../middlewares/schoolContextMiddleware.js";
+import {
+  authorizeRoles,
+  requirePermission,
+} from "../../middlewares/roleMiddleware.js";
+import { UserController } from "./user.controller.js";
 
 const router = Router();
 
-router.use(authenticate, requirePermission('users:create'));
-router.post('/teachers', UserController.createTeacher);
-router.post('/staff', UserController.createStaff);
+router.use(authenticate);
+router.get(
+  "/:userId",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:read"),
+  UserController.getUser,
+);
+router.patch(
+  "/:userId/status",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:update"),
+  UserController.updateUserStatus,
+);
+router.patch(
+  "/:userId",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:update"),
+  UserController.updateUser,
+);
+router.post(
+  "/branch-admins",
+  requirePermission("users:create"),
+  authorizeRoles("ADMIN", "SUPER_ADMIN"),
+  UserController.createBranchAdmin,
+);
+router.post(
+  "/teachers",
+  requirePermission("users:create"),
+  UserController.createTeacher,
+);
+router.post(
+  "/staff",
+  requirePermission("users:create"),
+  UserController.createStaff,
+);
+router.post(
+  "/students",
+  authorizeRoles("ADMIN", "BRANCH_ADMIN"),
+  requirePermission("students:create"),
+  UserController.createStudent,
+);
+router.post(
+  "/parents",
+  authorizeRoles("ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:create"),
+  UserController.createParent,
+);
 
 export default router;

@@ -14,6 +14,16 @@ const locationDetailsShape = {
 const locationDetailsSchema = z.object(locationDetailsShape);
 const branchSchema = locationDetailsSchema.extend({
   name: z.string().trim(),
+  branchAdminName: z.string().trim().optional().default(""),
+  branchAdminTitle: z
+    .enum(["HEAD_TEACHER", "PRINCIPAL", "BRANCH_ADMIN"])
+    .or(z.literal(""))
+    .nullable()
+    .optional()
+    .default(""),
+  branchAdminEmail: z.string().trim().optional().default(""),
+  branchAdminMobile: z.string().trim().optional().default(""),
+  branchAdminAlternativeMobile: z.string().trim().optional().default(""),
 });
 
 export const schoolInformationSchema = z.object({
@@ -97,6 +107,30 @@ function validateLocationDetails(location, path, context) {
 export const schoolBranchSchema = branchSchema
   .extend({
     name: z.string().trim().min(2, "Branch name is required"),
+    branchAdminName: z.string().trim().min(2, "Branch admin name is required"),
+    branchAdminTitle: z.enum(
+      ["HEAD_TEACHER", "PRINCIPAL", "BRANCH_ADMIN"],
+      "Select a branch admin role",
+    ),
+    branchAdminEmail: z
+      .string()
+      .trim()
+      .min(1, "Branch admin email is required")
+      .email("Enter a valid email address"),
+    branchAdminMobile: z
+      .string()
+      .trim()
+      .min(9, "Branch admin mobile is required")
+      .regex(phonePattern, "Enter a valid mobile number"),
+    branchAdminAlternativeMobile: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal(""))
+      .refine(
+        (value) => !value || phonePattern.test(value),
+        "Enter a valid mobile number",
+      ),
   })
   .superRefine((branch, context) => {
     validateLocationDetails(branch, [], context);
@@ -242,6 +276,25 @@ export const schoolProfileSchema = schoolInformationSchema
     branches: z.array(
       branchSchema.extend({
         id: z.string().uuid().optional(),
+        branchAdminEmail: z
+          .string()
+          .trim()
+          .email("Enter a valid email address")
+          .or(z.literal("")),
+        branchAdminMobile: z
+          .string()
+          .trim()
+          .regex(phonePattern, "Enter a valid mobile number")
+          .or(z.literal("")),
+        branchAdminAlternativeMobile: z
+          .string()
+          .trim()
+          .optional()
+          .or(z.literal(""))
+          .refine(
+            (value) => !value || phonePattern.test(value),
+            "Enter a valid mobile number",
+          ),
       }),
     ),
     officialPhone: schoolContactSchema.shape.officialPhone,

@@ -18,6 +18,24 @@ describe("schools API", () => {
     expect(response.body.error.code).toBe("UNAUTHORIZED");
   });
 
+  it("requires authentication for the current-school overview", async () => {
+    const response = await request(createApp()).get(
+      "/api/v1/schools/current/overview",
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("requires authentication for a school overview", async () => {
+    const response = await request(createApp()).get(
+      "/api/v1/schools/c6e0288a-1395-5bd4-9dfd-d7c24508f550/overview",
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
   it("requires authentication for school administration", async () => {
     const response = await request(createApp()).get("/api/v1/schools");
 
@@ -44,11 +62,72 @@ describe("schools API", () => {
       subCounty: "Westlands",
       ward: "Parklands",
       area: "Highridge",
+      branchAdminName: "Branch Manager",
+      branchAdminTitle: "PRINCIPAL",
+      branchAdminEmail: "manager@example.com",
+      branchAdminMobile: "+254712345678",
     });
 
     expect(result.success).toBe(true);
     expect(result.data.latitude).toBe("");
     expect(result.data.nearestLandmark).toBe("");
+    expect(result.data.branchAdminName).toBe("Branch Manager");
+    expect(result.data.branchAdminTitle).toBe("PRINCIPAL");
+  });
+
+  it("accepts the Branch Admin designation for a branch location", () => {
+    const result = schoolBranchSchema.safeParse({
+      name: "North Campus",
+      county: "Nairobi",
+      subCounty: "Westlands",
+      ward: "Parklands",
+      area: "Highridge",
+      branchAdminName: "Branch Manager",
+      branchAdminTitle: "BRANCH_ADMIN",
+      branchAdminEmail: "manager@example.com",
+      branchAdminMobile: "+254712345678",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data.branchAdminTitle).toBe("BRANCH_ADMIN");
+  });
+
+  it("requires valid branch administrator contact details", () => {
+    const result = schoolBranchSchema.safeParse({
+      name: "North Campus",
+      county: "Nairobi",
+      subCounty: "Westlands",
+      ward: "Parklands",
+      area: "Highridge",
+      branchAdminName: "Branch Manager",
+      branchAdminTitle: "HEAD_TEACHER",
+      branchAdminEmail: "not-an-email",
+      branchAdminMobile: "+254712345678",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("requires authentication for multipart branch document uploads", async () => {
+    const response = await request(createApp())
+      .post("/api/v1/schools/c6e0288a-1395-5bd4-9dfd-d7c24508f550/branches")
+      .field(
+        "branch",
+        JSON.stringify({
+          name: "North Campus",
+          county: "Nairobi",
+          subCounty: "Westlands",
+          ward: "Parklands",
+          area: "Highridge",
+        }),
+      )
+      .attach("unknownDocument", Buffer.from("%PDF-1.4"), {
+        filename: "unknown.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
   });
 
   it("preserves the initial standalone campus as a branch", () => {
@@ -74,6 +153,38 @@ describe("schools API", () => {
       latitude: "-1.263",
       longitude: "36.802",
       nearestLandmark: "Parklands Road",
+    });
+  });
+
+  it("assigns the primary school admin as admin contact for the initial campus", () => {
+    expect(
+      standaloneCampusBranch(
+        {
+          schoolName: "Green Valley School",
+          schoolLocation: {
+            county: "Nairobi",
+            subCounty: "Westlands",
+            ward: "Parklands",
+            area: "Highridge",
+            latitude: "-1.263",
+            longitude: "36.802",
+            nearestLandmark: "Parklands Road",
+          },
+        },
+        {
+          name: "Primary School Admin",
+          email: "admin@example.test",
+          mobile: "+254700000002",
+          alternativeMobile: "+254700000003",
+        },
+      ),
+    ).toMatchObject({
+      name: "Green Valley School",
+      branchAdminName: "Primary School Admin",
+      branchAdminTitle: "BRANCH_ADMIN",
+      branchAdminEmail: "admin@example.test",
+      branchAdminMobile: "+254700000002",
+      branchAdminAlternativeMobile: "+254700000003",
     });
   });
 

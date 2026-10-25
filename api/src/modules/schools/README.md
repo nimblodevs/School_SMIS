@@ -7,8 +7,10 @@ The modular school API is mounted at `/api/v1/schools`. It manages canonical sch
 | Method | Path                  | Roles              | Purpose                                                                    |
 | ------ | --------------------- | ------------------ | -------------------------------------------------------------------------- |
 | GET    | `/current`            | Authenticated      | Get the current user's school                                              |
+| GET    | `/current/overview`   | Authenticated      | Get lightweight dashboard data for the current user's school               |
+| GET    | `/:schoolId/overview` | ADMIN, BRANCH_ADMIN, SUPER_ADMIN | Get lightweight dashboard data for a school                        |
 | GET    | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | List branches in a school                                                  |
-| POST   | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | Add a school branch                                                        |
+| POST   | `/:schoolId/branches` | ADMIN, SUPER_ADMIN | Add a school branch and optional branch documents                          |
 | POST   | `/:schoolId/logo`     | ADMIN, SUPER_ADMIN | Upload or replace the school logo                                          |
 | DELETE | `/:schoolId/logo`     | ADMIN, SUPER_ADMIN | Remove the school logo                                                     |
 | GET    | `/:schoolId`          | ADMIN, SUPER_ADMIN | Get a school profile, onboarding locations, ownership, logo, and documents |
@@ -20,7 +22,13 @@ The modular school API is mounted at `/api/v1/schools`. It manages canonical sch
 
 School-scoped users may access only their assigned school. `ADMIN` may access the school directory for their own school only; `SUPER_ADMIN` can access any school and list or create platform-wide tenants. Although `ADMIN` may update their own school, only `SUPER_ADMIN` can change protected identity/contact fields such as name, slug, email, phone, or active status.
 
-The school detail response includes the complete standalone location or branch details, ownership records, primary admin contact, school logo URL, and time-limited document URLs for files uploaded during onboarding.
+The school detail response includes the complete standalone location or branch details, ownership records, primary admin contact, school logo URL, and time-limited document URLs for files uploaded during onboarding or added to a branch.
+
+Overview routes return school basics, branch locations, and the primary admin contact without loading ownership history or generating signed URLs for logos and documents. Use these routes for dashboard summaries; use `/:schoolId` when the complete profile is needed.
+
+`POST /:schoolId/branches` accepts multipart form data with a JSON `branch` field containing required branch administrator name, email, and mobile, plus an optional alternative mobile. Optional `registrationCertificate`, `fireSafetyCertificate`, `publicHealthCertificate`, `operatingLicence`, and `otherSupportingDocument` files are also accepted. Branch documents must be PDF, PNG, or JPG files up to 10 MB each. Uploaded documents and administrator contact details are associated with the branch and returned in the branch details.
+
+When a standalone school gets its first additional branch, the existing school location is preserved as the original campus. Its primary school admin's name and contact details are copied from the primary ownership record to that campus's branch-admin contact fields, with the branch designation `BRANCH_ADMIN`. The account itself remains a school-wide `ADMIN`; the newly added branch retains its separately supplied branch-admin contact details.
 
 `PATCH /:schoolId` saves editable school-profile fields, including location details, branch details, and ownership/admin contact records. Logo changes use the dedicated logo routes.
 

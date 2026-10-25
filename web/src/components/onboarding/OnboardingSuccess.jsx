@@ -1,5 +1,6 @@
 import { ArrowLeft, CheckCircle2, PartyPopper } from 'lucide-react';
 import { Button } from '../ui/Button.jsx';
+import { formatSchoolName } from '../../lib/formatSchoolName.js';
 
 export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
   return (
@@ -17,7 +18,7 @@ export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
         Onboarding complete
       </p>
       <h2 className="mt-2 max-w-md text-3xl font-semibold tracking-tight text-deep">
-        {schoolName || 'Your school'} is ready
+        {formatSchoolName(schoolName) || 'Your school'} is ready
       </h2>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
         School details have been saved in this session. In a live system, this is where

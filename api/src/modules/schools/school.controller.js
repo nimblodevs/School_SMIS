@@ -43,7 +43,15 @@ export class SchoolController {
       const params = schoolIdSchema.safeParse(req.params);
       if (!params.success)
         throw new BadRequestError("Validation error", params.error.format());
-      const validation = schoolBranchSchema.safeParse(req.body);
+      let branchInput = req.body;
+      if (typeof req.body.branch === "string") {
+        try {
+          branchInput = JSON.parse(req.body.branch);
+        } catch {
+          throw new BadRequestError("Branch details must be valid JSON.");
+        }
+      }
+      const validation = schoolBranchSchema.safeParse(branchInput);
       if (!validation.success)
         throw new BadRequestError(
           "Validation error",
@@ -53,6 +61,12 @@ export class SchoolController {
         params.data.schoolId,
         validation.data,
         req.user,
+        Object.fromEntries(
+          Object.entries(req.files ?? {}).map(([field, files]) => [
+            field,
+            files[0],
+          ]),
+        ),
         { ipAddress: req.ip, userAgent: req.headers["user-agent"] },
       );
       return res.status(201).json({ success: true, data: school });
@@ -112,6 +126,40 @@ export class SchoolController {
           "The current user is not assigned to a school",
         );
       const school = await SchoolService.getById(req.user.schoolId, req.user);
+      return res.json({ success: true, data: school });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async currentOverview(req, res, next) {
+    try {
+      if (!req.user.schoolId)
+        throw new BadRequestError(
+          "The current user is not assigned to a school",
+        );
+      const school = await SchoolService.getOverview(
+        req.user.schoolId,
+        req.user,
+      );
+      return res.json({ success: true, data: school });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getOverview(req, res, next) {
+    try {
+      const validation = schoolIdSchema.safeParse(req.params);
+      if (!validation.success)
+        throw new BadRequestError(
+          "Validation error",
+          validation.error.format(),
+        );
+      const school = await SchoolService.getOverview(
+        validation.data.schoolId,
+        req.user,
+      );
       return res.json({ success: true, data: school });
     } catch (error) {
       next(error);

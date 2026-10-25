@@ -104,7 +104,7 @@ export function LoginPage() {
             maxLength={128}
             required
           />
-          <div className="flex justify-center">
+          <div className="flex justify-end">
             <Link
               to="/auth/forgot-password"
               className="inline-flex min-h-8 items-center justify-center rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
@@ -125,17 +125,15 @@ export function LoginPage() {
         </form>
       </div>
       <p className="mt-6 text-center text-xs leading-5 text-muted">
-        New to School SMIS?
-      </p>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-        <Link
+        New to School SMIS?  <Link
           to="/onboarding"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-bold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+          
           Set up a school
         </Link>
-      </div>
+      </p>
+      
     </AuthLayout>
   );
 }

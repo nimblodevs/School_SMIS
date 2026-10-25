@@ -80,7 +80,12 @@ export const authenticate = async (req, _res, next) => {
     let school = null;
     if (user.schoolId) {
       [school] = await db
-        .select({ id: schools.id, isActive: schools.isActive })
+        .select({
+          id: schools.id,
+          name: schools.schoolName,
+          slug: schools.schoolSlug,
+          isActive: schools.isActive,
+        })
         .from(schools)
         .where(eq(schools.id, user.schoolId))
         .limit(1);
@@ -119,9 +124,20 @@ export const authenticate = async (req, _res, next) => {
       user.role.toUpperCase() === "SCHOOL_ADMIN" ? "ADMIN" : user.role;
     req.user = {
       id: user.id,
+      fullName: user.fullName,
       email: user.email,
+      phone: user.phone,
       role: normalizedRole,
+      accountRole: user.role,
       schoolId: req.selectedSchoolId ?? user.schoolId,
+      accountSchoolId: user.schoolId,
+      branchId: user.branchId,
+      branchAdminTitle: user.branchAdminTitle,
+      school: school
+        ? { id: school.id, name: school.name, slug: school.slug }
+        : null,
+      isActive: user.isActive,
+      createdAt: user.createdAt,
       modulePermissions: moduleRows.map(({ module }) => module),
       mustChangePassword: user.mustChangePassword,
       sessionId: decoded.sessionId,

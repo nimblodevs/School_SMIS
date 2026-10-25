@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+const phonePattern = /^[+]?[\d\s()-]{9,20}$/;
 const slugSchema = z
   .string()
   .trim()
@@ -74,6 +75,35 @@ export const updateSchoolSchema = z
           latitude: z.string().trim().max(30),
           longitude: z.string().trim().max(30),
           nearestLandmark: z.string().trim().max(200),
+          branchAdminName: z.string().trim().max(200).optional().default(""),
+          branchAdminTitle: z
+            .enum(["HEAD_TEACHER", "PRINCIPAL", "BRANCH_ADMIN"])
+            .nullable()
+            .optional(),
+          branchAdminEmail: z
+            .string()
+            .trim()
+            .toLowerCase()
+            .email()
+            .or(z.literal(""))
+            .optional()
+            .default(""),
+          branchAdminMobile: z
+            .string()
+            .trim()
+            .max(30)
+            .regex(phonePattern)
+            .or(z.literal(""))
+            .optional()
+            .default(""),
+          branchAdminAlternativeMobile: z
+            .string()
+            .trim()
+            .max(30)
+            .regex(phonePattern)
+            .or(z.literal(""))
+            .optional()
+            .default(""),
         }),
       )
       .optional(),
@@ -111,6 +141,18 @@ export const schoolBranchSchema = z.object({
   latitude: z.string().trim().max(30).optional().default(""),
   longitude: z.string().trim().max(30).optional().default(""),
   nearestLandmark: z.string().trim().max(200).optional().default(""),
+  branchAdminName: z.string().trim().min(2).max(200),
+  branchAdminTitle: z.enum(["HEAD_TEACHER", "PRINCIPAL", "BRANCH_ADMIN"]),
+  branchAdminEmail: z.string().trim().toLowerCase().email(),
+  branchAdminMobile: z.string().trim().min(9).max(30).regex(phonePattern),
+  branchAdminAlternativeMobile: z
+    .string()
+    .trim()
+    .max(30)
+    .regex(phonePattern)
+    .or(z.literal(""))
+    .optional()
+    .default(""),
 });
 
 export const updateSchoolSettingsSchema = z

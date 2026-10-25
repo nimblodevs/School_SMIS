@@ -5,19 +5,33 @@ import { closeDatabase, getDatabase } from "../src/db/client.js";
 import { schoolBranches, schools } from "../src/db/schema.js";
 import { SEED_SCHOOLS, SEED_SCHOOL_BRANCHES } from "./data.js";
 import {
-  SEED_SCHOOL_COUNT,
+  SEED_SCHOOL_TARGET_COUNT,
   seedSchoolId,
   seedUuid,
   sequence,
 } from "./seed.utils.js";
 
 export function buildSeedSchools() {
-  return SEED_SCHOOLS.map((school, schoolIndex) => {
+  return Array.from({ length: SEED_SCHOOL_TARGET_COUNT }, (_, schoolIndex) => {
     const schoolNumber = schoolIndex + 1;
+    const profile = SEED_SCHOOLS[schoolIndex % SEED_SCHOOLS.length];
+    const schoolSequence = sequence(schoolNumber);
 
     return {
       id: seedSchoolId(schoolNumber),
-      ...school,
+      ...profile,
+      ...(schoolNumber <= SEED_SCHOOLS.length
+        ? {}
+        : {
+            schoolName: `${profile.schoolName} ${schoolSequence}`,
+            schoolCode: `S${schoolSequence}`,
+            schoolSlug: `${profile.schoolSlug}-${schoolSequence}`,
+            schoolNemisNo: `SEED-NEMIS-${schoolSequence}`,
+            schoolKraPin: `P${500000000 + schoolNumber}A`,
+            officialPhone: `+2547${10000000 + schoolNumber}`,
+            schoolEmail: `office${schoolSequence}@seed.smis.test`,
+            headOfficeAddress: `${profile.headOfficeAddress} (${schoolSequence})`,
+          }),
     };
   });
 }
@@ -87,6 +101,11 @@ export async function seedSchools(database) {
           latitude: sql`excluded.latitude`,
           longitude: sql`excluded.longitude`,
           nearestLandmark: sql`excluded.nearest_landmark`,
+          branchAdminName: sql`excluded.branch_admin_name`,
+          branchAdminTitle: sql`excluded.branch_admin_title`,
+          branchAdminEmail: sql`excluded.branch_admin_email`,
+          branchAdminMobile: sql`excluded.branch_admin_mobile`,
+          branchAdminAlternativeMobile: sql`excluded.branch_admin_alternative_mobile`,
         },
       });
     const storedSchools = await tx
@@ -99,9 +118,9 @@ export async function seedSchools(database) {
         ),
       );
 
-    if (storedSchools.length !== SEED_SCHOOL_COUNT) {
+    if (storedSchools.length !== SEED_SCHOOL_TARGET_COUNT) {
       throw new Error(
-        `Expected ${SEED_SCHOOL_COUNT} seed schools, found ${storedSchools.length}. Check for conflicting seed school identifiers.`,
+        `Expected ${SEED_SCHOOL_TARGET_COUNT} seed schools, found ${storedSchools.length}. Check for conflicting seed school identifiers.`,
       );
     }
 

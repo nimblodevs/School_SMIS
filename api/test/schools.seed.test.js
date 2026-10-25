@@ -3,26 +3,34 @@ import {
   buildSeedSchoolBranches,
   buildSeedSchools,
 } from "../seed/schools.seed.js";
+import { SEED_SCHOOL_TARGET_COUNT } from "../seed/seed.utils.js";
 
 describe("school seed data", () => {
-  it("builds the configured schools with unique identifiers and slugs", () => {
+  it("builds 1,000 schools with unique identifiers and contact details", () => {
     const schools = buildSeedSchools();
 
-    expect(schools).toHaveLength(6);
-    expect(schools[0].schoolName).toBe("Nairobi Valley Academy");
-    expect(schools[0].schoolSlug).toBe("nairobi-valley-academy");
-    expect(new Set(schools.map(({ id }) => id)).size).toBe(6);
-    expect(new Set(schools.map(({ schoolCode }) => schoolCode)).size).toBe(6);
-    expect(new Set(schools.map(({ schoolSlug }) => schoolSlug)).size).toBe(6);
-    expect(
-      new Set(schools.map(({ officialPhone }) => officialPhone)).size,
-    ).toBe(6);
+    expect(schools).toHaveLength(SEED_SCHOOL_TARGET_COUNT);
+    expect(schools).toHaveLength(1000);
+    expect(schools[0].schoolName).toBe("Acacia Grove Academy");
+    expect(schools[0].schoolSlug).toBe("acacia-grove-academy");
+    for (const field of [
+      "id",
+      "schoolName",
+      "schoolCode",
+      "schoolSlug",
+      "schoolNemisNo",
+      "schoolKraPin",
+      "officialPhone",
+      "schoolEmail",
+    ]) {
+      expect(new Set(schools.map((school) => school[field])).size).toBe(1000);
+    }
     expect(
       schools.filter(({ schoolType }) => schoolType === "multi-branch"),
-    ).toHaveLength(3);
+    ).toHaveLength(501);
     expect(
       schools.filter(({ schoolType }) => schoolType === "standalone"),
-    ).toHaveLength(3);
+    ).toHaveLength(499);
     expect(
       schools.every(
         ({
@@ -71,6 +79,20 @@ describe("school seed data", () => {
       branches.every(
         ({ latitude, longitude, nearestLandmark }) =>
           latitude && longitude && nearestLandmark,
+      ),
+    ).toBe(true);
+    expect(
+      branches.every(
+        ({
+          branchAdminName,
+          branchAdminTitle,
+          branchAdminEmail,
+          branchAdminMobile,
+        }) =>
+          branchAdminName &&
+          ["HEAD_TEACHER", "PRINCIPAL"].includes(branchAdminTitle) &&
+          branchAdminEmail.endsWith("@seed.smis.test") &&
+          branchAdminMobile,
       ),
     ).toBe(true);
   });

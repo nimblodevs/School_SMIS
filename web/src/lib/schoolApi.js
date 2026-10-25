@@ -11,8 +11,9 @@ async function request(path, options = {}) {
       ...options,
     });
   } catch (error) {
+    if (error?.name === "AbortError") throw error;
     throw new Error(
-      "Cannot reach the school API. Start the API server and check its configuration.",
+      "Cannot connect to the School SMIS API. Check that the API server is running and the web proxy is configured correctly.",
       {
         cause: error,
       },
@@ -71,6 +72,19 @@ export async function getSchool(schoolId, { signal } = {}) {
 
 export async function getCurrentSchool({ signal } = {}) {
   const result = await request("/schools/current", { signal });
+  return result.data;
+}
+
+export async function getCurrentSchoolOverview({ signal } = {}) {
+  const result = await request("/schools/current/overview", { signal });
+  return result.data;
+}
+
+export async function getSchoolOverview(schoolId, { signal } = {}) {
+  const result = await request(
+    `/schools/${encodeURIComponent(schoolId)}/overview`,
+    { signal },
+  );
   return result.data;
 }
 
@@ -174,13 +188,17 @@ export async function updateSchool(schoolId, school) {
   return result.data;
 }
 
-export async function addSchoolBranch(schoolId, branch) {
+export async function addSchoolBranch(schoolId, branch, documents = {}) {
+  const formData = new FormData();
+  formData.append("branch", JSON.stringify(branch));
+  Object.entries(documents).forEach(([documentType, file]) => {
+    if (file) formData.append(documentType, file);
+  });
   const result = await request(
     `/schools/${encodeURIComponent(schoolId)}/branches`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(branch),
+      body: formData,
     },
   );
   return result.data;

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."BranchAdminTitle" ADD VALUE 'BRANCH_ADMIN';

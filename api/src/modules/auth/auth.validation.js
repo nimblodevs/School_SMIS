@@ -63,5 +63,18 @@ export const updateMyProfileSchema = z.object({
     firstName: z.string().trim().min(1).max(100).optional(),
     middleName: z.string().trim().max(100).optional(),
     lastName: z.string().trim().min(1).max(100).optional(),
-    phone: z.string().trim().min(7).max(30),
-});
+    phone: z.string().trim().min(7).max(30).nullable().optional(),
+}).refine(
+    (value) => Object.keys(value).length > 0,
+    'Provide at least one profile field to update',
+).refine(
+    (value) =>
+        (value.firstName === undefined &&
+            value.middleName === undefined &&
+            value.lastName === undefined) ||
+        (value.firstName !== undefined && value.lastName !== undefined),
+    {
+        message: 'First and last name must be updated together',
+        path: ['firstName'],
+    },
+);

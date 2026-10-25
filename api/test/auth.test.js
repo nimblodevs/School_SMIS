@@ -82,6 +82,7 @@ describe("authentication API", () => {
   it("allows impersonation of every active non-super-admin role only", () => {
     for (const role of [
       "ADMIN",
+      "BRANCH_ADMIN",
       "MANAGER",
       "TEACHER",
       "STAFF",
@@ -111,6 +112,12 @@ describe("authentication API", () => {
     expect(
       isImpersonationTargetEligible(
         { role: "ADMIN", isActive: true },
+        "production",
+      ),
+    ).toBe(false);
+    expect(
+      isImpersonationTargetEligible(
+        { role: "BRANCH_ADMIN", isActive: true },
         "production",
       ),
     ).toBe(false);

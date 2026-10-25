@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "school_branches_admin_email_normalized_unique" ON "school_branches" USING btree (lower(btrim("branch_admin_email"))) WHERE btrim("school_branches"."branch_admin_email") <> '';--> statement-breakpoint
+CREATE UNIQUE INDEX "schools_school_email_normalized_unique" ON "schools" USING btree (lower(btrim("school_email"))) WHERE btrim("schools"."school_email") <> '';

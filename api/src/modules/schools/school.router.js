@@ -19,6 +19,35 @@ const logoUpload = multer({
   },
 }).single("logo");
 
+const branchDocumentTypes = [
+  "registrationCertificate",
+  "fireSafetyCertificate",
+  "publicHealthCertificate",
+  "operatingLicence",
+  "otherSupportingDocument",
+];
+const branchUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: branchDocumentTypes.length,
+    fields: 1,
+    fieldSize: 1024 * 1024,
+  },
+  fileFilter(_request, file, callback) {
+    if (
+      !branchDocumentTypes.includes(file.fieldname) ||
+      !["application/pdf", "image/png", "image/jpeg"].includes(file.mimetype)
+    ) {
+      callback(
+        new BadRequestError("Use PDF, PNG, or JPG files for branch documents."),
+      );
+      return;
+    }
+    callback(null, true);
+  },
+}).fields(branchDocumentTypes.map((name) => ({ name, maxCount: 1 })));
+
 function parseLogoUpload(request, response, next) {
   logoUpload(request, response, (error) => {
     if (!error) {
@@ -39,7 +68,28 @@ function parseLogoUpload(request, response, next) {
   });
 }
 
+function parseBranchUpload(request, response, next) {
+  branchUpload(request, response, (error) => {
+    if (!error) {
+      next();
+      return;
+    }
+    if (error instanceof multer.MulterError) {
+      next(
+        new BadRequestError(
+          error.code === "LIMIT_FILE_SIZE"
+            ? "Each branch document must be 10 MB or smaller."
+            : "The uploaded files do not match the branch form.",
+        ),
+      );
+      return;
+    }
+    next(error);
+  });
+}
+
 router.use(authenticate);
+router.get("/current/overview", SchoolController.currentOverview);
 router.get("/current", SchoolController.current);
 router.post(
   "/:schoolId/logo",
@@ -60,6 +110,7 @@ router.get(
 router.post(
   "/:schoolId/branches",
   authorizeRoles("ADMIN", "SUPER_ADMIN"),
+  parseBranchUpload,
   SchoolController.addBranch,
 );
 router.get(
@@ -74,6 +125,11 @@ router.patch(
 );
 router.get("/", authorizeRoles("ADMIN", "SUPER_ADMIN"), SchoolController.list);
 router.post("/", authorizeRoles("SUPER_ADMIN"), SchoolController.create);
+router.get(
+  "/:schoolId/overview",
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  SchoolController.getOverview,
+);
 router.get(
   "/:schoolId",
   authorizeRoles("ADMIN", "SUPER_ADMIN"),

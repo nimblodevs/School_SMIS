@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
   Building2,
+  Check,
   FileCheck2,
   Globe,
   Image,
@@ -12,29 +14,33 @@ import {
   MapPinned,
   Phone,
   Quote,
+  RotateCcw,
   Save,
   School,
   ShieldCheck,
+  LoaderCircle,
   UserRound,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Button } from "../components/ui/Button.jsx";
-import { InputField } from "../components/ui/InputField.jsx";
-import { FormTextarea } from "../components/onboarding/FormTextarea.jsx";
-import { useAuth } from "../lib/useAuth.js";
+import { Button } from "../../components/ui/Button.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
+import { FormTextarea } from "../../components/onboarding/FormTextarea.jsx";
+import { useAuth } from "../../lib/useAuth.js";
 import {
   getMockSchoolAccount,
   saveMockSchoolAccount,
-} from "../lib/mockSchoolAccount.js";
+} from "../../lib/mockSchoolAccount.js";
 import {
   getSchool,
   ensureSchoolApiRecord,
   removeSchoolLogo,
   updateSchool,
   uploadSchoolLogo,
-} from "../lib/schoolApi.js";
-import { notifyError, notifySuccess } from "../lib/notifications.js";
-import { schoolProfileSchema } from "../schemas/onboardingSchema.js";
+} from "../../lib/schoolApi.js";
+import { notifyError, notifySuccess } from "../../lib/notifications.js";
+import { schoolProfileSchema } from "../../schemas/onboardingSchema.js";
+import { formatSchoolName } from "../../lib/formatSchoolName.js";
+import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 
 const emptyLocation = {
   county: "",
@@ -144,11 +150,10 @@ function LocationFields({ prefix, errors, register }) {
 
 export function SchoolProfilePage() {
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const user = useAuth((state) => state.user);
   const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
-  const [account, setAccount] = useState(() => getMockSchoolAccount());
-  const [loadError, setLoadError] = useState("");
-  const [loadedSchoolId, setLoadedSchoolId] = useState("");
+  const [accountState, setAccount] = useState(() => getMockSchoolAccount());
   const [logoError, setLogoError] = useState("");
   const [logoFile, setLogoFile] = useState(null);
   const [logoChanged, setLogoChanged] = useState(false);
@@ -163,9 +168,29 @@ export function SchoolProfilePage() {
     user?.schoolId ||
     account?.schoolId ||
     account?.school?.id;
-  const loadingProfile = Boolean(
-    schoolId && loadedSchoolId !== schoolId && !loadError,
-  );
+  const schoolQuery = useQuery({
+    queryKey: schoolQueryKeys.detail(schoolId || "current-account"),
+    queryFn: async () => {
+      if (schoolId) return getSchool(schoolId);
+      const updatedAccount = await ensureSchoolApiRecord();
+      if (!updatedAccount?.school) {
+        throw new Error(
+          "No school profile exists. Complete school onboarding first.",
+        );
+      }
+      return updatedAccount.school;
+    },
+  });
+  const account = useMemo(() => {
+    if (!schoolQuery.data) return accountState;
+    return {
+      ...(accountState || getMockSchoolAccount() || {}),
+      schoolId: schoolQuery.data.id,
+      school: schoolQuery.data,
+      primaryAdmin: schoolQuery.data.primaryAdmin,
+    };
+  }, [accountState, schoolQuery.data]);
+  const loadingProfile = schoolQuery.isPending;
   const {
     control,
     register,
@@ -181,38 +206,10 @@ export function SchoolProfilePage() {
   const { fields: ownerships } = useFieldArray({ control, name: "ownerships" });
 
   useEffect(() => {
-    const controller = new AbortController();
-    const schoolRequest = schoolId
-      ? getSchool(schoolId, { signal: controller.signal })
-      : ensureSchoolApiRecord().then((updatedAccount) => {
-          if (!updatedAccount?.school) {
-            throw new Error(
-              "No school profile exists. Complete school onboarding first.",
-            );
-          }
-          return updatedAccount.school;
-        });
-    schoolRequest
-      .then((school) => {
-        const updatedAccount = {
-          ...(getMockSchoolAccount() || {}),
-          schoolId: school.id,
-          school,
-          primaryAdmin: school.primaryAdmin,
-        };
-        saveMockSchoolAccount(updatedAccount);
-        setAccount(updatedAccount);
-        setLoadedSchoolId(school.id);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          setLoadError(error.message);
-          notifyError(error);
-        }
-      });
-    return () => controller.abort();
-  }, [schoolId]);
+    if (schoolQuery.error) notifyError(schoolQuery.error);
+    if (!schoolQuery.data) return;
+    saveMockSchoolAccount(account);
+  }, [account, schoolQuery.data, schoolQuery.error]);
 
   useEffect(() => {
     if (account?.school) reset(getProfileValues(account));
@@ -241,7 +238,9 @@ export function SchoolProfilePage() {
         setLogoError(
           "The selected logo could not be read. Please choose another image.",
         );
-        notifyError("The selected logo could not be read. Please choose another image.");
+        notifyError(
+          "The selected logo could not be read. Please choose another image.",
+        );
         setLogoFile(null);
         setLogoChanged(false);
         return;
@@ -252,7 +251,9 @@ export function SchoolProfilePage() {
       setLogoError(
         "The selected logo could not be read. Please choose another image.",
       );
-      notifyError("The selected logo could not be read. Please choose another image.");
+      notifyError(
+        "The selected logo could not be read. Please choose another image.",
+      );
       setLogoFile(null);
       setLogoChanged(false);
     };
@@ -275,7 +276,10 @@ export function SchoolProfilePage() {
         address: values.headOfficeAddress,
         website: values.website,
         schoolLocation: values.schoolLocation,
-        branches: values.branches,
+        branches: values.branches.map((branch) => ({
+          ...branch,
+          branchAdminTitle: branch.branchAdminTitle || null,
+        })),
         ownerships: values.ownerships,
         ...(isPlatformAdmin
           ? {
@@ -303,6 +307,19 @@ export function SchoolProfilePage() {
       };
       saveMockSchoolAccount(updatedAccount);
       setAccount(updatedAccount);
+      queryClient.setQueryData(schoolQueryKeys.detail(schoolId), updatedSchool);
+      queryClient.setQueryData(
+        schoolQueryKeys.current(schoolId),
+        updatedSchool,
+      );
+      queryClient.setQueryData(
+        schoolQueryKeys.overview(schoolId),
+        updatedSchool,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: schoolQueryKeys.directoryPrefix,
+        refetchType: "active",
+      });
       setLogoFile(null);
       setLogoChanged(false);
       setLogoDataUrl(updatedSchool.logoUrl || "");
@@ -314,6 +331,7 @@ export function SchoolProfilePage() {
   };
 
   if (!account?.school) {
+    if (loadingProfile) return null;
     return (
       <section className="mx-auto max-w-3xl rounded-3xl border border-line bg-white p-8 text-center shadow-sm">
         <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-mint text-forest">
@@ -325,14 +343,6 @@ export function SchoolProfilePage() {
         <p className="mt-2 text-sm leading-6 text-muted">
           Create a school profile to manage its details and contact information.
         </p>
-        {loadError ? (
-          <p
-            role="alert"
-            className="mt-4 rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error"
-          >
-            {loadError}
-          </p>
-        ) : null}
         <Link
           to="/onboarding"
           className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
@@ -358,22 +368,6 @@ export function SchoolProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      {loadError ? (
-        <p
-          role="alert"
-          className="rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm text-error"
-        >
-          {loadError}
-        </p>
-      ) : null}
-      {loadingProfile ? (
-        <p
-          role="status"
-          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted"
-        >
-          Loading school profile…
-        </p>
-      ) : null}
       <section className="sticky top-[4.5rem] z-20 relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
         <div
           aria-hidden="true"
@@ -389,7 +383,7 @@ export function SchoolProfilePage() {
               {displayedLogo ? (
                 <img
                   src={displayedLogo}
-                  alt={`${account.school.schoolName} logo`}
+                  alt={`${formatSchoolName(account.school.schoolName)} logo`}
                   className="size-full bg-white object-contain p-1"
                 />
               ) : (
@@ -408,7 +402,7 @@ export function SchoolProfilePage() {
                 Update school
               </p>
               <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight sm:text-3xl">
-                {account.school.schoolName}
+                {formatSchoolName(account.school.schoolName)}
               </h1>
               <p className="mt-2 max-w-xl text-sm italic text-white/70">
                 {account.school.schoolMotto || "Your school, your story."}
@@ -563,7 +557,7 @@ export function SchoolProfilePage() {
                   School name
                 </p>
                 <p className="mt-1 text-sm font-semibold text-deep">
-                  {account.school.schoolName}
+                  {formatSchoolName(account.school.schoolName)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted">
                   Contact support to change the school name.
@@ -637,7 +631,7 @@ export function SchoolProfilePage() {
             }
             description={
               account.school.schoolType === "multi-branch"
-                ? "Edit location details for each school branch."
+                ? "Edit location and administrator contact details for each school branch."
                 : "Edit the registered location for this school."
             }
             icon={MapPinned}
@@ -665,6 +659,81 @@ export function SchoolProfilePage() {
                       errors={errors}
                       register={register}
                     />
+                    <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor={`profile-branch-${index}-admin-title`}
+                          className="block text-xs font-semibold text-deep"
+                        >
+                          Branch admin role
+                        </label>
+                        <select
+                          id={`profile-branch-${index}-admin-title`}
+                          {...register(`branches.${index}.branchAdminTitle`)}
+                          className="h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none transition hover:border-mint-strong focus:border-forest focus:ring-4 focus:ring-mint"
+                        >
+                          <option value="">Not specified</option>
+                          <option value="HEAD_TEACHER">Head Teacher</option>
+                          <option value="PRINCIPAL">Principal</option>
+                          <option value="BRANCH_ADMIN">Branch Admin</option>
+                        </select>
+                      </div>
+                      <InputField
+                        id={`profile-branch-${index}-admin-name`}
+                        label="Branch admin name"
+                        icon={UserRound}
+                        error={
+                          errors.branches?.[index]?.branchAdminName?.message
+                        }
+                        registration={register(
+                          `branches.${index}.branchAdminName`,
+                        )}
+                        autoComplete="name"
+                        required
+                      />
+                      <InputField
+                        id={`profile-branch-${index}-admin-email`}
+                        label="Branch admin email"
+                        icon={Mail}
+                        type="email"
+                        error={
+                          errors.branches?.[index]?.branchAdminEmail?.message
+                        }
+                        registration={register(
+                          `branches.${index}.branchAdminEmail`,
+                        )}
+                        autoComplete="email"
+                        required
+                      />
+                      <InputField
+                        id={`profile-branch-${index}-admin-mobile`}
+                        label="Branch admin mobile"
+                        icon={Phone}
+                        type="tel"
+                        error={
+                          errors.branches?.[index]?.branchAdminMobile?.message
+                        }
+                        registration={register(
+                          `branches.${index}.branchAdminMobile`,
+                        )}
+                        autoComplete="tel"
+                        required
+                      />
+                      <InputField
+                        id={`profile-branch-${index}-admin-alternative-mobile`}
+                        label="Alternative mobile (optional)"
+                        icon={Phone}
+                        type="tel"
+                        error={
+                          errors.branches?.[index]?.branchAdminAlternativeMobile
+                            ?.message
+                        }
+                        registration={register(
+                          `branches.${index}.branchAdminAlternativeMobile`,
+                        )}
+                        autoComplete="tel"
+                      />
+                    </div>
                   </section>
                 ))}
               </div>
@@ -861,13 +930,50 @@ export function SchoolProfilePage() {
             ) : null}
           </ProfileSection>
 
-          <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_15px_45px_-25px_rgba(13,47,34,0.45)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-4">
-            {hasUnsavedChanges ? (
-              <p className="px-1 text-xs text-muted">
-                You have unsaved changes.
-              </p>
-            ) : null}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <div
+            role="status"
+            aria-live="polite"
+            className={`sticky bottom-3 z-10 flex flex-col gap-4 rounded-2xl border p-3 shadow-[0_18px_50px_-28px_rgba(13,47,34,0.5)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4 ${
+              hasUnsavedChanges
+                ? "border-forest/15 bg-white/95"
+                : "border-line/80 bg-white/90"
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+                  hasUnsavedChanges
+                    ? "bg-mint text-forest"
+                    : "bg-page text-muted"
+                }`}
+              >
+                {hasUnsavedChanges ? (
+                  <span className="relative grid size-2.5 place-items-center">
+                    <span className="absolute size-full animate-ping rounded-full bg-forest/35" />
+                    <span className="relative size-2 rounded-full bg-forest" />
+                  </span>
+                ) : (
+                  <Check aria-hidden="true" className="size-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-deep">
+                  {isSubmitting
+                    ? "Saving your profile"
+                    : hasUnsavedChanges
+                      ? "You have unsaved changes"
+                      : "Your profile is up to date"}
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">
+                  {isSubmitting
+                    ? "Please keep this page open while your updates are saved."
+                    : hasUnsavedChanges
+                      ? "Save your updates when you're ready."
+                      : "Any edits you make will appear here."}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
               <Button
                 type="button"
                 variant="outline"
@@ -881,15 +987,25 @@ export function SchoolProfilePage() {
                   setLogoChanged(false);
                   setLogoError("");
                 }}
+                className="h-10 rounded-xl border-line bg-white px-3 text-xs text-muted hover:border-error-border hover:bg-error-soft hover:text-error disabled:hover:border-line disabled:hover:bg-white disabled:hover:text-muted sm:px-4"
               >
-                Discard changes
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+                Discard
               </Button>
               <Button
                 type="submit"
                 disabled={!hasUnsavedChanges || isSubmitting}
+                className="h-10 rounded-xl px-4 text-xs shadow-[0_8px_18px_-10px_rgba(13,47,34,0.7)] sm:min-w-36"
               >
-                <Save aria-hidden="true" className="size-4" />
-                {isSubmitting ? "Saving…" : "Save profile"}
+                {isSubmitting ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                ) : (
+                  <Save aria-hidden="true" className="size-4" />
+                )}
+                {isSubmitting ? "Saving…" : "Save changes"}
               </Button>
             </div>
           </div>

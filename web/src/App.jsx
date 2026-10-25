@@ -1,28 +1,110 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
-import {
-  ChangePasswordPage,
-  ForgotPasswordPage,
-  LoginPage,
-  ResendOtpPage,
-  ResetPasswordPage,
-  VerifyOtpPage,
-  VerifyLoginOtpPage,
-} from "./feature/auth/index.js";
-import { SchoolOnboardingPage } from "./feature/school/SchoolOnboardingPage.jsx";
-import { NotFoundPage } from "./pages/NotFoundPage.jsx";
-import { LandingPage } from "./pages/LandingPage.jsx";
-import { DashboardOverviewPage } from "./pages/DashboardOverviewPage.jsx";
-import { SchoolProfilePage } from "./pages/SchoolProfilePage.jsx";
-import { SchoolProfileViewPage } from "./pages/SchoolProfileViewPage.jsx";
-import { SchoolDirectoryPage } from "./pages/SchoolDirectoryPage.jsx";
-import { UserProfilePage } from "./pages/UserProfilePage.jsx";
 import { AppShell } from "./components/layout/AppShell.jsx";
 import { Footer } from "./components/layout/footer.jsx";
 import { Navbar } from "./components/layout/navbar.jsx";
 import { Sidebar } from "./components/layout/sidebar.jsx";
 import { RequireAuth } from "./components/Auth/RequireAuth.jsx";
+import { LoadingState } from "./components/ui/LoadingState.jsx";
+import { canAccessAllPagesInDevelopment } from "./lib/developmentPageAccess.js";
 import { useAuth } from "./lib/useAuth.js";
+
+const ChangePasswordPage = lazy(() =>
+  import("./feature/auth/pages/ChangePasswordPage.jsx").then((module) => ({
+    default: module.ChangePasswordPage,
+  })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import("./feature/auth/pages/ForgotPasswordPage.jsx").then((module) => ({
+    default: module.ForgotPasswordPage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import("./feature/auth/pages/LoginPage.jsx").then((module) => ({
+    default: module.LoginPage,
+  })),
+);
+const ResendOtpPage = lazy(() =>
+  import("./feature/auth/pages/ResendOtpPage.jsx").then((module) => ({
+    default: module.ResendOtpPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("./feature/auth/pages/ResetPasswordPage.jsx").then((module) => ({
+    default: module.ResetPasswordPage,
+  })),
+);
+const VerifyOtpPage = lazy(() =>
+  import("./feature/auth/pages/VerifyOtpPage.jsx").then((module) => ({
+    default: module.VerifyOtpPage,
+  })),
+);
+const VerifyLoginOtpPage = lazy(() =>
+  import("./feature/auth/pages/VerifyLoginOtpPage.jsx").then((module) => ({
+    default: module.VerifyLoginOtpPage,
+  })),
+);
+const SchoolOnboardingPage = lazy(() =>
+  import("./feature/school/SchoolOnboardingPage.jsx").then((module) => ({
+    default: module.SchoolOnboardingPage,
+  })),
+);
+const NotFoundPage = lazy(() =>
+  import("./pages/NotFoundPage.jsx").then((module) => ({
+    default: module.NotFoundPage,
+  })),
+);
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage.jsx").then((module) => ({
+    default: module.LandingPage,
+  })),
+);
+const DashboardOverviewPage = lazy(() =>
+  import("./pages/DashboardOverviewPage.jsx").then((module) => ({
+    default: module.DashboardOverviewPage,
+  })),
+);
+const SchoolProfilePage = lazy(() =>
+  import("./feature/school/SchoolProfilePage.jsx").then((module) => ({
+    default: module.SchoolProfilePage,
+  })),
+);
+const SchoolProfileViewPage = lazy(() =>
+  import("./feature/school/SchoolProfileViewPage.jsx").then((module) => ({
+    default: module.SchoolProfileViewPage,
+  })),
+);
+const SchoolDirectoryPage = lazy(() =>
+  import("./feature/school/SchoolDirectoryPage.jsx").then((module) => ({
+    default: module.SchoolDirectoryPage,
+  })),
+);
+const UserProfilePage = lazy(() =>
+  import("./feature/user/UserProfilePage.jsx").then((module) => ({
+    default: module.UserProfilePage,
+  })),
+);
+const UserDirectoryPage = lazy(() =>
+  import("./feature/user/UserDirectoryPage.jsx").then((module) => ({
+    default: module.UserDirectoryPage,
+  })),
+);
+const UserDetailsPage = lazy(() =>
+  import("./feature/user/UserDetailsPage.jsx").then((module) => ({
+    default: module.UserDetailsPage,
+  })),
+);
+const StudentParentDirectoryPage = lazy(() =>
+  import("./feature/user/StudentParentDirectoryPage.jsx").then((module) => ({
+    default: module.StudentParentDirectoryPage,
+  })),
+);
+const AuditLogsPage = lazy(() =>
+  import("./feature/user/AuditLogsPage.jsx").then((module) => ({
+    default: module.AuditLogsPage,
+  })),
+);
 
 function OnboardingShell() {
   return (
@@ -47,14 +129,7 @@ function OnboardingRoute() {
   const initializationError = useAuth((state) => state.initializationError);
 
   if (isLoading) {
-    return (
-      <div
-        className="grid min-h-svh place-items-center text-sm font-medium text-muted"
-        role="status"
-      >
-        Checking your session…
-      </div>
-    );
+    return <LoadingState label="Checking your session…" fullScreen />;
   }
 
   if (initializationError) {
@@ -70,7 +145,11 @@ function OnboardingRoute() {
     );
   }
 
-  if (user && user.role !== "SUPER_ADMIN") {
+  if (
+    user &&
+    user.role !== "SUPER_ADMIN" &&
+    !canAccessAllPagesInDevelopment(user)
+  ) {
     return <Navigate to="/overview" replace />;
   }
 
@@ -80,6 +159,7 @@ function OnboardingRoute() {
 function SchoolDirectoryRoute() {
   const user = useAuth((state) => state.user);
   const canViewDirectory =
+    canAccessAllPagesInDevelopment(user) ||
     user?.role === "SUPER_ADMIN" ||
     (user?.role === "ADMIN" && Boolean(user.schoolId));
 
@@ -92,17 +172,29 @@ function SchoolDirectoryRoute() {
 
 function SchoolProfileViewRoute() {
   const user = useAuth((state) => state.user);
-  return user?.role === "ADMIN" && user.schoolId ? (
-    <SchoolProfileViewPage />
-  ) : (
-    <Navigate to="/overview" replace />
-  );
+  const [searchParams] = useSearchParams();
+  const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const hasDevelopmentPageAccess = canAccessAllPagesInDevelopment(user);
+  const selectedSchoolId = isPlatformAdmin
+    ? searchParams.get("schoolId") ||
+      window.sessionStorage.getItem("schoolSmisSupportSchoolId")
+    : user?.schoolId;
+
+  if (user?.role === "ADMIN" && user.schoolId) {
+    return <SchoolProfileViewPage />;
+  }
+  if ((isPlatformAdmin || hasDevelopmentPageAccess) && selectedSchoolId) {
+    return <SchoolProfileViewPage schoolId={selectedSchoolId} />;
+  }
+  return <Navigate to="/school/directory" replace />;
 }
 
 function SchoolUpdateRoute() {
   const user = useAuth((state) => state.user);
   const [searchParams] = useSearchParams();
   const canUpdateSchool =
+    (canAccessAllPagesInDevelopment(user) &&
+      Boolean(searchParams.get("schoolId") || user?.schoolId)) ||
     (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
     (user?.role === "SUPER_ADMIN" && Boolean(searchParams.get("schoolId")));
 
@@ -113,47 +205,125 @@ function SchoolUpdateRoute() {
   );
 }
 
+function UserDirectoryRoute() {
+  const user = useAuth((state) => state.user);
+  const canManageUsers =
+    canAccessAllPagesInDevelopment(user) ||
+    (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
+    (user?.role === "BRANCH_ADMIN" &&
+      Boolean(user.schoolId && user.branchId)) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated);
+
+  return canManageUsers ? (
+    <UserDirectoryPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function UserDetailsRoute() {
+  const user = useAuth((state) => state.user);
+  const [searchParams] = useSearchParams();
+  const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const canManageUsers =
+    canAccessAllPagesInDevelopment(user) ||
+    (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
+    (user?.role === "BRANCH_ADMIN" &&
+      Boolean(user.schoolId && user.branchId)) ||
+    isPlatformAdmin;
+  const schoolId = isPlatformAdmin
+    ? searchParams.get("schoolId") ||
+      window.sessionStorage.getItem("schoolSmisSupportSchoolId")
+    : user?.schoolId;
+
+  return canManageUsers && schoolId ? (
+    <UserDetailsPage schoolId={schoolId} />
+  ) : (
+    <Navigate to="/users" replace />
+  );
+}
+
+function PeopleDirectoryRoute({ type }) {
+  const user = useAuth((state) => state.user);
+  const canManageUsers =
+    canAccessAllPagesInDevelopment(user) ||
+    (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
+    (type === "STUDENT" &&
+      user?.role === "BRANCH_ADMIN" &&
+      Boolean(user.schoolId && user.branchId)) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated);
+
+  return canManageUsers ? (
+    <StudentParentDirectoryPage type={type} />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function AuditLogsRoute() {
+  const user = useAuth((state) => state.user);
+  const canReadAuditLogs =
+    canAccessAllPagesInDevelopment(user) ||
+    (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated);
+
+  return canReadAuditLogs ? <AuditLogsPage /> : <Navigate to="/overview" replace />;
+}
+
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/auth">
-        <Route index element={<Navigate to="login" replace />} />
-        <Route path="login" element={<LoginPage />} />
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/auth">
+          <Route index element={<Navigate to="login" replace />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route
+            path="register"
+            element={<Navigate to="/onboarding" replace />}
+          />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="verify-otp" element={<VerifyOtpPage />} />
+          <Route path="verify-login-otp" element={<VerifyLoginOtpPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="change-password"
+            element={
+              <RequireAuth>
+                <ChangePasswordPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="resend-otp" element={<ResendOtpPage />} />
+        </Route>
+        <Route path="/onboarding" element={<OnboardingRoute />} />
         <Route
-          path="register"
-          element={<Navigate to="/onboarding" replace />}
-        />
-        <Route path="forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="verify-otp" element={<VerifyOtpPage />} />
-        <Route path="verify-login-otp" element={<VerifyLoginOtpPage />} />
-        <Route path="reset-password" element={<ResetPasswordPage />} />
-        <Route
-          path="change-password"
           element={
             <RequireAuth>
-              <ChangePasswordPage />
+              <AppShell />
             </RequireAuth>
           }
-        />
-        <Route path="resend-otp" element={<ResendOtpPage />} />
-      </Route>
-      <Route path="/onboarding" element={<OnboardingRoute />} />
-      <Route
-        element={
-          <RequireAuth>
-            <AppShell />
-          </RequireAuth>
-        }
-      >
-        <Route path="/overview" element={<DashboardOverviewPage />} />
-        <Route path="/school/view" element={<SchoolProfileViewRoute />} />
-        <Route path="/school/profile" element={<SchoolUpdateRoute />} />
-        <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
-        <Route path="/profile" element={<UserProfilePage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+        >
+          <Route path="/overview" element={<DashboardOverviewPage />} />
+          <Route path="/school/view" element={<SchoolProfileViewRoute />} />
+          <Route path="/school/profile" element={<SchoolUpdateRoute />} />
+          <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
+          <Route path="/users" element={<UserDirectoryRoute />} />
+          <Route path="/users/:userId" element={<UserDetailsRoute />} />
+          <Route
+            path="/students"
+            element={<PeopleDirectoryRoute type="STUDENT" />}
+          />
+          <Route
+            path="/parents"
+            element={<PeopleDirectoryRoute type="PARENT" />}
+          />
+          <Route path="/audit-logs" element={<AuditLogsRoute />} />
+          <Route path="/profile" element={<UserProfilePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Building2,
@@ -16,11 +17,13 @@ import {
 import { AddBranchForm } from "../components/dashboard/AddBranchForm.jsx";
 import {
   addSchoolBranch,
-  getCurrentSchool,
-  getSchool,
+  getCurrentSchoolOverview,
+  getSchoolOverview,
 } from "../lib/schoolApi.js";
 import { useAuth } from "../lib/useAuth.js";
 import { notifyError, notifySuccess } from "../lib/notifications.js";
+import { formatSchoolName } from "../lib/formatSchoolName.js";
+import { schoolQueryKeys } from "../lib/schoolQueryKeys.js";
 
 const metricCards = [
   {
@@ -52,19 +55,55 @@ const metricCards = [
 export function DashboardOverviewPage() {
   const { state } = useLocation();
   const user = useAuth((auth) => auth.user);
+  const queryClient = useQueryClient();
   const mockAccount = getMockSchoolAccount();
-  const [school, setSchool] = useState(mockAccount?.school || state?.school);
+  const [schoolState, setSchool] = useState(
+    mockAccount?.school || state?.school,
+  );
   const [primaryAdmin, setPrimaryAdmin] = useState(
     mockAccount?.primaryAdmin || state?.primaryAdmin,
   );
   const [isAddingBranch, setIsAddingBranch] = useState(false);
-  const [branchScope, setBranchScope] = useState("all");
-  const [supportScopeVersion, setSupportScopeVersion] = useState(0);
+  const [branchScope, setBranchScope] = useState(
+    () => window.sessionStorage.getItem("schoolSmisSupportBranchId") || "all",
+  );
   const isSuperAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const isBranchAdmin = user?.role === "BRANCH_ADMIN";
+  const [supportSchoolId, setSupportSchoolId] = useState(
+    () => window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "",
+  );
+  const selectedSchoolId = isSuperAdmin ? supportSchoolId : user?.schoolId;
+  const schoolQuery = useQuery({
+    queryKey: schoolQueryKeys.overview(selectedSchoolId),
+    queryFn: ({ signal }) =>
+      isSuperAdmin
+        ? getSchoolOverview(selectedSchoolId, { signal })
+        : getCurrentSchoolOverview({ signal }),
+    enabled: Boolean(
+      selectedSchoolId &&
+      (isSuperAdmin ||
+        isBranchAdmin ||
+        user?.role === "ADMIN" ||
+        user?.isImpersonated),
+    ),
+  });
+  const school =
+    isSuperAdmin || isBranchAdmin || user?.isImpersonated
+      ? selectedSchoolId
+        ? schoolQuery.data ||
+          (schoolState?.id === selectedSchoolId ? schoolState : undefined)
+        : undefined
+      : schoolState;
 
   useEffect(() => {
-    const onScopeChanged = () =>
-      setSupportScopeVersion((version) => version + 1);
+    const onScopeChanged = () => {
+      setSupportSchoolId(
+        window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "",
+      );
+      setBranchScope(
+        window.sessionStorage.getItem("schoolSmisSupportBranchId") || "all",
+      );
+    };
     window.addEventListener("schoolSmisSupportScopeChanged", onScopeChanged);
     return () =>
       window.removeEventListener(
@@ -74,40 +113,10 @@ export function DashboardOverviewPage() {
   }, []);
 
   useEffect(() => {
-    if (!isSuperAdmin && !user?.isImpersonated) return undefined;
-    const schoolId = isSuperAdmin
-      ? window.sessionStorage.getItem("schoolSmisSupportSchoolId")
-      : user.schoolId;
-    const branchId = window.sessionStorage.getItem("schoolSmisSupportBranchId");
-    let active = true;
-    Promise.resolve()
-      .then(() => {
-        if (!schoolId) {
-          setSchool(undefined);
-          setBranchScope("all");
-          return null;
-        }
-        return isSuperAdmin ? getSchool(schoolId) : getCurrentSchool();
-      })
-      .then((selectedSchool) => {
-        if (!active) return;
-        if (!selectedSchool) return;
-        setSchool(selectedSchool);
-        setBranchScope(
-          branchId && branchId !== "all" && branchId !== "unassigned"
-            ? branchId
-            : "all",
-        );
-      })
-      .catch((error) => {
-        if (active) notifyError(error);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSuperAdmin, supportScopeVersion, user?.isImpersonated, user?.schoolId]);
+    if (schoolQuery.error) notifyError(schoolQuery.error);
+  }, [schoolQuery.error]);
 
-  const schoolName = school?.schoolName || "Your school";
+  const schoolName = formatSchoolName(school?.schoolName) || "Your school";
   const branches =
     school?.schoolType === "multi-branch"
       ? school.branches || []
@@ -116,8 +125,9 @@ export function DashboardOverviewPage() {
         : [];
   const branchCount =
     school?.schoolType === "multi-branch" ? branches.length : 0;
-  const selectedBranch =
-    branchScope === "all"
+  const selectedBranch = isBranchAdmin
+    ? branches.find((branch) => branch.id === user.branchId) || branches[0]
+    : branchScope === "all"
       ? null
       : branches.find((branch) => branch.id === branchScope) ||
         branches[Number(branchScope)] ||
@@ -136,7 +146,7 @@ export function DashboardOverviewPage() {
     user?.email?.split("@")[0] ||
     "there";
 
-  const addBranch = async (branch) => {
+  const addBranch = async (branch, documents) => {
     const existingAccount = getMockSchoolAccount();
     const currentSchool = school || existingAccount?.school;
     const schoolId = existingAccount?.schoolId || currentSchool?.id;
@@ -148,7 +158,7 @@ export function DashboardOverviewPage() {
     }
 
     try {
-      const updatedSchool = await addSchoolBranch(schoolId, branch);
+      const updatedSchool = await addSchoolBranch(schoolId, branch, documents);
       const updatedAdmin =
         updatedSchool.primaryAdmin ||
         primaryAdmin ||
@@ -162,6 +172,15 @@ export function DashboardOverviewPage() {
       });
       setSchool(updatedSchool);
       setPrimaryAdmin(updatedAdmin);
+      queryClient.setQueryData(schoolQueryKeys.detail(schoolId), updatedSchool);
+      queryClient.setQueryData(
+        schoolQueryKeys.current(schoolId),
+        updatedSchool,
+      );
+      queryClient.setQueryData(
+        schoolQueryKeys.overview(schoolId),
+        updatedSchool,
+      );
       notifySuccess("School branch added.");
       return true;
     } catch (error) {
@@ -195,7 +214,7 @@ export function DashboardOverviewPage() {
                 : "Your school workspace at a glance. Complete school setup to get your workspace ready."}
             </p>
           </div>
-          {school ? (
+          {school && !isBranchAdmin ? (
             <button
               type="button"
               onClick={() => {
@@ -206,7 +225,7 @@ export function DashboardOverviewPage() {
               <Plus aria-hidden="true" className="size-4" />
               Add branch
             </button>
-          ) : (
+          ) : !isBranchAdmin ? (
             <Link
               to="/onboarding"
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none"
@@ -214,6 +233,18 @@ export function DashboardOverviewPage() {
               Onboard school
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
+          ) : (
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.08] px-4 text-sm font-semibold text-white/85">
+              <Building2
+                aria-hidden="true"
+                className="size-4 text-mint-strong"
+              />
+              {user?.branchAdminTitle === "HEAD_TEACHER"
+                ? "Head Teacher"
+                : user?.branchAdminTitle === "PRINCIPAL"
+                  ? "Principal"
+                  : "Branch Admin"}
+            </span>
           )}
         </div>
         {primaryAdmin ? (
@@ -228,7 +259,9 @@ export function DashboardOverviewPage() {
         ) : null}
       </section>
 
-      {school?.schoolType === "multi-branch" && !isSuperAdmin ? (
+      {school?.schoolType === "multi-branch" &&
+      !isSuperAdmin &&
+      !isBranchAdmin ? (
         <section className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-4 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-forest">
@@ -454,6 +487,7 @@ export function DashboardOverviewPage() {
 
       {isAddingBranch ? (
         <AddBranchForm
+          schoolName={schoolName}
           onAdd={addBranch}
           onCancel={() => {
             setIsAddingBranch(false);

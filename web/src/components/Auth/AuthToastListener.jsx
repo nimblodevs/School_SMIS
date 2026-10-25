@@ -4,6 +4,7 @@ import {
   notifyError,
   notifyInfo,
   notifySuccess,
+  notifyWarning,
 } from '../../lib/notifications.js';
 
 export function AuthToastListener() {
@@ -16,9 +17,22 @@ export function AuthToastListener() {
     if (!feedback?.message || lastFeedback.current === feedback) return;
     lastFeedback.current = feedback;
 
-    if (feedback.type === 'error') notifyError(feedback.message);
-    else if (feedback.type === 'info') notifyInfo(feedback.message);
-    else notifySuccess(feedback.message);
+    switch (feedback.type) {
+      case 'error':
+        notifyError(feedback.message);
+        break;
+      case 'warning':
+        notifyWarning(feedback.message);
+        break;
+      case 'info':
+        notifyInfo(feedback.message);
+        break;
+      case 'success':
+        notifySuccess(feedback.message);
+        break;
+      default:
+        break;
+    }
 
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,

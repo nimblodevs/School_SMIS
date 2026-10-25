@@ -28,6 +28,17 @@ export async function resolveSchoolContext(req, _res, next) {
     req.selectedSchoolId = school.id;
     req.user.schoolId = school.id;
     const requestedBranchId = req.get("x-branch-id") || req.query.branchId;
+    if (req.user.role === "BRANCH_ADMIN") {
+      if (!req.user.branchId)
+        throw new ForbiddenError("Branch administrator has no assigned branch");
+      if (requestedBranchId && requestedBranchId !== req.user.branchId)
+        throw new ForbiddenError(
+          "Branch administrators can only access their assigned branch",
+        );
+      req.selectedBranchId = req.user.branchId;
+      await setDatabaseRlsContext({ schoolId: school.id });
+      return next();
+    }
     if (requestedBranchId && requestedBranchId !== "unassigned") {
       const branchIdValidation = z.string().uuid().safeParse(requestedBranchId);
       if (!branchIdValidation.success)
