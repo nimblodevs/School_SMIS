@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ArrowDown,
-  Baby,
   ClipboardList,
   FileClock,
   LayoutGrid,
@@ -34,7 +33,23 @@ const navigationGroups = [
   },
   {
     label: "Learning",
-    items: [{ label: "Admissions", icon: ClipboardList, disabled: true }],
+    items: [
+      {
+        label: "Student applications",
+        to: "/admissions",
+        icon: ClipboardList,
+      },
+      {
+        label: "Academic years",
+        to: "/admissions/academic-years",
+        icon: School,
+      },
+      {
+        label: "Classes and streams",
+        to: "/admissions/classes",
+        icon: School,
+      },
+    ],
   },
   {
     label: "Administration",
@@ -44,7 +59,6 @@ const navigationGroups = [
         icon: UsersRound,
         children: [
           { label: "User directory", to: "/users", icon: UsersRound },
-          { label: "Students", to: "/students", icon: Baby },
           { label: "Parents", to: "/parents", icon: UsersRound },
         ],
       },
@@ -80,7 +94,11 @@ function SidebarLink({ label, to, icon: Icon, disabled = false }) {
   }
 
   return (
-    <NavLink to={to} end={to === "/"} className={className}>
+    <NavLink
+      to={to}
+      end={to === "/" || to === "/admissions"}
+      className={className}
+    >
       {({ isActive }) => (
         <>
           <Icon
@@ -113,7 +131,7 @@ function SidebarSubmenu({
   const { pathname } = useLocation();
   const isUsersMenu = item.label === "Users";
   const isOnMenuPath = isUsersMenu
-    ? ["/users", "/students", "/parents"].some(
+    ? ["/users", "/parents"].some(
         (path) => pathname === path || pathname.startsWith(`${path}/`),
       )
     : pathname === "/onboarding" || pathname.startsWith("/school/");
@@ -217,6 +235,18 @@ export function Sidebar({ onboardingOnly = false }) {
     hasDevelopmentPageAccess ||
     (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") &&
     !user?.isImpersonated;
+  const canReadApplications =
+    hasDevelopmentPageAccess ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(
+      user?.role,
+    ) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
+  const canManageAcademics =
+    hasDevelopmentPageAccess ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
   const isSchoolProfile = pathname === "/school/profile";
 
   return (
@@ -255,7 +285,15 @@ export function Sidebar({ onboardingOnly = false }) {
                 </h2>
                 <div className="flex gap-1 md:flex-col">
                   {group.items.map((item) =>
-                    item.label === "Audit logs" ? (
+                    item.label === "Student applications" ? (
+                      canReadApplications ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "Academic setup" ? (
+                      canManageAcademics ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "Audit logs" ? (
                       canReadAuditLogs ? (
                         <SidebarLink key={item.label} {...item} />
                       ) : null

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownUp,
-  ArrowRight,
   Building2,
   ChevronLeft,
   ChevronRight,
+  Eye,
   MapPin,
+  Pencil,
   Plus,
+  Power,
   Search,
   School as SchoolIcon,
   SlidersHorizontal,
@@ -19,11 +21,13 @@ import {
   addSchoolBranch,
   getSchool,
   listSchools,
+  updateSchool,
 } from "../../lib/schoolApi.js";
 import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { AddBranchForm } from "../../components/dashboard/AddBranchForm.jsx";
+import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 
@@ -157,8 +161,13 @@ export function SchoolDirectoryPage() {
   const [sortAscending, setSortAscending] = useState(true);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
+  const [branchTargetId, setBranchTargetId] = useState(null);
+  const [updatingSchoolId, setUpdatingSchoolId] = useState(null);
+  const [schoolToConfirmStatus, setSchoolToConfirmStatus] = useState(null);
   const showAddBranchModal =
     isAddBranchOpen || Boolean(location.state?.openAddBranch);
+  const isPlatformAdmin =
+    user?.role === "SUPER_ADMIN" && !user.isImpersonated;
   const directoryScope = [user?.id, user?.role, user?.schoolId];
   const directoryFilters = {
     page,
@@ -202,14 +211,15 @@ export function SchoolDirectoryPage() {
     window.sessionStorage.getItem("schoolSmisSupportSchoolId") ||
     account?.schoolId ||
     schools[0]?.id;
+  const activeBranchTargetId = branchTargetId || profileTarget;
   const branchSchoolQuery = useQuery({
-    queryKey: schoolQueryKeys.detail(profileTarget || "add-branch"),
-    queryFn: () => getSchool(profileTarget),
-    enabled: showAddBranchModal && Boolean(profileTarget),
+    queryKey: schoolQueryKeys.detail(activeBranchTargetId || "add-branch"),
+    queryFn: () => getSchool(activeBranchTargetId),
+    enabled: showAddBranchModal && Boolean(activeBranchTargetId),
   });
   const branchSchoolName =
     branchSchoolQuery.data?.schoolName ||
-    schools.find(({ id }) => id === profileTarget)?.schoolName ||
+    schools.find(({ id }) => id === activeBranchTargetId)?.schoolName ||
     account?.school?.schoolName;
 
   useEffect(() => {
@@ -230,22 +240,58 @@ export function SchoolDirectoryPage() {
   };
 
   const addBranch = async (branch, documents) => {
-    if (!profileTarget) {
+    if (!activeBranchTargetId) {
       notifyError("Select a school before adding a branch.");
       return false;
     }
 
     try {
-      await addSchoolBranch(profileTarget, branch, documents);
+      await addSchoolBranch(activeBranchTargetId, branch, documents);
       notifySuccess("School branch added.");
       await queryClient.invalidateQueries({
         queryKey: schoolQueryKeys.directoryPrefix,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: schoolQueryKeys.detail(activeBranchTargetId),
       });
       return true;
     } catch (error) {
       notifyError(error);
       return false;
     }
+  };
+
+  const toggleSchoolStatus = async (school) => {
+    const nextIsActive = !school.isActive;
+    const schoolName = formatSchoolName(school.schoolName);
+
+    setUpdatingSchoolId(school.id);
+    try {
+      await updateSchool(school.id, { isActive: nextIsActive });
+      notifySuccess(
+        `${schoolName} ${nextIsActive ? "activated" : "deactivated"}.`,
+      );
+      setSchoolToConfirmStatus(null);
+      await queryClient.invalidateQueries({
+        queryKey: schoolQueryKeys.directoryPrefix,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: schoolQueryKeys.detail(school.id),
+      });
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setUpdatingSchoolId(null);
+    }
+  };
+
+  const canManageSchool = (school) =>
+    isPlatformAdmin ||
+    (user?.role === "ADMIN" && school.id === user.schoolId);
+
+  const openAddBranch = (schoolId) => {
+    setBranchTargetId(schoolId);
+    setIsAddBranchOpen(true);
   };
 
   return (
@@ -275,7 +321,7 @@ export function SchoolDirectoryPage() {
           {profileTarget ? (
             <button
               type="button"
-              onClick={() => setIsAddBranchOpen(true)}
+              onClick={() => openAddBranch(profileTarget)}
               className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none lg:self-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
@@ -414,7 +460,7 @@ export function SchoolDirectoryPage() {
         ) : pageSchools.length ? (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] border-collapse text-left">
+              <table className="w-full min-w-[980px] border-collapse text-left">
                 <thead>
                   <tr className="bg-page/60">
                     <th scope="col" className="px-6 py-3">
@@ -428,6 +474,12 @@ export function SchoolDirectoryPage() {
                         School{" "}
                         <ArrowDownUp aria-hidden="true" className="size-3" />
                       </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted"
+                    >
+                      Status
                     </th>
                     <th
                       scope="col"
@@ -459,6 +511,7 @@ export function SchoolDirectoryPage() {
                   {pageSchools.map((school) => {
                     const primaryAdmin = school.primaryAdmin;
                     const locations = getLocations(school);
+                    const canManage = canManageSchool(school);
                     return (
                       <tr
                         key={school.id}
@@ -480,6 +533,22 @@ export function SchoolDirectoryPage() {
                             </div>
                           </div>
                         </th>
+                        <td className="px-4 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                              school.isActive
+                                ? "bg-mint/60 text-forest"
+                                : "bg-error-soft text-error"
+                            }`}
+                          >
+                            <span
+                              className={`size-1.5 rounded-full ${
+                                school.isActive ? "bg-forest" : "bg-error"
+                              }`}
+                            />
+                            {school.isActive ? "Active" : "Inactive"}
+                          </span>
+                        </td>
                         <td className="px-4 py-4">
                           <div className="flex items-start gap-2 text-xs text-deep">
                             <MapPin
@@ -520,17 +589,63 @@ export function SchoolDirectoryPage() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          {school.canManage ? (
-                            <Link
-                              to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-accent transition hover:border-accent/30 hover:bg-mint/50 hover:text-accent-dark focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                            >
-                              Update{" "}
-                              <ArrowRight
-                                aria-hidden="true"
-                                className="size-3.5"
-                              />
-                            </Link>
+                          {canManage ? (
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <Link
+                                to={`/school/view?schoolId=${encodeURIComponent(school.id)}`}
+                                aria-label={`View ${formatSchoolName(school.schoolName)}`}
+                                title="View school"
+                                className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                              >
+                                <Eye aria-hidden="true" className="size-4" />
+                              </Link>
+                              <Link
+                                to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
+                                aria-label={`Edit ${formatSchoolName(school.schoolName)}`}
+                                title="Edit school"
+                                className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                              >
+                                <Pencil aria-hidden="true" className="size-4" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => openAddBranch(school.id)}
+                                disabled={!school.isActive}
+                                aria-label={`Add branch to ${formatSchoolName(school.schoolName)}`}
+                                title={
+                                  school.isActive
+                                    ? "Add branch"
+                                    : "Activate this school before adding a branch."
+                                }
+                                className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Plus aria-hidden="true" className="size-4" />
+                              </button>
+                              {isPlatformAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSchoolToConfirmStatus(school)
+                                  }
+                                  disabled={Boolean(updatingSchoolId)}
+                                  aria-label={`${school.isActive ? "Deactivate" : "Activate"} ${formatSchoolName(school.schoolName)}`}
+                                  title={
+                                    updatingSchoolId === school.id
+                                      ? "Saving school status"
+                                      : school.isActive
+                                        ? "Deactivate school"
+                                        : "Activate school"
+                                  }
+                                  className={`grid size-9 place-items-center rounded-lg transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 ${
+                                    school.isActive
+                                      ? "text-muted hover:bg-error-soft hover:text-error focus-visible:ring-error"
+                                      : "text-muted hover:bg-mint/40 hover:text-forest focus-visible:ring-forest"
+                                  }`}
+                                >
+                                  <Power aria-hidden="true" className="size-4" />
+                                </button>
+                              ) : null}
+                            </div>
                           ) : (
                             <span
                               aria-label="No access"
@@ -551,6 +666,7 @@ export function SchoolDirectoryPage() {
               {pageSchools.map((school) => {
                 const primaryAdmin = school.primaryAdmin;
                 const locations = getLocations(school);
+                const canManage = canManageSchool(school);
                 return (
                   <li key={school.id} className="space-y-4 p-4">
                     <div className="flex items-start gap-3">
@@ -565,6 +681,20 @@ export function SchoolDirectoryPage() {
                         <p className="mt-1 text-xs text-muted">
                           {school.schoolCode} · {school.schoolEmail}
                         </p>
+                        <span
+                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                            school.isActive
+                              ? "bg-mint/60 text-forest"
+                              : "bg-error-soft text-error"
+                          }`}
+                        >
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              school.isActive ? "bg-forest" : "bg-error"
+                            }`}
+                          />
+                          {school.isActive ? "Active" : "Inactive"}
+                        </span>
                         <span
                           className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
                             school.schoolType === "multi-branch"
@@ -584,15 +714,6 @@ export function SchoolDirectoryPage() {
                             : "Standalone"}
                         </span>
                       </div>
-                      {school.canManage ? (
-                        <Link
-                          to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
-                          aria-label={`Update ${formatSchoolName(school.schoolName)}`}
-                          className="grid size-9 shrink-0 place-items-center rounded-xl border border-line text-accent hover:bg-mint hover:text-accent-dark focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                        >
-                          <ArrowRight aria-hidden="true" className="size-4" />
-                        </Link>
-                      ) : null}
                     </div>
                     <div className="grid gap-3 rounded-xl bg-page/70 p-3 text-xs sm:grid-cols-2">
                       <p className="flex items-start gap-2 text-deep">
@@ -620,6 +741,62 @@ export function SchoolDirectoryPage() {
                         </span>
                       </p>
                     </div>
+                    {canManage ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Link
+                          to={`/school/view?schoolId=${encodeURIComponent(school.id)}`}
+                          aria-label={`View ${formatSchoolName(school.schoolName)}`}
+                          title="View school"
+                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                        >
+                          <Eye aria-hidden="true" className="size-4" />
+                        </Link>
+                        <Link
+                          to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
+                          aria-label={`Edit ${formatSchoolName(school.schoolName)}`}
+                          title="Edit school"
+                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openAddBranch(school.id)}
+                          disabled={!school.isActive}
+                          aria-label={`Add branch to ${formatSchoolName(school.schoolName)}`}
+                          title={
+                            school.isActive
+                              ? "Add branch"
+                              : "Activate this school before adding a branch."
+                          }
+                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Plus aria-hidden="true" className="size-4" />
+                        </button>
+                        {isPlatformAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => setSchoolToConfirmStatus(school)}
+                            disabled={Boolean(updatingSchoolId)}
+                            aria-label={`${school.isActive ? "Deactivate" : "Activate"} ${formatSchoolName(school.schoolName)}`}
+                            title={
+                              updatingSchoolId === school.id
+                                ? "Saving school status"
+                                : school.isActive
+                                  ? "Deactivate school"
+                                  : "Activate school"
+                            }
+                            className={`grid size-9 place-items-center rounded-lg transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 ${
+                              school.isActive
+                                ? "text-muted hover:bg-error-soft hover:text-error focus-visible:ring-error"
+                                : "text-muted hover:bg-mint/40 hover:text-forest focus-visible:ring-forest"
+                            }`}
+                          >
+                            <Power aria-hidden="true" className="size-4" />
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
@@ -707,6 +884,7 @@ export function SchoolDirectoryPage() {
           onAdd={addBranch}
           onCancel={() => {
             setIsAddBranchOpen(false);
+            setBranchTargetId(null);
             if (location.state?.openAddBranch) {
               navigate(`${location.pathname}${location.search}`, {
                 replace: true,
@@ -714,6 +892,23 @@ export function SchoolDirectoryPage() {
               });
             }
           }}
+        />
+      ) : null}
+      {schoolToConfirmStatus ? (
+        <ConfirmationDialog
+          title={`${schoolToConfirmStatus.isActive ? "Deactivate" : "Activate"} ${formatSchoolName(schoolToConfirmStatus.schoolName)}?`}
+          description={
+            schoolToConfirmStatus.isActive
+              ? "Users associated with this school will no longer be able to sign in while it is inactive."
+              : "Users associated with this school will be able to sign in again."
+          }
+          confirmLabel={
+            schoolToConfirmStatus.isActive ? "Deactivate school" : "Activate school"
+          }
+          isDestructive={schoolToConfirmStatus.isActive}
+          isPending={Boolean(updatingSchoolId)}
+          onConfirm={() => void toggleSchoolStatus(schoolToConfirmStatus)}
+          onCancel={() => setSchoolToConfirmStatus(null)}
         />
       ) : null}
     </div>

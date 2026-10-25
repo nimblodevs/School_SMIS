@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
 import {
   getSchool,
   listSchoolBranches,
@@ -576,6 +577,7 @@ export function UserDirectoryPage() {
   const [isActive, setIsActive] = useState("all");
   const [page, setPage] = useState(1);
   const [accountToEdit, setAccountToEdit] = useState(null);
+  const [accountToConfirmStatus, setAccountToConfirmStatus] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const schoolsQuery = useQuery({
     queryKey: ["schools", "user-scope", schoolSearch],
@@ -725,8 +727,12 @@ export function UserDirectoryPage() {
         variables.nextActive ? "Account activated." : "Account deactivated.",
       );
       await invalidateUsers();
+      setAccountToConfirmStatus(null);
     },
-    onError: notifyError,
+    onError: (error) => {
+      notifyError(error);
+      setAccountToConfirmStatus(null);
+    },
   });
 
   if (!selectedSchoolId && !isPlatformAdmin) {
@@ -1230,19 +1236,9 @@ export function UserDirectoryPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  const nextActive = !account.isActive;
-                                  if (
-                                    window.confirm(
-                                      `${nextActive ? "Activate" : "Deactivate"} ${account.fullName}'s account?`,
-                                    )
-                                  ) {
-                                    statusMutation.mutate({
-                                      userId: account.id,
-                                      nextActive,
-                                    });
-                                  }
-                                }}
+                                onClick={() =>
+                                  setAccountToConfirmStatus(account)
+                                }
                                 disabled={statusMutation.isPending}
                                 aria-label={`${account.isActive ? "Deactivate" : "Activate"} ${account.fullName}`}
                                 title={
@@ -1347,19 +1343,9 @@ export function UserDirectoryPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                const nextActive = !account.isActive;
-                                if (
-                                  window.confirm(
-                                    `${nextActive ? "Activate" : "Deactivate"} ${account.fullName}'s account?`,
-                                  )
-                                ) {
-                                  statusMutation.mutate({
-                                    userId: account.id,
-                                    nextActive,
-                                  });
-                                }
-                              }}
+                              onClick={() =>
+                                setAccountToConfirmStatus(account)
+                              }
                               disabled={statusMutation.isPending}
                               className="min-h-9 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
                             >
@@ -1421,6 +1407,30 @@ export function UserDirectoryPage() {
         )}
       </section>
 
+      {accountToConfirmStatus ? (
+        <ConfirmationDialog
+          title={`${accountToConfirmStatus.isActive ? "Deactivate" : "Activate"} ${accountToConfirmStatus.fullName}'s account?`}
+          description={
+            accountToConfirmStatus.isActive
+              ? "This user will no longer be able to sign in until the account is activated again."
+              : "This user will be able to sign in to their account again."
+          }
+          confirmLabel={
+            accountToConfirmStatus.isActive
+              ? "Deactivate account"
+              : "Activate account"
+          }
+          isDestructive={accountToConfirmStatus.isActive}
+          isPending={statusMutation.isPending}
+          onConfirm={() =>
+            statusMutation.mutate({
+              userId: accountToConfirmStatus.id,
+              nextActive: !accountToConfirmStatus.isActive,
+            })
+          }
+          onCancel={() => setAccountToConfirmStatus(null)}
+        />
+      ) : null}
       {isCreateOpen ? (
         <Modal title="Create a school account" onClose={closeForms}>
           <AccountForm

@@ -1212,6 +1212,12 @@ export const academicYears = pgTable(
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
     isCurrent: boolean('is_current').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('academic_years_school_name_unique').on(
@@ -1417,6 +1423,12 @@ export const classLevels = pgTable(
       .references(() => schools.id),
     name: text('name').notNull(),
     curriculum: curriculumEnum('curriculum').notNull().default('KCSE'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex('class_levels_id_school_unique').on(table.id, table.schoolId),
@@ -1440,6 +1452,12 @@ export const streams = pgTable(
       .notNull()
       .references(() => classLevels.id),
     gradeId: uuid('grade_id').references(() => grades.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({

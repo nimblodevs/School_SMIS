@@ -148,6 +148,13 @@
       "when": 1792932503665,
       "tag": "0020_chemical_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792945562806,
+      "tag": "0021_first_wasp",
+      "breakpoints": true
     }
   ]
 }

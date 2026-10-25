@@ -287,6 +287,19 @@ export class SchoolService {
     if (actor.role !== "SUPER_ADMIN" && actor.schoolId !== schoolId) {
       throw new ForbiddenError("You do not have access to this school");
     }
+    const requiredBranchDocuments = [
+      "registrationCertificate",
+      "fireSafetyCertificate",
+    ];
+    const missingRequiredDocuments = requiredBranchDocuments.filter(
+      (documentType) => !documents[documentType],
+    );
+    if (missingRequiredDocuments.length) {
+      throw new BadRequestError(
+        "Registration certificate and fire safety certificate are required for each branch.",
+      );
+    }
+
     const database = getDatabase();
     for (const [documentType, file] of Object.entries(documents)) {
       if (

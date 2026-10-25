@@ -34,6 +34,10 @@ const defaultValues = {
   branchAdminAlternativeMobile: "",
 };
 
+const requiredBranchDocumentFields = [
+  "registrationCertificate",
+  "fireSafetyCertificate",
+];
 const branchDocumentFields = [
   ["registrationCertificate", "Registration certificate"],
   ["fireSafetyCertificate", "Fire safety certificate"],
@@ -62,6 +66,7 @@ const branchAdminFields = [
 export function AddBranchForm({ onAdd, onCancel, schoolName }) {
   const dialogRef = useRef(null);
   const [documents, setDocuments] = useState({});
+  const [documentErrors, setDocumentErrors] = useState({});
   const [step, setStep] = useState(0);
   const {
     register,
@@ -110,7 +115,29 @@ export function AddBranchForm({ onAdd, onCancel, schoolName }) {
     };
   }, [isSubmitting, onCancel]);
 
+  const validateRequiredDocuments = () => {
+    const missingRequiredDocuments = requiredBranchDocumentFields.filter(
+      (field) => !documents[field],
+    );
+
+    if (!missingRequiredDocuments.length) {
+      setDocumentErrors({});
+      return true;
+    }
+
+    const nextErrors = Object.fromEntries(
+      missingRequiredDocuments.map((field) => [
+        field,
+        "Registration certificate and fire safety certificate are required.",
+      ]),
+    );
+    setDocumentErrors((current) => ({ ...current, ...nextErrors }));
+    setStep(2);
+    return false;
+  };
+
   const submitBranch = async (branch) => {
+    if (!validateRequiredDocuments()) return;
     const added = await onAdd(branch, documents);
     if (added) onCancel();
   };
@@ -349,17 +376,22 @@ export function AddBranchForm({ onAdd, onCancel, schoolName }) {
                 Upload documents
               </h4>
               <p className="mt-1 text-xs leading-5 text-muted">
+                Registration certificate and fire safety certificate are required.
                 PDF, PNG, and JPG files up to 10 MB each.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {branchDocumentFields.map(([field, label]) => {
                 const file = documents[field];
+                const isRequired = requiredBranchDocumentFields.includes(field);
+                const error = documentErrors[field];
                 const inputId = `branch-document-${field}`;
                 return (
                   <div
                     key={field}
-                    className="min-w-0 rounded-xl border border-line bg-page/50 p-3"
+                    className={`min-w-0 rounded-xl border bg-page/50 p-3 ${
+                      error ? "border-error-border bg-error-soft/35" : "border-line"
+                    }`}
                   >
                     <label
                       htmlFor={inputId}
@@ -387,13 +419,22 @@ export function AddBranchForm({ onAdd, onCancel, schoolName }) {
                             ...current,
                             [field]: selectedFile,
                           }));
+                          setDocumentErrors((current) => ({
+                            ...current,
+                            [field]: undefined,
+                          }));
                         }
                         event.target.value = "";
                       }}
                     />
                     <p className="mt-2 truncate text-[11px] text-muted">
-                      {file?.name || "Optional"}
+                      {file?.name || (isRequired ? "Required" : "Optional")}
                     </p>
+                    {error ? (
+                      <p role="alert" className="mt-2 text-[11px] font-medium text-error">
+                        {error}
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}

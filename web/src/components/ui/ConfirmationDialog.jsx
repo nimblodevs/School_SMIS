@@ -1,0 +1,123 @@
+import { useEffect, useId, useRef } from "react";
+import { AlertTriangle } from "lucide-react";
+import { Button } from "./Button.jsx";
+
+export function ConfirmationDialog({
+  title,
+  description,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  isPending = false,
+  isDestructive = false,
+  onConfirm,
+  onCancel,
+}) {
+  const dialogRef = useRef(null);
+  const cancelButtonRef = useRef(null);
+  const onCancelRef = useRef(onCancel);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    cancelButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!isPending) onCancelRef.current();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusableElements = dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusableElements?.length) return;
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [isPending]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isPending) onCancel();
+      }}
+    >
+      <section
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className="w-full max-w-md rounded-3xl border border-line bg-white p-6 shadow-2xl sm:p-7"
+      >
+        <div className="flex items-start gap-4">
+          <span
+            className={`grid size-11 shrink-0 place-items-center rounded-2xl ${
+              isDestructive
+                ? "bg-error-soft text-error"
+                : "bg-mint text-forest"
+            }`}
+          >
+            <AlertTriangle aria-hidden="true" className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-base font-semibold text-deep">
+              {title}
+            </h2>
+            <p id={descriptionId} className="mt-2 text-sm leading-6 text-muted">
+              {description}
+            </p>
+          </div>
+        </div>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            ref={cancelButtonRef}
+            type="button"
+            onClick={onCancel}
+            disabled={isPending}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {cancelLabel}
+          </button>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={isPending}
+            className={
+              isDestructive
+                ? "bg-error text-white hover:bg-error/90 focus-visible:ring-error"
+                : undefined
+            }
+          >
+            {isPending ? "Please wait…" : confirmLabel}
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}

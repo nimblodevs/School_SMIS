@@ -36,6 +36,24 @@ describe("application configuration", () => {
     expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 
+  it("mounts academic setup endpoints under the admissions API", async () => {
+    const [yearsResponse, createYearResponse] = await Promise.all([
+      request(createApp()).get("/api/v1/admissions/academic-years"),
+      request(createApp())
+        .post("/api/v1/admissions/academic-years")
+        .send({
+          name: "2027",
+          startDate: "2027-01-01",
+          endDate: "2027-12-31",
+        }),
+    ]);
+
+    expect(yearsResponse.status).toBe(401);
+    expect(yearsResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(createYearResponse.status).toBe(401);
+    expect(createYearResponse.body.error.code).toBe("UNAUTHORIZED");
+  });
+
   it("allows cross-origin school profile PATCH requests", async () => {
     const response = await request(createApp())
       .options("/api/v1/schools/school-id")

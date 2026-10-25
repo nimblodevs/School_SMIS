@@ -100,6 +100,16 @@ const StudentParentDirectoryPage = lazy(() =>
     default: module.StudentParentDirectoryPage,
   })),
 );
+const AdmissionsPage = lazy(() =>
+  import("./feature/admissions/AdmissionsPage.jsx").then((module) => ({
+    default: module.AdmissionsPage,
+  })),
+);
+const AcademicsPage = lazy(() =>
+  import("./feature/admissions/AcademicsPage.jsx").then((module) => ({
+    default: module.AcademicsPage,
+  })),
+);
 const AuditLogsPage = lazy(() =>
   import("./feature/user/AuditLogsPage.jsx").then((module) => ({
     default: module.AuditLogsPage,
@@ -270,6 +280,38 @@ function AuditLogsRoute() {
   return canReadAuditLogs ? <AuditLogsPage /> : <Navigate to="/overview" replace />;
 }
 
+function AdmissionsRoute() {
+  const user = useAuth((state) => state.user);
+  const canReadApplications =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(
+      user?.role,
+    ) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
+
+  return canReadApplications ? (
+    <AdmissionsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function AcademicsRoute({ section }) {
+  const user = useAuth((state) => state.user);
+  const canManageAcademics =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
+
+  return canManageAcademics ? (
+    <AcademicsPage section={section} />
+  ) : (
+    <Navigate to="/admissions" replace />
+  );
+}
+
 function App() {
   return (
     <Suspense fallback={null}>
@@ -311,12 +353,22 @@ function App() {
           <Route path="/users" element={<UserDirectoryRoute />} />
           <Route path="/users/:userId" element={<UserDetailsRoute />} />
           <Route
-            path="/students"
-            element={<PeopleDirectoryRoute type="STUDENT" />}
-          />
-          <Route
             path="/parents"
             element={<PeopleDirectoryRoute type="PARENT" />}
+          />
+          <Route path="/admissions" element={<AdmissionsRoute />} />
+          <Route path="/admissions/new" element={<AdmissionsRoute />} />
+          <Route
+            path="/admissions/academics"
+            element={<Navigate to="/admissions/academic-years" replace />}
+          />
+          <Route
+            path="/admissions/academic-years"
+            element={<AcademicsRoute section="years" />}
+          />
+          <Route
+            path="/admissions/classes"
+            element={<AcademicsRoute section="classes" />}
           />
           <Route path="/audit-logs" element={<AuditLogsRoute />} />
           <Route path="/profile" element={<UserProfilePage />} />

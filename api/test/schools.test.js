@@ -108,6 +108,34 @@ describe("schools API", () => {
     expect(result.success).toBe(false);
   });
 
+  it("requires registration and fire safety certificates for branch creation", async () => {
+    await expect(
+      SchoolService.addBranch(
+        "b72d6d48-0d43-42a3-a8f1-1ebd4ef98b72",
+        {
+          name: "North Campus",
+          county: "Nairobi",
+          subCounty: "Westlands",
+          ward: "Parklands",
+          area: "Highridge",
+          latitude: "-1.263",
+          longitude: "36.802",
+          nearestLandmark: "Parklands Road",
+          branchAdminName: "Branch Manager",
+          branchAdminTitle: "PRINCIPAL",
+          branchAdminEmail: "manager@example.com",
+          branchAdminMobile: "+254712345678",
+        },
+        { id: "actor-1", role: "SUPER_ADMIN", schoolId: "b72d6d48-0d43-42a3-a8f1-1ebd4ef98b72" },
+        {},
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message:
+        "Registration certificate and fire safety certificate are required for each branch.",
+    });
+  });
+
   it("requires authentication for multipart branch document uploads", async () => {
     const response = await request(createApp())
       .post("/api/v1/schools/c6e0288a-1395-5bd4-9dfd-d7c24508f550/branches")

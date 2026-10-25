@@ -13,6 +13,7 @@ import schoolModuleRouter from "./modules/schools/school.router.js";
 import onboardingModuleRouter from "./modules/onboarding/onboarding.router.js";
 import userModuleRouter from "./modules/users/user.router.js";
 import auditModuleRouter from "./modules/audit/audit.router.js";
+import admissionModuleRouter from "./modules/admissions/admission.router.js";
 import { rlsContextMiddleware } from "./middlewares/rlsContextMiddleware.js";
 import { AppError } from "./shared/errors/AppError.js";
 
@@ -154,6 +155,7 @@ export function createApp(options = {}) {
   app.use("/api/v1/schools", schoolModuleRouter);
   app.use("/api/v1/users", userModuleRouter);
   app.use("/api/v1/audit-logs", auditModuleRouter);
+  app.use("/api/v1/admissions", admissionModuleRouter);
 
   app.use((request, response) => {
     response.status(404).json({

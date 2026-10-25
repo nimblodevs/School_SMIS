@@ -17,6 +17,17 @@ const scopeStorageKeys = {
   branch: "schoolSmisSupportBranchId",
 };
 
+const impersonationRoles = [
+  ["ADMIN", "School admin"],
+  ["BRANCH_ADMIN", "Branch admin"],
+  ["TEACHER", "Teacher"],
+  ["STAFF", "Staff"],
+  ["MANAGER", "Manager"],
+  ["BURSAR", "Bursar"],
+  ["STUDENT", "Student"],
+  ["PARENT", "Parent"],
+];
+
 const pageTitles = {
   "/": "School name",
   "/overview": "Overview",
@@ -25,8 +36,12 @@ const pageTitles = {
   "/school/view": "School profile",
   "/school/directory": "School directory",
   "/users": "User directory",
-  "/students": "Students",
   "/parents": "Parents",
+  "/admissions": "Student applications",
+  "/admissions/new": "New application",
+  "/admissions/academics": "Academic years",
+  "/admissions/academic-years": "Academic years",
+  "/admissions/classes": "Classes and streams",
   "/audit-logs": "Audit trail",
   "/profile": "My profile",
   "/auth": "Sign in",
@@ -57,6 +72,8 @@ export function Navbar() {
     useState(false);
   const [hasFocusedBranchSelector, setHasFocusedBranchSelector] =
     useState(false);
+  const [impersonationRole, setImpersonationRole] = useState("");
+  const [impersonationTargetId, setImpersonationTargetId] = useState("");
   const isImpersonating = Boolean(user?.isImpersonated);
   const isSuperAdmin =
     !import.meta.env.PROD &&
@@ -71,7 +88,10 @@ export function Navbar() {
   const schoolsQuery = useQuery({
     queryKey: [...schoolQueryKeys.all, "support-scope", user?.id],
     queryFn: () => listSchools({ page: 1, pageSize: 100, isActive: true }),
-    enabled: isSupportContext && hasFocusedSchoolSelector,
+    enabled:
+      isSupportContext &&
+      (hasFocusedSchoolSelector ||
+        (isSuperAdmin && Boolean(impersonationRole))),
   });
   const schools = schoolsQuery.data?.data?.schools || [];
   const schoolId = schools.some(({ id }) => id === selectedSchoolId)
@@ -93,6 +113,16 @@ export function Navbar() {
   const isLoadingSchools = schoolsQuery.isPending;
   const isLoadingBranches = branchesQuery.isPending;
   const [isSwitching, setIsSwitching] = useState(false);
+  const impersonationUsersQuery = useQuery({
+    queryKey: ["impersonation-users", schoolId, impersonationRole],
+    queryFn: () => authApi.listImpersonationUsers(schoolId, "all"),
+    enabled: isSuperAdmin && Boolean(schoolId && impersonationRole),
+  });
+  const impersonationTargets =
+    impersonationUsersQuery.data?.data?.users?.filter(
+      ({ isActive: active, role }) =>
+        active && role === impersonationRole && role !== "SUPER_ADMIN",
+    ) || [];
   const scopeError =
     schoolsQuery.error?.message ||
     branchesQuery.error?.message ||
@@ -109,6 +139,14 @@ export function Navbar() {
       notifyError(branchesQuery.error, { id: "support-branches-load" });
     }
   }, [branchesQuery.error]);
+
+  useEffect(() => {
+    if (impersonationUsersQuery.error) {
+      notifyError(impersonationUsersQuery.error, {
+        id: "impersonation-users-load",
+      });
+    }
+  }, [impersonationUsersQuery.error]);
 
   useEffect(() => {
     if (isSupportContext && schoolId) {
@@ -176,6 +214,34 @@ export function Navbar() {
     setSelectedBranchId(nextBranchId);
     window.sessionStorage.setItem(scopeStorageKeys.branch, nextBranchId);
     window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
+  };
+
+  const startImpersonation = async () => {
+    if (!impersonationTargetId) return;
+    setScopeError("");
+    setIsSwitching(true);
+    try {
+      const impersonation = await authApi.impersonate(impersonationTargetId);
+      setUser({
+        ...impersonation.data.user,
+        isImpersonated: true,
+        actorId: impersonation.data.actorId,
+      });
+      const target = impersonationTargets.find(
+        ({ id }) => id === impersonationTargetId,
+      );
+      notifySuccess(
+        `You are now viewing ${target?.fullName || "the selected user's"} workspace.`,
+      );
+      setImpersonationRole("");
+      setImpersonationTargetId("");
+      navigate("/overview", { replace: true });
+    } catch (error) {
+      setScopeError(error.message);
+      notifyError(error);
+    } finally {
+      setIsSwitching(false);
+    }
   };
 
   const endImpersonation = async () => {
@@ -249,7 +315,7 @@ export function Navbar() {
             <span className="truncate text-xs font-medium text-muted">
               {formatSchoolName(schoolName)}
             </span>
-            {isSupportContext && scopeLabel ? (
+            {isDevelopmentSupportSession && scopeLabel ? (
               <>
                 <ChevronRight
                   aria-hidden="true"
@@ -270,7 +336,88 @@ export function Navbar() {
           </div>
 
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-sm">
-            {isSupportContext ? (
+            {isSuperAdmin ? (
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
+                <span
+                  className="max-w-36 truncate text-[11px] text-muted"
+                  title={
+                    selectedSchool
+                      ? `Accounts from ${formatSchoolName(selectedSchool.schoolName)}`
+                      : "No school selected"
+                  }
+                >
+                  {selectedSchool
+                    ? formatSchoolName(selectedSchool.schoolName)
+                    : schoolsQuery.isPending
+                      ? "Loading schools…"
+                      : "No school selected"}
+                </span>
+                <label className="sr-only" htmlFor="impersonation-role">
+                  Role to impersonate
+                </label>
+                <select
+                  id="impersonation-role"
+                  aria-label="Role to impersonate"
+                  value={impersonationRole}
+                  onChange={(event) => {
+                    setImpersonationRole(event.target.value);
+                    setImpersonationTargetId("");
+                  }}
+                  disabled={isSwitching}
+                  className="max-w-40 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:opacity-50"
+                >
+                  <option value="">Impersonate role…</option>
+                  {impersonationRoles.map(([role, label]) => (
+                    <option key={role} value={role}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {impersonationRole ? (
+                  <>
+                    <label className="sr-only" htmlFor="impersonation-user">
+                      Account to impersonate
+                    </label>
+                    <select
+                      id="impersonation-user"
+                      aria-label="Account to impersonate"
+                      value={impersonationTargetId}
+                      onChange={(event) =>
+                        setImpersonationTargetId(event.target.value)
+                      }
+                      disabled={
+                        isSwitching ||
+                        impersonationUsersQuery.isPending ||
+                        impersonationTargets.length === 0
+                      }
+                      className="max-w-52 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:opacity-50"
+                    >
+                      <option value="">
+                        {impersonationUsersQuery.isPending
+                          ? "Loading accounts…"
+                          : impersonationTargets.length
+                            ? `Select ${impersonationTargets.length} account${impersonationTargets.length === 1 ? "" : "s"}…`
+                            : `No active ${impersonationRole.replaceAll("_", " ").toLowerCase()} accounts`}
+                      </option>
+                      {impersonationTargets.map((target) => (
+                        <option key={target.id} value={target.id}>
+                          {target.fullName} · {target.email}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => void startImpersonation()}
+                      disabled={!impersonationTargetId || isSwitching}
+                      className="rounded-xl bg-forest px-3 py-2 text-xs font-semibold text-white transition hover:bg-forest-dark focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSwitching ? "Switching…" : "Switch"}
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            {isDevelopmentSupportSession ? (
               <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
                 <label className="sr-only" htmlFor="support-school">
                   School context

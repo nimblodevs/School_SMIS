@@ -9,7 +9,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
@@ -351,7 +351,6 @@ function PersonForm({
 export function StudentParentDirectoryPage({ type }) {
   const actor = useAuth((state) => state.user);
   const queryClient = useQueryClient();
-  const { pathname } = useLocation();
   const isStudent = type === "STUDENT";
   const isPlatformAdmin =
     actor?.role === "SUPER_ADMIN" && !actor.isImpersonated;
@@ -485,29 +484,6 @@ export function StudentParentDirectoryPage({ type }) {
           </select>
         </label>
       ) : null}
-
-      <nav
-        aria-label="People directories"
-        className="flex w-fit gap-1 rounded-2xl border border-line bg-white p-1.5 shadow-sm"
-      >
-        {[
-          ["/students", "Students"],
-          ["/parents", "Parents"],
-        ].map(([to, label]) => (
-          <Link
-            key={to}
-            to={to}
-            aria-current={pathname === to ? "page" : undefined}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              pathname === to
-                ? "bg-forest text-white shadow-sm"
-                : "text-muted hover:bg-page hover:text-deep"
-            }`}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
 
       <section className="overflow-hidden rounded-3xl border border-line/80 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
