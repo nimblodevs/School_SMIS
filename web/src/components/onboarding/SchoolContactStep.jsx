@@ -1,4 +1,4 @@
-import { useFieldArray } from "react-hook-form";
+import { useFieldArray, useWatch } from "react-hook-form";
 import {
   Globe,
   Mail,
@@ -14,12 +14,11 @@ export function SchoolContactStep({
   register,
   errors,
   dirtyFields,
-  watch,
   schoolType,
   control,
   clearErrors,
 }) {
-  const values = watch();
+  const values = useWatch({ control });
   const {
     fields: ownerships,
     append: addOwnership,

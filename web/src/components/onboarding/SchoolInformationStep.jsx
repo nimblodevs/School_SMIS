@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useWatch } from "react-hook-form";
 import { Image, Link2, Quote, School } from "lucide-react";
 import { InputField } from "../ui/InputField.jsx";
 import { FormTextarea } from "./FormTextarea.jsx";
@@ -15,7 +16,7 @@ export function SchoolInformationStep({
   errors,
   dirtyFields,
   setValue,
-  watch,
+  control,
   schoolCode,
   setSchoolCode,
   schoolCodeLoading,
@@ -25,7 +26,7 @@ export function SchoolInformationStep({
   slugEdited,
   setSlugEdited,
 }) {
-  const values = watch();
+  const values = useWatch({ control });
   const logoFile = documents.logo;
   const [logoError, setLogoError] = useState("");
 

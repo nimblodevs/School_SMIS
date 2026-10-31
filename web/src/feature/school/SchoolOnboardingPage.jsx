@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
@@ -57,35 +57,30 @@ export function SchoolOnboardingPage() {
   const [documents, setDocuments] = useState({});
   const [logoPreview, setLogoPreview] = useState('');
   const [documentStepError, setDocumentStepError] = useState('');
-  const submittingRef = useRef(false);
-  const stepRef = useRef(0);
-
   const {
     register,
     handleSubmit,
     trigger,
-    watch,
     clearErrors,
     setValue,
     control,
     formState: { errors, dirtyFields },
   } = useForm({
     resolver: async (values, context, options) =>
-      zodResolver(STEP_SCHEMAS[stepRef.current])(values, context, options),
+      zodResolver(STEP_SCHEMAS[step])(values, context, options),
     defaultValues: defaultOnboardingValues,
     mode: 'onChange',
     reValidateMode: 'onChange',
   });
 
   const syncStep = (nextStep) => {
-    stepRef.current = nextStep;
     setStep(nextStep);
   };
 
-  const values = watch();
+  const values = useWatch({ control });
 
   const goNext = async () => {
-    if (stepRef.current === 2) {
+    if (step === 2) {
       const missingRequiredDocuments = [
         ['registrationCertificate', 'school registration certificate'],
         ['fireSafetyCertificate', 'fire safety certificate'],
@@ -101,36 +96,38 @@ export function SchoolOnboardingPage() {
       syncStep(3);
       return;
     }
-    const valid = await trigger(STEP_FIELDS[stepRef.current], { shouldFocus: true });
+    const valid = await trigger(STEP_FIELDS[step], { shouldFocus: true });
     if (!valid) return;
-    if (stepRef.current === 0 && !schoolCode) {
+    if (step === 0 && !schoolCode) {
       const message =
         schoolCodeError ||
         'Wait for the school code to finish generating before continuing.';
       setSchoolCodeError(message);
       return;
     }
-    syncStep(Math.min(stepRef.current + 1, STEPS.length - 1));
+    syncStep(Math.min(step + 1, STEPS.length - 1));
   };
 
   const goBack = () => {
-    syncStep(Math.max(stepRef.current - 1, 0));
+    syncStep(Math.max(step - 1, 0));
   };
 
   const onSubmit = async (submittedValues, event) => {
-    if (stepRef.current < STEPS.length - 1) {
+    if (step < STEPS.length - 1) {
       event?.preventDefault?.();
       await goNext();
       return;
     }
 
-    if (submittingRef.current) return;
+    if (submitting) return;
 
-    const valid = await trigger(STEP_FIELDS[4], { shouldFocus: true });
-    if (!valid) return;
-
-    submittingRef.current = true;
     setSubmitting(true);
+    const valid = await trigger(STEP_FIELDS[step], { shouldFocus: true });
+    if (!valid) {
+      setSubmitting(false);
+      return;
+    }
+
     const primaryOwnership = submittedValues.ownerships[0];
     const requestedPrimaryAdmin = {
       name: primaryOwnership.schoolAdminName,
@@ -170,7 +167,6 @@ export function SchoolOnboardingPage() {
       notifyError(error);
     } finally {
       setSubmitting(false);
-      submittingRef.current = false;
     }
   };
 
@@ -200,7 +196,7 @@ export function SchoolOnboardingPage() {
                   errors={errors}
                   dirtyFields={dirtyFields}
                   setValue={setValue}
-                  watch={watch}
+                  control={control}
                   schoolCode={schoolCode}
                   setSchoolCode={setSchoolCode}
                   schoolCodeLoading={schoolCodeLoading}
@@ -235,7 +231,6 @@ export function SchoolOnboardingPage() {
                   register={register}
                   errors={errors}
                   dirtyFields={dirtyFields}
-                  watch={watch}
                   schoolType={values.schoolType}
                   control={control}
                   clearErrors={clearErrors}
