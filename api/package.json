@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "db:seed:schools": "node seed/schools.seed.js",
     "db:seed:auth": "node seed/auth.seed.js",
+    "db:seed:admissions": "node seed/admissions.seed.js",
     "db:seed:super-admin": "node seed/super-admin.seed.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

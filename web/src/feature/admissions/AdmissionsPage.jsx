@@ -1,97 +1,178 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  CheckCircle2,
-  ClipboardList,
-  Eye,
-  FileText,
-  GraduationCap,
-  Plus,
-  Search,
-  Sparkles,
-  Upload,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ClipboardList, Download, Eye, FileText, GraduationCap, Plus, Search, Sparkles, Upload, UserPlus, X } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
+import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
 import { DatePicker } from "../../components/ui/DatePicker.jsx";
 import { useAuth } from "../../lib/useAuth.js";
-import { listSchools } from "../../lib/schoolApi.js";
-import {
-  academicsApi,
-  admissionsApi,
-  storageApi,
-} from "../../lib/admissionsApi.js";
-import {
-  notifyError,
-  notifySuccess,
-  notifyWarning,
-} from "../../lib/notifications.js";
+import { academicsApi, admissionsApi, storageApi } from "../../lib/admissionsApi.js";
+import { notifyError, notifySuccess, notifyWarning } from "../../lib/notifications.js";
 
-const statuses = [
-  "SUBMITTED",
-  "RESUBMITTED",
-  "UNDER_REVIEW",
-  "RETURNED",
-  "ACCEPTED",
-  "WAITLISTED",
-  "REJECTED",
-  "WITHDRAWN",
-  "ENROLLED",
-];
+const statuses = ["SUBMITTED", "RESUBMITTED", "UNDER_REVIEW", "RETURNED", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN", "ENROLLED"];
+const APPLICATIONS_PAGE_SIZE = 10;
+const APPLICATIONS_PAGE_SIZE_OPTIONS = [10, 25, 50];
 const transitions = {
   SUBMITTED: ["UNDER_REVIEW", "RETURNED", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN"],
   RESUBMITTED: ["UNDER_REVIEW", "RETURNED", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN"],
   UNDER_REVIEW: ["RETURNED", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN"],
   WAITLISTED: ["UNDER_REVIEW", "RETURNED", "ACCEPTED", "REJECTED", "WITHDRAWN"],
 };
-const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-deep outline-none focus:border-forest focus:ring-4 focus:ring-mint/40";
+const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-deep outline-none focus:border-forest focus:ring-4 focus:ring-mint/40";
 
 function displayStatus(status) {
-  return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return status
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function calculateAge(dateValue) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue || "");
+  if (!match) return null;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const birthDate = new Date(year, month - 1, day);
+  if (
+    birthDate.getFullYear() !== year ||
+    birthDate.getMonth() !== month - 1 ||
+    birthDate.getDate() !== day
+  ) {
+    return null;
+  }
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  if (
+    today.getMonth() + 1 < month ||
+    (today.getMonth() + 1 === month && today.getDate() < day)
+  ) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
+function formatAge(dateValue) {
+  const age = calculateAge(dateValue);
+  if (age === null) return "Age unavailable";
+  return `${age} ${age === 1 ? "year" : "years"} old`;
+}
+
+function needsPreviousSchoolDetails(className) {
+  const normalizedName = className?.trim().toLowerCase().replaceAll("-", " ");
+  return Boolean(normalizedName && !["pp1", "pre primary", "preprimary"].includes(normalizedName));
+}
+
+function validateDocumentFiles(files) {
+  const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+  const invalid = files.find((file) => !allowed.has(file.type) || file.size > 10 * 1024 * 1024);
+  if (!invalid) return "";
+  return invalid.size > 10 * 1024 * 1024
+    ? `${invalid.name} exceeds the 10 MB limit. Choose a smaller file.`
+    : `${invalid.name} is not supported. Choose a PDF, JPG, PNG, or WebP file.`;
+}
+
+function createDocumentItems(files) {
+  return files.map((file) => ({
+    key: globalThis.crypto.randomUUID(),
+    file,
+    name: file.name.replace(/\.[^.]+$/, ""),
+  }));
+}
+
+function formatApplicationDate(date) {
+  return new Date(date).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 function statusClass(status) {
-  if (["ACCEPTED", "ENROLLED"].includes(status))
-    return "bg-emerald-50 text-emerald-800";
-  if (["REJECTED", "WITHDRAWN"].includes(status))
-    return "bg-rose-50 text-rose-800";
-  if (status === "WAITLISTED") return "bg-amber-50 text-amber-800";
-  if (status === "RETURNED") return "bg-orange-50 text-orange-800";
-  return "bg-sky-50 text-sky-800";
+  if (["ACCEPTED", "ENROLLED"].includes(status)) return "admission-status admission-status-success";
+  if (["REJECTED", "WITHDRAWN"].includes(status)) return "admission-status admission-status-danger";
+  if (status === "WAITLISTED") return "admission-status admission-status-warning";
+  if (status === "RETURNED") return "admission-status admission-status-returned";
+  return "admission-status admission-status-pending";
+}
+
+function isUnderNineteen(dateValue) {
+  const age = calculateAge(dateValue);
+  return age !== null && age < 19;
 }
 
 function ErrorMessage({ error }) {
   return error ? (
-    <p
-      role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-    >
+    <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       {error.message}
     </p>
   ) : null;
 }
 
-function TextField({ label, name, required = false, defaultValue, type = "text" }) {
+function Pagination({ page, pageCount, isFetching, onPageChange }) {
+  const pages =
+    pageCount <= 5 ? Array.from({ length: pageCount }, (_, index) => index + 1) : [1, ...(page > 3 ? ["start-gap"] : []), ...Array.from({ length: Math.min(3, pageCount - Math.max(2, page - 1)) }, (_, index) => Math.max(2, page - 1) + index), ...(page < pageCount - 2 ? ["end-gap"] : []), pageCount];
+
+  return (
+    <nav aria-label="Admissions pages" className="flex items-center justify-between gap-3">
+      <button
+        type="button"
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1 || isFetching}
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <ChevronLeft aria-hidden="true" className="size-4" />
+        <span className="hidden sm:inline">Previous</span>
+      </button>
+      <div className="flex items-center gap-1" aria-label={`Page ${page} of ${pageCount}`}>
+        {pages.map((pageNumber) =>
+          typeof pageNumber === "string" ? (
+            <span key={pageNumber} aria-hidden="true" className="grid size-7 place-items-center text-xs text-muted">
+              …
+            </span>
+          ) : (
+            <button
+              key={pageNumber}
+              type="button"
+              aria-label={`Go to page ${pageNumber}`}
+              aria-current={pageNumber === page ? "page" : undefined}
+              disabled={isFetching}
+              onClick={() => onPageChange(pageNumber)}
+              className={`grid size-9 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+                pageNumber === page ? "bg-forest text-on-forest shadow-sm" : "text-muted hover:bg-page hover:text-deep"
+              }`}
+            >
+              {pageNumber}
+            </button>
+          ),
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= pageCount || isFetching}
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <span className="hidden sm:inline">Next</span>
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </button>
+    </nav>
+  );
+}
+
+function TextField({ label, name, required = false, defaultValue, type = "text", minLength, maxLength }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-xs font-semibold text-muted">
         {label}
+        {required ? (
+          <span className="ml-1 text-error" aria-hidden="true">
+            *
+          </span>
+        ) : null}
       </span>
-      <input
-        className={inputClass}
-        name={name}
-        type={type}
-        required={required}
-        defaultValue={defaultValue}
-      />
+      <input className={inputClass} name={name} type={type} required={required} minLength={minLength} maxLength={maxLength} defaultValue={defaultValue} />
     </label>
   );
 }
@@ -101,56 +182,90 @@ export function AdmissionsPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
+  const documentInputRef = useRef(null);
+  const resubmitDocumentInputRef = useRef(null);
+  const previewUrlRef = useRef("");
   const isNewPage = location.pathname.endsWith("/new");
   const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
-  const canManage =
-    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
-    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
-  const [selectedSchoolId, setSelectedSchoolId] = useState(() => (
-    isPlatformAdmin
-      ? window.sessionStorage.getItem("schoolSmisSupportSchoolId") || ""
-      : user?.schoolId || ""
-  ));
+  const canManage = ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) || (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
+  const [supportSchoolId, setSupportSchoolId] = useState(() => window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(APPLICATIONS_PAGE_SIZE);
   const [viewTarget, setViewTarget] = useState(null);
+  const [enrollConfirmationTarget, setEnrollConfirmationTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [reviewNoteError, setReviewNoteError] = useState("");
   const [documentFiles, setDocumentFiles] = useState([]);
+  const [resubmitDocumentFiles, setResubmitDocumentFiles] = useState([]);
+  const [resubmitDocumentError, setResubmitDocumentError] = useState("");
+  const [resubmittedApplicationId, setResubmittedApplicationId] = useState("");
+  const [pendingDocumentFiles, setPendingDocumentFiles] = useState([]);
   const [documentError, setDocumentError] = useState("");
+  const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
+  const [isDocumentDragActive, setIsDocumentDragActive] = useState(false);
+  const [previewDocument, setPreviewDocument] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [applicantDateOfBirth, setApplicantDateOfBirth] = useState("");
+  const [requestedStreamId, setRequestedStreamId] = useState("");
   const [createdApplicationId, setCreatedApplicationId] = useState("");
+  const [guardianSectionOpen, setGuardianSectionOpen] = useState(true);
   const hasShownAcademicWarning = useRef(false);
 
-  const schoolsQuery = useQuery({
-    queryKey: ["schools", "admissions-selector"],
-    queryFn: () => listSchools({ pageSize: 100 }),
-    enabled: isPlatformAdmin,
-  });
-  const schoolOptions = useMemo(
-    () => schoolsQuery.data?.data?.schools || [],
-    [schoolsQuery.data],
+  useEffect(
+    () => () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    },
+    [],
   );
-  const selectedSchoolIsValid = schoolOptions.some(
-    ({ id }) => id === selectedSchoolId,
-  );
-  const schoolId = isPlatformAdmin
-    ? selectedSchoolIsValid
-      ? selectedSchoolId
-      : schoolOptions[0]?.id || selectedSchoolId
-    : user?.schoolId || "";
+
   useEffect(() => {
-    if (isPlatformAdmin && schoolId)
-      window.sessionStorage.setItem("schoolSmisSupportSchoolId", schoolId);
-  }, [isPlatformAdmin, schoolId]);
+    if (!isDocumentModalOpen && !previewDocument && !viewTarget) return undefined;
+
+    const previousOverflow = window.document.body.style.overflow;
+    window.document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (enrollConfirmationTarget) return;
+      if (previewDocument) {
+        closeDocumentPreview();
+      } else if (viewTarget) {
+        setViewTarget(null);
+      } else {
+        setIsDocumentModalOpen(false);
+        setIsDocumentDragActive(false);
+        setPendingDocumentFiles([]);
+      }
+    };
+    window.document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.document.removeEventListener("keydown", handleKeyDown);
+      window.document.body.style.overflow = previousOverflow;
+    };
+  }, [enrollConfirmationTarget, isDocumentModalOpen, previewDocument, viewTarget]);
+
+  const schoolId = isPlatformAdmin ? supportSchoolId : user?.schoolId || "";
+  useEffect(() => {
+    if (!isPlatformAdmin) return undefined;
+    const handleSupportScopeChange = () => {
+      setSupportSchoolId(window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "");
+    };
+    window.addEventListener("schoolSmisSupportScopeChanged", handleSupportScopeChange);
+    return () => window.removeEventListener("schoolSmisSupportScopeChanged", handleSupportScopeChange);
+  }, [isPlatformAdmin]);
 
   const applicationsQuery = useQuery({
-    queryKey: ["tenant", schoolId, "admission-applications", status, search, page],
+    queryKey: ["tenant", schoolId, "admission-applications", status, search, page, pageSize],
     queryFn: () =>
       admissionsApi.list({
         schoolId,
         page,
-        pageSize: 5,
+        pageSize,
         ...(status ? { status } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
       }),
@@ -167,28 +282,10 @@ export function AdmissionsPage() {
     enabled: Boolean(schoolId && canManage && isNewPage),
   });
   const documentsQuery = useQuery({
-    queryKey: [
-      "tenant",
-      schoolId,
-      "admission-application-documents",
-      viewTarget?.id,
-    ],
-    queryFn: () =>
-      storageApi.getEntityFiles(
-        "ADMISSION_APPLICATION_DOCUMENT",
-        viewTarget.id,
-        schoolId,
-      ),
+    queryKey: ["tenant", schoolId, "admission-application-documents", viewTarget?.id],
+    queryFn: () => storageApi.getEntityFiles("ADMISSION_APPLICATION_DOCUMENT", viewTarget.id, schoolId),
     enabled: Boolean(schoolId && viewTarget?.id),
   });
-
-  useEffect(() => {
-    if (schoolsQuery.error) {
-      notifyError(schoolsQuery.error, {
-        description: "Available schools could not be loaded. Try refreshing the page.",
-      });
-    }
-  }, [schoolsQuery.error]);
 
   useEffect(() => {
     if (applicationsQuery.error) {
@@ -244,10 +341,19 @@ export function AdmissionsPage() {
       }),
   });
   const uploadMutation = useMutation({
-    mutationFn: ({ applicationId, documents }) =>
-      storageApi.uploadEntityFiles(applicationId, documents, schoolId),
-    onSuccess: async () => {
+    mutationFn: ({ applicationId, documents }) => storageApi.uploadEntityFiles(applicationId, documents, schoolId),
+    onSuccess: async (_result, { purpose }) => {
       await invalidateAdmissions();
+      if (purpose === "resubmit") {
+        setResubmitDocumentFiles([]);
+        setResubmitDocumentError("");
+        setResubmittedApplicationId("");
+        setEditTarget(null);
+        notifySuccess("Corrections and documents submitted.", {
+          description: "The updated application and supporting documents are back in the review queue.",
+        });
+        return;
+      }
       setDocumentFiles([]);
       setDocumentError("");
       setCreatedApplicationId("");
@@ -256,24 +362,26 @@ export function AdmissionsPage() {
       });
       navigate("/admissions");
     },
-    onError: (error) =>
+    onError: (error, { purpose }) => {
+      if (purpose === "resubmit") {
+        setResubmitDocumentError("The corrections were submitted, but the documents were not uploaded. Retry the upload before closing this dialog.");
+      }
       notifyError(error, {
-        description: createdApplicationId
-          ? "The application is saved, but document upload failed. Retry the upload before leaving this page."
-          : "Supporting documents could not be uploaded. Check the files and try again.",
-      }),
+        description: purpose === "resubmit"
+          ? "The corrections were submitted, but supporting documents could not be uploaded. Retry the upload."
+          : createdApplicationId
+            ? "The application is saved, but document upload failed. Retry the upload before leaving this page."
+            : "Supporting documents could not be uploaded. Check the files and try again.",
+      });
+    },
   });
   const reviewMutation = useMutation({
-    mutationFn: ({ applicationId, nextStatus, note }) =>
-      admissionsApi.review(
-        applicationId,
-        { status: nextStatus, ...(note ? { note } : {}) },
-        schoolId,
-      ),
+    mutationFn: ({ applicationId, nextStatus, note }) => admissionsApi.review(applicationId, { status: nextStatus, ...(note ? { note } : {}) }, schoolId),
     onSuccess: async (_result, { nextStatus }) => {
       await invalidateAdmissions();
       setViewTarget(null);
       setReviewNote("");
+      setReviewNoteError("");
       notifySuccess("Application status updated.", {
         description: `The application is now ${displayStatus(nextStatus)}.`,
       });
@@ -284,10 +392,18 @@ export function AdmissionsPage() {
       }),
   });
   const resubmitMutation = useMutation({
-    mutationFn: ({ applicationId, body }) =>
-      admissionsApi.resubmit(applicationId, body, schoolId),
-    onSuccess: async () => {
+    mutationFn: ({ applicationId, body }) => admissionsApi.resubmit(applicationId, body, schoolId),
+    onSuccess: async (_result, { applicationId, documents }) => {
       await invalidateAdmissions();
+      if (documents.length) {
+        setResubmittedApplicationId(applicationId);
+        uploadMutation.mutate({
+          applicationId,
+          documents,
+          purpose: "resubmit",
+        });
+        return;
+      }
       setEditTarget(null);
       notifySuccess("Corrections resubmitted.", {
         description: "The updated application is back in the review queue.",
@@ -303,6 +419,7 @@ export function AdmissionsPage() {
     onSuccess: async () => {
       await invalidateAdmissions();
       setViewTarget(null);
+      setEnrollConfirmationTarget(null);
       notifySuccess("Applicant enrolled.", {
         description: "A student record has been created.",
       });
@@ -314,10 +431,7 @@ export function AdmissionsPage() {
   });
 
   const years = yearsQuery.data?.data?.items || [];
-  const classLevels = useMemo(
-    () => classesQuery.data?.data?.items || [],
-    [classesQuery.data],
-  );
+  const classLevels = useMemo(() => classesQuery.data?.data?.items || [], [classesQuery.data]);
   const streams = useMemo(
     () =>
       classLevels.flatMap((level) =>
@@ -329,18 +443,15 @@ export function AdmissionsPage() {
     [classLevels],
   );
   const needsAcademicSetup = !years.length || !streams.length;
+  const selectedStream = streams.find(({ id }) => id === requestedStreamId);
+  const showPreviousSchoolDetails = needsPreviousSchoolDetails(selectedStream?.levelName);
 
   useEffect(() => {
     if (!isNewPage) {
       hasShownAcademicWarning.current = false;
       return;
     }
-    if (
-      yearsQuery.isPending ||
-      classesQuery.isPending ||
-      yearsQuery.error ||
-      classesQuery.error
-    ) {
+    if (yearsQuery.isPending || classesQuery.isPending || yearsQuery.error || classesQuery.error) {
       return;
     }
     if (!needsAcademicSetup) {
@@ -353,14 +464,7 @@ export function AdmissionsPage() {
       });
       hasShownAcademicWarning.current = true;
     }
-  }, [
-    isNewPage,
-    yearsQuery.isPending,
-    classesQuery.isPending,
-    yearsQuery.error,
-    classesQuery.error,
-    needsAcademicSetup,
-  ]);
+  }, [isNewPage, yearsQuery.isPending, classesQuery.isPending, yearsQuery.error, classesQuery.error, needsAcademicSetup]);
   const applications = applicationsQuery.data?.data || [];
   const pagination = applicationsQuery.data?.pagination;
   const totalPages = pagination?.totalPages || 1;
@@ -368,33 +472,87 @@ export function AdmissionsPage() {
 
   function addDocuments(files) {
     const selected = [...files];
-    const allowed = new Set([
-      "application/pdf",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ]);
-    const invalid = selected.find(
-      (file) => !allowed.has(file.type) || file.size > 10 * 1024 * 1024,
-    );
-    if (invalid) {
-      const message = invalid.size > 10 * 1024 * 1024
-        ? `${invalid.name} exceeds the 10 MB limit. Choose a smaller file.`
-        : `${invalid.name} is not supported. Choose a PDF, JPG, PNG, or WebP file.`;
+    if (!selected.length) return false;
+    const message = validateDocumentFiles(selected);
+    if (message) {
       setDocumentError(message);
+      notifyWarning(message, {
+        description: "Each supporting file must be an allowed type and no larger than 10 MB.",
+      });
+      return false;
+    }
+    setDocumentError("");
+    setPendingDocumentFiles((current) => [
+      ...current,
+      ...createDocumentItems(selected),
+    ]);
+    return true;
+  }
+
+  function addResubmitDocuments(files) {
+    const selected = [...files];
+    if (!selected.length) return;
+    const message = validateDocumentFiles(selected);
+    if (message) {
+      setResubmitDocumentError(message);
       notifyWarning(message, {
         description: "Each supporting file must be an allowed type and no larger than 10 MB.",
       });
       return;
     }
-    setDocumentError("");
+    setResubmitDocumentError("");
+    setResubmitDocumentFiles((current) => [...current, ...createDocumentItems(selected)]);
+  }
+
+  function closeDocumentUploadModal() {
+    setIsDocumentModalOpen(false);
+    setIsDocumentDragActive(false);
+    setPendingDocumentFiles([]);
+  }
+
+  function confirmDocumentUpload() {
+    if (!pendingDocumentFiles.length) return;
     setDocumentFiles((current) => [
       ...current,
-      ...selected.map((file) => ({
-        file,
-        name: file.name.replace(/\.[^.]+$/, ""),
+      ...pendingDocumentFiles.map((document) => ({
+        ...document,
+        name: document.name.trim() || document.file.name.replace(/\.[^.]+$/, ""),
       })),
     ]);
+    closeDocumentUploadModal();
+  }
+
+  function closeDocumentPreview() {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = "";
+    }
+    setPreviewDocument(null);
+    setPreviewUrl("");
+  }
+
+  function openDocumentPreview(document) {
+    closeDocumentPreview();
+    const url = URL.createObjectURL(document.file);
+    previewUrlRef.current = url;
+    setPreviewDocument(document);
+    setPreviewUrl(url);
+  }
+
+  function openResubmitModal(application) {
+    setResubmitDocumentFiles([]);
+    setResubmitDocumentError("");
+    setResubmittedApplicationId("");
+    setEditTarget(application);
+  }
+
+  function closeResubmitModal() {
+    if (resubmitMutation.isPending || uploadMutation.isPending) return;
+    if (resubmittedApplicationId === editTarget?.id && resubmitDocumentFiles.length) return;
+    setEditTarget(null);
+    setResubmitDocumentFiles([]);
+    setResubmitDocumentError("");
+    setResubmittedApplicationId("");
   }
 
   function submitApplication(event) {
@@ -406,26 +564,19 @@ export function AdmissionsPage() {
       });
       return;
     }
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    const hasGuardian = Boolean(
-      values.guardianFirstName ||
-        values.guardianLastName ||
-        values.guardianPhone ||
-        values.guardianNationalIdNumber,
-    );
-    if (
-      hasGuardian &&
-      (!values.guardianFirstName ||
-        !values.guardianLastName ||
-        !values.guardianPhone ||
-        !values.guardianRelation)
-    ) {
-      const message =
-        "Complete the guardian's first and last name, phone number, and relationship, or leave the guardian details blank.";
-      setDocumentError(message);
-      notifyWarning(message);
+    const form = event.currentTarget;
+    if (!form.checkValidity()) {
+      const guardianFields = ["guardianFirstName", "guardianLastName", "guardianPhone", "guardianRelation"];
+      const invalidGuardianField = guardianFields.some((name) => !form.elements.namedItem(name)?.validity.valid);
+      if (invalidGuardianField && !guardianSectionOpen) {
+        setGuardianSectionOpen(true);
+        window.requestAnimationFrame(() => form.reportValidity());
+      } else {
+        form.reportValidity();
+      }
       return;
     }
+    const values = Object.fromEntries(new FormData(event.currentTarget));
     setDocumentError("");
     createMutation.mutate({
       academicYearId: values.academicYearId,
@@ -433,44 +584,62 @@ export function AdmissionsPage() {
       firstName: values.firstName.trim(),
       middleName: values.middleName.trim() || undefined,
       lastName: values.lastName.trim(),
-      nationalIdNumber: values.nationalIdNumber.trim() || undefined,
+      ...(showPreviousSchoolDetails
+        ? {
+            previousSchool: values.previousSchool?.trim() || undefined,
+            meanGrade: values.meanGrade?.trim() || undefined,
+          }
+        : {}),
+      nationalIdNumber: values.nationalIdNumber?.trim() || undefined,
       birthCertificateNumber: values.birthCertificateNumber.trim(),
       passportNumber: values.passportNumber.trim() || undefined,
       dateOfBirth: values.dateOfBirth,
       gender: values.gender,
-      ...(hasGuardian
-        ? {
-            guardian: {
-              firstName: values.guardianFirstName.trim(),
-              middleName: values.guardianMiddleName.trim() || undefined,
-              lastName: values.guardianLastName.trim(),
-              phone: values.guardianPhone.trim(),
-              email: values.guardianEmail.trim() || undefined,
-              relation: values.guardianRelation,
-              nationalIdNumber:
-                values.guardianNationalIdNumber.trim() || undefined,
-              passportNumber:
-                values.guardianPassportNumber.trim() || undefined,
-            },
-          }
-        : {}),
+      guardian: {
+        firstName: values.guardianFirstName.trim(),
+        middleName: values.guardianMiddleName.trim() || undefined,
+        lastName: values.guardianLastName.trim(),
+        phone: values.guardianPhone.trim(),
+        email: values.guardianEmail.trim() || undefined,
+        relation: values.guardianRelation,
+        nationalIdNumber: values.guardianNationalIdNumber.trim() || undefined,
+        passportNumber: values.guardianPassportNumber.trim() || undefined,
+      },
       notes: values.notes.trim() || undefined,
     });
   }
 
   function submitCorrections(event) {
     event.preventDefault();
+    if (resubmittedApplicationId === editTarget?.id) {
+      if (!resubmitDocumentFiles.length) {
+        setEditTarget(null);
+        setResubmittedApplicationId("");
+        return;
+      }
+      uploadMutation.mutate({
+        applicationId: resubmittedApplicationId,
+        documents: resubmitDocumentFiles,
+        purpose: "resubmit",
+      });
+      return;
+    }
     const values = Object.fromEntries(new FormData(event.currentTarget));
     const app = editTarget;
-    const hasGuardian = Boolean(
-      app.guardianFirstName && app.guardianLastName && app.guardianPhone,
-    );
+    const hasGuardian = Boolean(app.guardianFirstName && app.guardianLastName && app.guardianPhone);
     resubmitMutation.mutate({
       applicationId: app.id,
+      documents: resubmitDocumentFiles,
       body: {
         firstName: values.firstName.trim(),
         middleName: values.middleName.trim() || undefined,
         lastName: values.lastName.trim(),
+        ...(needsPreviousSchoolDetails(app.requestedStream?.classLevel?.name)
+          ? {
+              previousSchool: values.previousSchool?.trim() || undefined,
+              meanGrade: values.meanGrade?.trim() || undefined,
+            }
+          : {}),
         nationalIdNumber: values.nationalIdNumber.trim() || undefined,
         birthCertificateNumber: values.birthCertificateNumber.trim(),
         passportNumber: values.passportNumber.trim() || undefined,
@@ -494,21 +663,20 @@ export function AdmissionsPage() {
   }
 
   async function downloadDocument(document) {
-    const opened = window.open("", "_blank");
     try {
-      const url = await storageApi.downloadDocument(
-        viewTarget.id,
-        document.id,
-        schoolId,
-      );
-      if (opened) {
-        opened.opener = null;
-        opened.location = url;
-      } else {
-        window.location.assign(url);
-      }
+      const url = await storageApi.downloadDocument(viewTarget.id, document.id, schoolId);
+      navigate("/documents/preview", {
+        state: {
+          backgroundLocation: location,
+          document: {
+            ...document,
+            url,
+            originalName: document.originalName || document.fileName,
+            contentType: document.mimeType,
+          },
+        },
+      });
     } catch (error) {
-      opened?.close();
       notifyError(error, {
         description: "The document could not be opened. Check your connection and try again.",
       });
@@ -526,31 +694,6 @@ export function AdmissionsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 pb-8">
-      {isPlatformAdmin ? (
-        <label className="block max-w-md">
-          <span className="mb-1.5 block text-xs font-semibold text-muted">School</span>
-          <select
-            className={inputClass}
-            value={schoolId}
-            onChange={(event) => {
-              setSelectedSchoolId(event.target.value);
-              window.sessionStorage.setItem(
-                "schoolSmisSupportSchoolId",
-                event.target.value,
-              );
-            }}
-            disabled={schoolsQuery.isPending}
-          >
-            <option value="">Select a school</option>
-            {schoolOptions.map((school) => (
-              <option key={school.id} value={school.id}>
-                {school.schoolName}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
       {isNewPage ? (
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_50px_-36px_rgba(13,47,34,0.45)]">
           <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-6 text-white sm:px-7">
@@ -564,24 +707,30 @@ export function AdmissionsPage() {
                 <div>
                   <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mint-strong">Admissions · New record</p>
                   <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Create an application</h1>
-                  <p className="mt-1 max-w-xl text-sm text-white/75">
-                    Capture the learner profile, guardian contact, and required documents.
-                  </p>
+                  <p className="mt-1 max-w-xl text-sm text-white/75">Capture the learner profile, guardian contact, and required documents.</p>
                 </div>
               </div>
-              <Button
-                variant="outline"
-                className="border-white/25 bg-white/10 text-white hover:bg-white/15"
-                onClick={() => navigate("/admissions")}
-              >
+              <Button variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/15" onClick={() => navigate("/admissions")}>
                 <ArrowLeft className="size-4" /> Application register
               </Button>
             </div>
             <div className="relative mt-6 grid gap-2 border-t border-white/15 pt-4 sm:grid-cols-3">
               {[
-                { icon: BookOpen, title: "Applicant profile", detail: "Identity and placement" },
-                { icon: CheckCircle2, title: "Guardian details", detail: "Optional contact record" },
-                { icon: FileText, title: "Supporting files", detail: "Attach documents securely" },
+                {
+                  icon: BookOpen,
+                  title: "Applicant profile",
+                  detail: "Identity and placement",
+                },
+                {
+                  icon: CheckCircle2,
+                  title: "Guardian details",
+                  detail: "Required contact record",
+                },
+                {
+                  icon: FileText,
+                  title: "Supporting files",
+                  detail: "Attach documents securely",
+                },
               ].map(({ icon: Icon, title, detail }, index) => (
                 <div key={title} className="flex items-center gap-2.5">
                   <span className="grid size-8 place-items-center rounded-full bg-white/10 text-mint-strong">
@@ -595,7 +744,7 @@ export function AdmissionsPage() {
               ))}
             </div>
           </header>
-          <form onSubmit={submitApplication} className="space-y-5 p-5 sm:p-7">
+          <form noValidate onSubmit={submitApplication} className="space-y-5 p-5 sm:p-7">
             {createdApplicationId ? (
               <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Application saved. Retry the document upload or return to the register.
@@ -608,12 +757,16 @@ export function AdmissionsPage() {
                   <span className="mb-1.5 block text-xs font-semibold text-muted">Academic year</span>
                   <select className={inputClass} name="academicYearId" required defaultValue="">
                     <option value="">Select academic year</option>
-                    {years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
+                    {years.map((year) => (
+                      <option key={year.id} value={year.id}>
+                        {year.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-muted">Requested class and stream</span>
-                  <select className={inputClass} name="requestedStreamId" required defaultValue="">
+                  <select className={inputClass} name="requestedStreamId" required value={requestedStreamId} onChange={(event) => setRequestedStreamId(event.target.value)}>
                     <option value="">Select class stream</option>
                     {streams.map((stream) => (
                       <option key={stream.id} value={stream.id}>
@@ -622,18 +775,28 @@ export function AdmissionsPage() {
                     ))}
                   </select>
                 </label>
+                {showPreviousSchoolDetails ? (
+                  <>
+                    <TextField label="Previous school" name="previousSchool" maxLength={200} />
+                    <TextField label="Grade 9 mean grade" name="meanGrade" maxLength={50} />
+                  </>
+                ) : null}
                 <TextField label="First name" name="firstName" required />
                 <TextField label="Middle name" name="middleName" />
                 <TextField label="Last name" name="lastName" required />
                 <TextField label="Birth certificate number" name="birthCertificateNumber" required />
-                <TextField label="National ID number" name="nationalIdNumber" />
+                {!isUnderNineteen(applicantDateOfBirth) ? (
+                  <TextField label={applicantDateOfBirth ? "National ID number" : "National ID number (required for applicants 19+)"} name="nationalIdNumber" required={Boolean(applicantDateOfBirth)} minLength={5} maxLength={30} />
+                ) : (
+                  <p className="self-center text-xs leading-5 text-muted">National ID is not required for applicants under 19.</p>
+                )}
                 <TextField label="Passport number" name="passportNumber" />
-                <DatePicker
-                  label="Date of birth"
-                  name="dateOfBirth"
-                  required
-                  maxDate={new Date().toISOString().slice(0, 10)}
-                />
+                <div>
+                  <DatePicker label="Date of birth" name="dateOfBirth" required value={applicantDateOfBirth} onChange={setApplicantDateOfBirth} maxDate={new Date().toISOString().slice(0, 10)} />
+                  <p aria-live="polite" className="mt-1.5 text-xs text-muted">
+                    Age: {calculateAge(applicantDateOfBirth) === null ? "Calculated when date of birth is entered" : formatAge(applicantDateOfBirth)}
+                  </p>
+                </div>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-muted">Gender</span>
                   <select className={inputClass} name="gender" required defaultValue="">
@@ -645,17 +808,33 @@ export function AdmissionsPage() {
                 </label>
               </div>
             </fieldset>
-            <fieldset disabled={Boolean(createdApplicationId)} className="space-y-4 rounded-xl border border-line bg-soft/60 p-4 sm:p-5">
-              <legend className="px-1 text-sm font-bold text-deep">02 · Parent or guardian (optional)</legend>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <TextField label="First name" name="guardianFirstName" />
+            <details open={guardianSectionOpen} onToggle={(event) => setGuardianSectionOpen(event.currentTarget.open)} className="group rounded-xl border border-line bg-soft/60">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest sm:px-5 [&::-webkit-details-marker]:hidden">
+                <span>
+                  <span className="block text-sm font-bold text-deep">
+                    02 · Parent or guardian
+                    <span className="ml-1 text-error" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-xs font-normal text-muted">First name, last name, phone, and relationship are required.</span>
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <fieldset disabled={Boolean(createdApplicationId)} className="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+                <TextField label="First name" name="guardianFirstName" required maxLength={100} />
                 <TextField label="Middle name" name="guardianMiddleName" />
-                <TextField label="Last name" name="guardianLastName" />
-                <TextField label="Phone number" name="guardianPhone" />
+                <TextField label="Last name" name="guardianLastName" required maxLength={100} />
+                <TextField label="Phone number" name="guardianPhone" type="tel" required minLength={7} maxLength={30} />
                 <TextField label="Email" name="guardianEmail" type="email" />
-                <label className="block rounded-xl border border-line bg-soft/60 p-4 sm:p-5">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Relationship</span>
-                  <select className={inputClass} name="guardianRelation" defaultValue="">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-muted">
+                    Relationship
+                    <span className="ml-1 text-error" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
+                  <select className={inputClass} name="guardianRelation" required defaultValue="">
                     <option value="">Select relationship</option>
                     <option value="MOTHER">Mother</option>
                     <option value="FATHER">Father</option>
@@ -664,65 +843,57 @@ export function AdmissionsPage() {
                 </label>
                 <TextField label="National ID number" name="guardianNationalIdNumber" />
                 <TextField label="Passport number" name="guardianPassportNumber" />
-              </div>
-            </fieldset>
+              </fieldset>
+            </details>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-muted">Notes</span>
               <textarea className={inputClass} name="notes" rows="3" disabled={Boolean(createdApplicationId)} />
             </label>
             <div className="space-y-3 rounded-xl border border-dashed border-forest/25 bg-mint/35 p-4 sm:p-5">
-              <div>
-                <h2 className="text-sm font-bold text-deep">Supporting documents</h2>
-                <p className="mt-1 text-xs text-muted">PDF, JPG, PNG, or WebP; maximum 10 MB each.</p>
-              </div>
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-forest">
-                <Upload className="size-4" /> Add documents
-                <input
-                  className="sr-only"
-                  type="file"
-                  multiple
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  disabled={Boolean(createdApplicationId)}
-                  onChange={(event) => {
-                    addDocuments(event.target.files || []);
-                    event.target.value = "";
-                  }}
-                />
-              </label>
-              {documentFiles.map((document, index) => (
-                <div key={`${document.file.name}-${index}`} className="flex flex-wrap items-center gap-3 rounded-lg bg-page p-3">
-                  <FileText className="size-4 text-forest" />
-                  <span className="min-w-0 flex-1 truncate text-sm">{document.file.name}</span>
-                  <input
-                    className="max-w-56 rounded-md border border-line px-2 py-1 text-sm"
-                    aria-label={`Document name for ${document.file.name}`}
-                    value={document.name}
-                    onChange={(event) =>
-                      setDocumentFiles((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, name: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                    disabled={Boolean(createdApplicationId)}
-                  />
-                  {!createdApplicationId ? (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${document.file.name}`}
-                      onClick={() =>
-                        setDocumentFiles((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index),
-                        )
-                      }
-                    >
-                      <X className="size-4" />
-                    </button>
-                  ) : null}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-deep">Supporting documents</h2>
+                  <p className="mt-1 text-xs text-muted">Attach identity or other documents. PDF, JPG, PNG, or WebP; maximum 10 MB each.</p>
                 </div>
-              ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={Boolean(createdApplicationId)}
+                  onClick={() => {
+                    setDocumentError("");
+                    setPendingDocumentFiles([]);
+                    setIsDocumentModalOpen(true);
+                  }}
+                >
+                  <Upload className="size-4" />
+                  Add documents
+                </Button>
+              </div>
+              {documentFiles.length ? (
+                <ul className="divide-y divide-line rounded-lg border border-line bg-white" aria-label="Selected application documents">
+                  {documentFiles.map((document) => (
+                    <li key={document.key} className="flex flex-wrap items-center gap-3 p-3">
+                      <FileText className="size-4 shrink-0 text-forest" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-deep">{document.name}</span>
+                        <span className="mt-0.5 block truncate text-xs text-muted">
+                          {document.file.name} · {(document.file.size / 1024 / 1024).toFixed(2)} MB
+                        </span>
+                      </span>
+                      <button type="button" onClick={() => openDocumentPreview(document)} className="rounded px-2 py-1 text-xs font-semibold text-forest hover:bg-mint/40">
+                        Preview
+                      </button>
+                      {!createdApplicationId ? (
+                        <button type="button" aria-label={`Remove ${document.file.name}`} onClick={() => setDocumentFiles((current) => current.filter((item) => item.key !== document.key))}>
+                          <X className="size-4" />
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-lg border border-dashed border-forest/20 bg-white/70 px-4 py-5 text-center text-sm text-muted">No supporting documents added.</p>
+              )}
               <ErrorMessage error={documentError ? { message: documentError } : null} />
             </div>
             <div className="flex flex-wrap justify-end gap-3">
@@ -740,86 +911,210 @@ export function AdmissionsPage() {
                   Retry document upload
                 </Button>
               ) : (
-                <Button
-                  type="submit"
-                  disabled={
-                    createMutation.isPending ||
-                    uploadMutation.isPending ||
-                    !years.length ||
-                    !streams.length
-                  }
-                >
+                <Button type="submit" disabled={createMutation.isPending || uploadMutation.isPending || !years.length || !streams.length}>
                   <UserPlus className="size-4" />
-                  {createMutation.isPending || uploadMutation.isPending
-                    ? "Submitting…"
-                    : "Submit application"}
+                  {createMutation.isPending || uploadMutation.isPending ? "Submitting…" : "Submit application"}
                 </Button>
               )}
             </div>
           </form>
+          {isDocumentModalOpen ? (
+            <div
+              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeDocumentUploadModal();
+                }
+              }}
+            >
+              <div className="relative my-auto w-full max-w-xl">
+                <button type="button" aria-label="Close document upload dialog" onClick={closeDocumentUploadModal} className="absolute -top-11 right-0 grid size-9 place-items-center rounded-full border border-white/40 bg-white text-muted shadow-lg hover:bg-page">
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+                <section role="dialog" aria-modal="true" aria-labelledby="admission-document-upload-title" className="rounded-2xl border border-line bg-white p-5 shadow-2xl sm:p-7">
+                  <div className="mb-5 flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Application attachments</p>
+                      <h2 id="admission-document-upload-title" className="mt-1 text-lg font-bold text-deep">
+                        Add supporting documents
+                      </h2>
+                      <p className="mt-1 text-sm text-muted">Choose files or drag them into the drop area.</p>
+                      {applicantDateOfBirth ? <p className="mt-1 text-xs font-medium text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
+                    </div>
+                  </div>
+                  {pendingDocumentFiles.length ? (
+                    <div className="mb-4">
+                      <p className="mb-2 text-xs font-semibold text-deep">
+                        Document names <span className="font-normal text-muted">(optional)</span>
+                      </p>
+                      <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-lg border border-line" aria-label="Optional document names">
+                        {pendingDocumentFiles.map((document) => (
+                          <li key={document.key} className="flex items-center gap-3 bg-white p-3">
+                            <FileText aria-hidden="true" className="size-4 shrink-0 text-forest" />
+                            <label className="min-w-0 flex-1 text-xs font-medium text-muted">
+                              <span className="mb-1 block truncate">{document.file.name}</span>
+                              <input
+                                type="text"
+                                maxLength={120}
+                                aria-label={`Optional name for ${document.file.name}`}
+                                value={document.name}
+                                placeholder="Use original filename"
+                                onChange={(event) => setPendingDocumentFiles((current) => current.map((item) => (item.key === document.key ? { ...item, name: event.target.value } : item)))}
+                                className={`${inputClass} py-2`}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${document.file.name}`}
+                              onClick={() => setPendingDocumentFiles((current) => current.filter((item) => item.key !== document.key))}
+                              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-page hover:text-error"
+                            >
+                              <X aria-hidden="true" className="size-4" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  <input
+                    ref={documentInputRef}
+                    type="file"
+                    multiple
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      addDocuments(event.target.files || []);
+                      event.target.value = "";
+                    }}
+                  />
+                  <div
+                    className={`rounded-xl border-2 border-dashed px-5 py-9 text-center transition ${isDocumentDragActive ? "border-forest bg-mint/30" : "border-line bg-page/50"}`}
+                    onDragEnter={(event) => {
+                      event.preventDefault();
+                      setIsDocumentDragActive(true);
+                    }}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setIsDocumentDragActive(true);
+                    }}
+                    onDragLeave={(event) => {
+                      event.preventDefault();
+                      if (!event.currentTarget.contains(event.relatedTarget)) {
+                        setIsDocumentDragActive(false);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setIsDocumentDragActive(false);
+                      addDocuments(event.dataTransfer.files);
+                    }}
+                  >
+                    <Upload aria-hidden="true" className="mx-auto size-7 text-forest" />
+                    <p className="mt-3 text-sm font-semibold text-deep">Drag and drop files here</p>
+                    <p className="mt-1 text-xs text-muted">PDF, JPG, PNG, or WebP · Up to 10 MB per file</p>
+                    <Button type="button" variant="outline" className="mt-4" onClick={() => documentInputRef.current?.click()}>
+                      Browse files
+                    </Button>
+                  </div>
+                  {documentError ? (
+                    <div className="mt-3">
+                      <ErrorMessage error={{ message: documentError }} />
+                    </div>
+                  ) : null}
+                  <div className="mt-5 flex justify-end">
+                    <Button type="button" disabled={!pendingDocumentFiles.length} onClick={confirmDocumentUpload}>
+                      <Upload aria-hidden="true" className="size-4" />
+                      Upload documents
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          ) : null}
+          {previewDocument && previewUrl ? (
+            <div
+              className="fixed inset-0 z-[60] grid place-items-center overflow-hidden bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeDocumentPreview();
+                }
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="admission-document-preview-title"
+                className="flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)]"
+              >
+                <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 sm:px-6">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Supporting document</p>
+                    <h2 id="admission-document-preview-title" className="mt-1 truncate text-base font-semibold text-deep">
+                      {previewDocument.name}
+                    </h2>
+                    <p className="truncate text-xs text-muted">{previewDocument.file.name}</p>
+                    {applicantDateOfBirth ? <p className="text-xs text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <a href={previewUrl} download={previewDocument.file.name} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
+                      <Download aria-hidden="true" className="size-4" />
+                      <span className="hidden sm:inline">Download</span>
+                    </a>
+                    <button type="button" aria-label="Close document preview" onClick={closeDocumentPreview} className="grid size-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-page">
+                      <X aria-hidden="true" className="size-4" />
+                    </button>
+                  </div>
+                </header>
+                <div className="min-h-0 flex-1 bg-page p-2 sm:p-4">
+                  {previewDocument.file.type === "application/pdf" ? (
+                    <iframe title={`Preview of ${previewDocument.name}`} src={previewUrl} className="h-full min-h-0 w-full rounded-lg bg-white" />
+                  ) : (
+                    <div className="grid h-full place-items-center overflow-auto rounded-lg bg-page p-2">
+                      <img src={previewUrl} alt={previewDocument.name} className="max-h-full max-w-full object-contain" />
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+          ) : null}
         </section>
       ) : (
         <>
-          <section className="relative isolate overflow-hidden rounded-2xl bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-6 text-white shadow-[0_18px_50px_-36px_rgba(13,47,34,0.65)] sm:px-7">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 size-64 rounded-full border border-white/10" />
-            <div aria-hidden="true" className="pointer-events-none absolute right-28 top-4 size-36 rounded-full bg-white/[0.06] blur-2xl" />
-            <div className="relative flex flex-wrap items-center justify-between gap-5">
-              <div className="flex items-start gap-3">
-                <span className="grid size-11 place-items-center rounded-xl border border-white/15 bg-white/10 text-mint-strong">
-                  <ClipboardList className="size-5" />
-                </span>
-                <div>
-                  <p className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mint-strong">
-                    <Sparkles className="size-3" /> Admissions workspace
-                  </p>
-                  <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Student applications</h1>
-                  <p className="mt-1 max-w-xl text-sm text-white/75">
-                    Keep every application moving, from first review to enrollment.
-                  </p>
-                </div>
+          <section className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_66%,#32845a_100%)] px-5 py-6 text-white shadow-[0_20px_55px_-30px_rgba(13,47,34,0.55)] sm:px-7 sm:py-7 lg:px-9">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 size-80 rounded-full border border-white/10" />
+            <div aria-hidden="true" className="pointer-events-none absolute right-8 top-8 size-44 rounded-full bg-mint-strong/10 blur-3xl" />
+            <div className="relative">
+              <div>
+                <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">
+                  <Sparkles aria-hidden="true" className="size-3.5" />
+                  Admissions workspace
+                </p>
+                <h1 className="max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl lg:text-[2.15rem]">Admissions, moving every application forward.</h1>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">Review student applications, make informed decisions, and guide accepted learners toward enrollment.</p>
+                {canManage ? (
+                  <div className="mt-5 flex flex-wrap gap-2.5">
+                    <Button onClick={() => navigate("/admissions/new")} className="bg-white text-forest shadow-sm hover:bg-mint">
+                      <Plus aria-hidden="true" className="size-4" />
+                      New application
+                    </Button>
+                    <Button variant="outline" onClick={() => navigate("/admissions/academic-years")} className="border-white/25 bg-white/10 text-white hover:bg-white/15">
+                      <GraduationCap aria-hidden="true" className="size-4" />
+                      Academic setup
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            {canManage ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  className="border-white/25 bg-white/10 text-white hover:bg-white/15"
-                  onClick={() => navigate("/admissions/academic-years")}
-                >
-                  <GraduationCap className="size-4" /> Academic years
-                </Button>
-                <Button
-                  className="bg-white text-forest shadow-sm hover:bg-mint"
-                  onClick={() => navigate("/admissions/new")}
-                >
-                  <Plus className="size-4" /> New application
-                </Button>
-              </div>
-            ) : null}
-            </div>
-            <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/15 pt-4 text-xs text-white/75">
-              <span className="inline-flex items-center gap-2">
-                <CalendarDays className="size-4 text-mint-strong" />
-                {total} {total === 1 ? "application" : "applications"} in this view
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-mint-strong" />
-                {applications.filter(({ status: itemStatus }) => itemStatus === "ACCEPTED").length} accepted on this page
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <BookOpen className="size-4 text-mint-strong" />
-                Page {page} of {totalPages}
-              </span>
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_12px_36px_-30px_rgba(13,47,34,0.45)]">
-            <div className="flex flex-wrap items-center gap-3 border-b border-line bg-soft/70 p-4 sm:px-5">
+          <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-4 sm:px-5">
               <label className="relative min-w-56 flex-1">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
                 <input
-                  className={`${inputClass} pl-9`}
+                  className={`${inputClass} h-[46px] rounded-md border-[#cbd6ce] pl-9 shadow-sm`}
                   aria-label="Search applications"
-                  placeholder="Search applicants or application number"
+                  placeholder="Search applicant or number"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
@@ -827,10 +1122,9 @@ export function AdmissionsPage() {
                   }}
                 />
               </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-muted">
-                Status
+              <label className="min-w-[13rem] sm:w-[13.75rem]">
                 <select
-                  className={`${inputClass} w-auto min-w-40`}
+                  className={`${inputClass} h-[46px] rounded-md border-[#cbd6ce] shadow-sm`}
                   aria-label="Filter by status"
                   value={status}
                   onChange={(event) => {
@@ -839,195 +1133,662 @@ export function AdmissionsPage() {
                   }}
                 >
                   <option value="">All statuses</option>
-                  {statuses.map((item) => <option key={item} value={item}>{displayStatus(item)}</option>)}
+                  {statuses.map((item) => (
+                    <option key={item} value={item}>
+                      {displayStatus(item)}
+                    </option>
+                  ))}
                 </select>
               </label>
+              <span className="shrink-0 text-xs text-muted" aria-live="polite">
+                {applicationsQuery.isPending ? "Loading applications…" : `${total} ${total === 1 ? "application" : "applications"}`}
+              </span>
             </div>
             {applicationsQuery.isPending ? (
-              <p role="status" className="p-6 text-sm text-muted">Loading applications…</p>
+              <div role="status" aria-label="Loading applications" className="grid min-h-[360px] place-items-center text-sm text-muted">
+                Loading applications…
+              </div>
             ) : applications.length ? (
-              <div className="divide-y divide-line">
-                {applications.map((application) => (
-                  <article key={application.id} className="group flex flex-wrap items-center gap-4 p-4 transition-colors hover:bg-soft/70 sm:px-5">
-                    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-sm font-bold text-forest ring-1 ring-forest/5">
-                      {`${application.firstName?.[0] || ""}${application.lastName?.[0] || ""}`.toUpperCase()}
-                    </div>
-                    <div className="min-w-48 flex-1">
-                      <p className="font-semibold text-deep">
-                        {application.firstName} {application.middleName} {application.lastName}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {application.applicationNo} · {application.requestedStream?.classLevel?.name} {application.requestedStream?.name}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted/80">
-                        {application.academicYear?.name || "Academic year not set"}
-                      </p>
-                    </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(application.status)}`}>
-                      {displayStatus(application.status)}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setViewTarget(application)}
-                      >
-                        <Eye className="size-4" /> View
-                      </Button>
-                      {canManage && application.status === "RETURNED" ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditTarget(application)}
-                        >
-                          Resubmit
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[1160px] border-collapse text-left">
+                    <thead>
+                      <tr className="bg-page/60">
+                        <th scope="col" className="px-6 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Applicant
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Previous school / mean grade
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Application
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Requested class
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Age
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Academic year
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Status
+                        </th>
+                        <th scope="col" className="px-6 py-3 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line/70">
+                      {applications.map((application) => (
+                        <tr key={application.id} className="transition-colors hover:bg-page/50">
+                          <th scope="row" className="px-6 py-4 text-left font-normal">
+                            <div className="flex min-w-48 items-center gap-3">
+                              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-sm font-bold text-forest ring-1 ring-forest/5">{`${application.firstName?.[0] || ""}${application.lastName?.[0] || ""}`.toUpperCase()}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold text-deep">
+                                  {application.firstName} {application.middleName} {application.lastName}
+                                </span>
+                                <span className="mt-1 block text-xs text-muted">Applied {formatApplicationDate(application.createdAt)}</span>
+                              </span>
+                            </div>
+                          </th>
+                          <td className="px-4 py-4">
+                            <span className="block max-w-56 truncate text-sm font-medium text-deep">
+                              {application.previousSchool || "—"}
+                            </span>
+                            <span className="mt-1 block text-xs text-muted">
+                              Mean score: {application.meanGrade || "—"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className="text-xs font-semibold text-deep">{application.applicationNo}</span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className="block text-sm font-medium text-deep">{application.requestedStream?.classLevel?.name || "—"}</span>
+                            <span className="mt-1 block text-xs text-muted">{application.requestedStream?.name || "Stream not set"}</span>
+                          </td>
+                          <td className="px-4 py-4 text-sm text-ink">
+                            {formatAge(application.dateOfBirth)}
+                          </td>
+                          <td className="px-4 py-4 text-sm text-ink">{application.academicYear?.name || "Not set"}</td>
+                          <td className="px-4 py-4">
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass(application.status)}`}>
+                              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                              {displayStatus(application.status)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex min-w-max items-center justify-end gap-2">
+                              <Button variant="outline" size="sm" onClick={() => setViewTarget(application)}>
+                                <Eye aria-hidden="true" className="size-4" />
+                                View
+                              </Button>
+                              {canManage && ["SUBMITTED", "RESUBMITTED", "UNDER_REVIEW", "WAITLISTED"].includes(application.status) ? (
+                                <Button size="sm" onClick={() => setViewTarget(application)}>
+                                  Review application
+                                </Button>
+                              ) : null}
+                              {canManage && application.status === "ACCEPTED" ? (
+                                <Button size="sm" disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(application)}>
+                                  Enroll
+                                </Button>
+                              ) : null}
+                              {canManage && application.status === "RETURNED" ? (
+                                <Button variant="outline" size="sm" onClick={() => openResubmitModal(application)}>
+                                  Resubmit
+                                </Button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="divide-y divide-line md:hidden">
+                  {applications.map((application) => (
+                    <article key={application.id} className="space-y-4 p-4 transition-colors hover:bg-soft/70">
+                      <div className="flex items-start gap-3">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-sm font-bold text-forest ring-1 ring-forest/5">{`${application.firstName?.[0] || ""}${application.lastName?.[0] || ""}`.toUpperCase()}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-deep">
+                            {application.firstName} {application.middleName} {application.lastName}
+                          </span>
+                          <span className="mt-1 block text-xs text-muted">Applied {formatApplicationDate(application.createdAt)}</span>
+                          <span className="mt-1 block text-[11px] text-muted">{application.applicationNo}</span>
+                        </span>
+                        <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(application.status)}`}>{displayStatus(application.status)}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 rounded-xl bg-soft p-3">
+                        <div className="col-span-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Previous school / mean grade</p>
+                          <p className="mt-1 truncate text-xs font-medium text-deep">
+                            {application.previousSchool || "—"}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted">Mean score: {application.meanGrade || "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Requested class</p>
+                          <p className="mt-1 text-xs font-medium text-deep">
+                            {application.requestedStream?.classLevel?.name || "—"}
+                            {application.requestedStream?.name ? ` · ${application.requestedStream.name}` : ""}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Age</p>
+                          <p className="mt-1 text-xs font-medium text-deep">{formatAge(application.dateOfBirth)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Academic year</p>
+                          <p className="mt-1 text-xs font-medium text-deep">{application.academicYear?.name || "Not set"}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setViewTarget(application)}>
+                          <Eye aria-hidden="true" className="size-4" />
+                          View
                         </Button>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
+                        {canManage && ["SUBMITTED", "RESUBMITTED", "UNDER_REVIEW", "WAITLISTED"].includes(application.status) ? (
+                          <Button size="sm" onClick={() => setViewTarget(application)}>
+                            Review application
+                          </Button>
+                        ) : null}
+                        {canManage && application.status === "ACCEPTED" ? (
+                          <Button size="sm" disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(application)}>
+                            Enroll
+                          </Button>
+                        ) : null}
+                        {canManage && application.status === "RETURNED" ? (
+                          <Button variant="outline" size="sm" onClick={() => openResubmitModal(application)}>
+                            Resubmit
+                          </Button>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            ) : search || status ? (
+              <div className="grid min-h-[360px] place-items-center px-6 py-12 text-center">
+                <div>
+                  <p className="text-sm font-semibold text-deep">No applications match these filters.</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setStatus("");
+                      setPage(1);
+                    }}
+                    className="mt-2 text-xs font-semibold text-forest underline underline-offset-4 hover:text-forest-dark"
+                  >
+                    Clear filters
+                  </button>
+                </div>
               </div>
             ) : (
-              <p className="p-8 text-center text-sm text-muted">
-                {search || status ? "No applications match these filters." : "No student applications yet."}
-              </p>
-            )}
-            <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-muted">
-              <span>{total ? `${(page - 1) * 5 + 1}–${Math.min(page * 5, total)} of ${total}` : "0 applications"}</span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label="Previous page"
-                  disabled={page <= 1 || applicationsQuery.isFetching}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label="Next page"
-                  disabled={page >= totalPages || applicationsQuery.isFetching}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
+              <div className="grid min-h-[410px] place-items-center px-6 py-12 text-center">
+                <div className="flex max-w-md flex-col items-center">
+                  <span className="grid size-12 place-items-center rounded-full bg-[#f0f4ed] text-[#63746a]">
+                    <ClipboardList aria-hidden="true" className="size-6" />
+                  </span>
+                  <h1 className="mt-4 text-sm font-bold text-deep">No applications yet</h1>
+                  <p className="mt-1 text-xs leading-5 text-muted">Applications submitted by staff will appear here for review.</p>
+                  {canManage ? (
+                    <Button className="mt-4" onClick={() => navigate("/admissions/new")}>
+                      New application
+                      <UserPlus aria-hidden="true" className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            </footer>
+            )}
+            {applications.length > 0 ? (
+              <footer className="flex flex-col gap-4 border-t border-line bg-page/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+                  <p aria-live="polite" className="text-xs text-muted">
+                    Showing{" "}
+                    <span className="font-semibold text-deep">
+                      {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)}
+                    </span>{" "}
+                    of <span className="font-semibold text-deep">{total.toLocaleString()}</span> applications
+                  </p>
+                  <label className="flex items-center gap-2 text-xs text-muted">
+                    Rows per page
+                    <select
+                      id="admissions-page-size"
+                      value={pageSize}
+                      onChange={(event) => {
+                        setPageSize(Number(event.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint"
+                    >
+                      {APPLICATIONS_PAGE_SIZE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <Pagination page={page} pageCount={totalPages} isFetching={applicationsQuery.isFetching} onPageChange={(nextPage) => setPage(Math.min(Math.max(nextPage, 1), totalPages))} />
+              </footer>
+            ) : null}
           </section>
 
           {viewTarget ? (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setViewTarget(null)}>
-              <section role="dialog" aria-modal="true" aria-labelledby="application-details-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
-                <header className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 id="application-details-title" className="text-lg font-bold text-deep">Application details</h2>
-                    <p className="mt-1 text-sm text-muted">{viewTarget.applicationNo}</p>
+            <div
+              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/55 p-3 backdrop-blur-sm sm:p-6"
+              onMouseDown={(event) => event.target === event.currentTarget && setViewTarget(null)}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="application-details-title"
+                className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+              >
+                <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-5 text-white sm:px-7">
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-52 rounded-full border border-white/10" />
+                  <div className="relative flex items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong">
+                        {`${viewTarget.firstName?.[0] || ""}${viewTarget.lastName?.[0] || ""}`.toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">Application details</p>
+                        <h2 id="application-details-title" className="mt-1 truncate text-lg font-bold sm:text-xl">
+                          {viewTarget.firstName} {viewTarget.middleName} {viewTarget.lastName}
+                        </h2>
+                        <p className="mt-1 mb-2 truncate text-xs text-white/70">{viewTarget.applicationNo}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass(viewTarget.status)}`}>
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                        {displayStatus(viewTarget.status)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Close details"
+                        onClick={() => setViewTarget(null)}
+                        className="grid size-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
                   </div>
-                  <button type="button" aria-label="Close details" onClick={() => setViewTarget(null)}><X className="size-5" /></button>
                 </header>
-                <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-                  <p><span className="text-muted">Applicant</span><br />{viewTarget.firstName} {viewTarget.middleName} {viewTarget.lastName}</p>
-                  <p><span className="text-muted">Status</span><br />{displayStatus(viewTarget.status)}</p>
-                  <p><span className="text-muted">Academic year</span><br />{viewTarget.academicYear?.name || "—"}</p>
-                  <p><span className="text-muted">Requested class</span><br />{viewTarget.requestedStream?.classLevel?.name} · {viewTarget.requestedStream?.name}</p>
-                  <p><span className="text-muted">Date of birth</span><br />{viewTarget.dateOfBirth || "—"}</p>
-                  <p><span className="text-muted">Birth certificate</span><br />{viewTarget.birthCertificateNumber || "—"}</p>
-                  <p><span className="text-muted">Guardian</span><br />{[viewTarget.guardianFirstName, viewTarget.guardianMiddleName, viewTarget.guardianLastName].filter(Boolean).join(" ") || "—"}</p>
-                  <p><span className="text-muted">Guardian phone</span><br />{viewTarget.guardianPhone || "—"}</p>
-                  <p className="sm:col-span-2"><span className="text-muted">Notes</span><br />{viewTarget.notes || "—"}</p>
-                </div>
-                <div className="mt-5 border-t border-line pt-4">
-                  <h3 className="text-sm font-bold text-deep">Supporting documents</h3>
-                  {documentsQuery.isPending ? <p className="mt-2 text-sm text-muted">Loading documents…</p> : null}
-                  <ul className="mt-2 space-y-2">
-                    {(documentsQuery.data?.data?.items || []).map((document) => (
-                      <li key={document.id} className="flex items-center justify-between gap-3 rounded-lg bg-page px-3 py-2">
-                        <span className="truncate text-sm">{document.fileName}</span>
-                        <Button size="sm" variant="outline" onClick={() => downloadDocument(document)}>Open</Button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                {viewTarget.reviewEvents?.length ? (
-                  <div className="mt-5 border-t border-line pt-4">
-                    <h3 className="text-sm font-bold text-deep">Review history</h3>
-                    <ol className="mt-2 space-y-2">
-                      {viewTarget.reviewEvents.map((event) => (
-                        <li key={event.id} className="rounded-lg bg-page px-3 py-2 text-xs">
-                          <span className="font-semibold">{displayStatus(event.toStatus)}</span>
-                          <span className="ml-2 text-muted">
-                            {new Date(event.createdAt).toLocaleString()}
+
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+                  <section aria-labelledby="applicant-info-title">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h3 id="applicant-info-title" className="text-sm font-bold text-deep">Applicant information</h3>
+                      <span className="text-xs text-muted">Applied {formatApplicationDate(viewTarget.createdAt)}</span>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-2xl border border-line bg-page/60 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Requested placement</p>
+                        <p className="mt-1 text-sm font-semibold text-deep">{viewTarget.requestedStream?.classLevel?.name || "—"}</p>
+                        <p className="mt-0.5 text-xs text-muted">{viewTarget.requestedStream?.name || "Stream not set"} · {viewTarget.academicYear?.name || "Academic year not set"}</p>
+                      </div>
+                      <div className="rounded-2xl border border-line bg-page/60 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Date of birth · gender</p>
+                        <p className="mt-1 text-sm font-semibold text-deep">{viewTarget.dateOfBirth || "—"}</p>
+                        <p className="mt-0.5 text-xs text-muted">{displayStatus(viewTarget.gender || "NOT_SET")}</p>
+                      </div>
+                      <div className="rounded-2xl border border-line bg-page/60 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Applicant age</p>
+                        <p className="mt-1 text-sm font-semibold text-deep">{formatAge(viewTarget.dateOfBirth)}</p>
+                      </div>
+                      <div className="rounded-2xl border border-line bg-page/60 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Birth certificate</p>
+                        <p className="mt-1 break-words text-sm font-medium text-deep">{viewTarget.birthCertificateNumber || "—"}</p>
+                      </div>
+                      {needsPreviousSchoolDetails(viewTarget.requestedStream?.classLevel?.name) ? (
+                        <div className="rounded-2xl border border-line bg-page/60 p-3">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Previous school · mean score</p>
+                          <p className="mt-1 truncate text-sm font-medium text-deep">{viewTarget.previousSchool || "—"}</p>
+                          <p className="mt-0.5 text-xs text-muted">Mean score: {viewTarget.meanGrade || "—"}</p>
+                        </div>
+                      ) : null}
+                    </div>
+                  </section>
+
+                  <section aria-labelledby="guardian-info-title">
+                    <h3 id="guardian-info-title" className="mb-3 text-sm font-bold text-deep">Parent or guardian</h3>
+                    <div className="grid gap-3 rounded-2xl border border-line bg-page/60 p-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Name</p>
+                        <p className="mt-1 text-sm font-medium text-deep">{[viewTarget.guardianFirstName, viewTarget.guardianMiddleName, viewTarget.guardianLastName].filter(Boolean).join(" ") || "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Relationship</p>
+                        <p className="mt-1 text-sm font-medium text-deep">{viewTarget.guardianRelation ? displayStatus(viewTarget.guardianRelation) : "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Phone</p>
+                        {viewTarget.guardianPhone ? (
+                          <a className="mt-1 block text-sm font-medium text-forest hover:underline" href={`tel:${viewTarget.guardianPhone}`}>{viewTarget.guardianPhone}</a>
+                        ) : (
+                          <p className="mt-1 text-sm text-deep">—</p>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Email</p>
+                        {viewTarget.guardianEmail ? (
+                          <a className="mt-1 block break-all text-sm font-medium text-forest hover:underline" href={`mailto:${viewTarget.guardianEmail}`}>{viewTarget.guardianEmail}</a>
+                        ) : (
+                          <p className="mt-1 text-sm text-deep">—</p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section aria-labelledby="application-notes-title">
+                    <h3 id="application-notes-title" className="mb-2 text-sm font-bold text-deep">Application notes</h3>
+                    <p className="rounded-2xl border border-line bg-page/60 p-3 text-sm leading-6 text-ink">{viewTarget.notes || "No notes added."}</p>
+                  </section>
+
+                  <section aria-labelledby="application-documents-title">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h3 id="application-documents-title" className="text-sm font-bold text-deep">Supporting documents</h3>
+                      {!documentsQuery.isPending ? <span className="text-xs text-muted">{(documentsQuery.data?.data?.items || []).length} files</span> : null}
+                    </div>
+                    {documentsQuery.isPending ? <p role="status" className="rounded-xl bg-page/60 p-3 text-sm text-muted">Loading documents…</p> : null}
+                    {!documentsQuery.isPending && !(documentsQuery.data?.data?.items || []).length ? <p className="rounded-xl bg-page/60 p-3 text-sm text-muted">No supporting documents attached.</p> : null}
+                    <ul className="space-y-2">
+                      {(documentsQuery.data?.data?.items || []).map((document) => (
+                        <li key={document.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-page/60 px-3 py-2.5">
+                          <span className="flex min-w-0 items-center gap-2 text-sm">
+                            <FileText aria-hidden="true" className="size-4 shrink-0 text-forest" />
+                            <span className="truncate">{document.fileName}</span>
                           </span>
-                          {event.note ? <p className="mt-1 text-muted">{event.note}</p> : null}
+                          <Button size="sm" variant="outline" onClick={() => downloadDocument(document)}>Preview</Button>
                         </li>
                       ))}
-                    </ol>
-                  </div>
-                ) : null}
-                {canManage && transitions[viewTarget.status]?.length ? (
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-                    <label className="w-full">
-                      <span className="mb-1.5 block text-xs font-semibold text-muted">Review note (optional)</span>
-                      <textarea
-                        className={inputClass}
-                        rows="2"
-                        value={reviewNote}
-                        onChange={(event) => setReviewNote(event.target.value)}
-                        maxLength={4000}
-                      />
-                    </label>
-                    {transitions[viewTarget.status].map((nextStatus) => (
-                      <Button
-                        key={nextStatus}
-                        size="sm"
-                        variant="outline"
-                        disabled={reviewMutation.isPending}
-                        onClick={() => reviewMutation.mutate({
-                          applicationId: viewTarget.id,
-                          nextStatus,
-                          note: reviewNote.trim(),
-                        })}
-                      >
-                        {displayStatus(nextStatus)}
+                    </ul>
+                  </section>
+
+                  {viewTarget.reviewEvents?.length ? (
+                    <section aria-labelledby="application-history-title">
+                      <h3 id="application-history-title" className="mb-3 text-sm font-bold text-deep">Review history</h3>
+                      <ol className="space-y-3 border-l border-line pl-4">
+                        {viewTarget.reviewEvents.map((event) => (
+                          <li key={event.id} className="relative rounded-xl bg-page/60 p-3 text-xs">
+                            <span aria-hidden="true" className="absolute -left-[1.32rem] top-4 size-2 rounded-full bg-forest ring-4 ring-surface" />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-deep">{displayStatus(event.toStatus)}</span>
+                              <time className="text-muted" dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+                            </div>
+                            {event.note ? <p className="mt-1 leading-5 text-muted">{event.note}</p> : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  ) : null}
+
+                  {canManage && transitions[viewTarget.status]?.length ? (
+                    <section aria-labelledby="application-review-title" className="rounded-2xl border border-forest/15 bg-mint/20 p-4">
+                      <h3 id="application-review-title" className="text-sm font-bold text-deep">Review application</h3>
+                      <label className="mt-3 block">
+                        <span className="mb-1.5 block text-xs font-semibold text-muted">Review note (required for Returned, Rejected, and Withdrawn)</span>
+                        <textarea
+                          className={inputClass}
+                          rows="2"
+                          value={reviewNote}
+                          onChange={(event) => {
+                            setReviewNote(event.target.value);
+                            setReviewNoteError("");
+                          }}
+                          maxLength={4000}
+                          aria-invalid={Boolean(reviewNoteError)}
+                          aria-describedby={reviewNoteError ? "application-review-note-error" : undefined}
+                        />
+                      </label>
+                      {reviewNoteError ? <p id="application-review-note-error" role="alert" className="mt-1.5 text-xs text-error">{reviewNoteError}</p> : null}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {transitions[viewTarget.status].map((nextStatus) => (
+                          <Button
+                            key={nextStatus}
+                            size="sm"
+                            variant="outline"
+                            disabled={reviewMutation.isPending}
+                            onClick={() => {
+                              const note = reviewNote.trim();
+                              if (["RETURNED", "REJECTED", "WITHDRAWN"].includes(nextStatus) && !note) {
+                                setReviewNoteError(`A review note is required to ${displayStatus(nextStatus).toLowerCase()} this application.`);
+                                return;
+                              }
+                              reviewMutation.mutate({
+                                applicationId: viewTarget.id,
+                                nextStatus,
+                                note,
+                              });
+                            }}
+                          >
+                            {displayStatus(nextStatus)}
+                          </Button>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+                  {canManage && viewTarget.status === "ACCEPTED" ? (
+                    <div className="flex justify-end">
+                      <Button disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(viewTarget)}>
+                        Enroll applicant
                       </Button>
-                    ))}
-                  </div>
-                ) : null}
-                {canManage && viewTarget.status === "ACCEPTED" ? (
-                  <div className="mt-4 flex justify-end">
-                    <Button disabled={enrollMutation.isPending} onClick={() => enrollMutation.mutate(viewTarget.id)}>
-                      {enrollMutation.isPending ? "Enrolling…" : "Enroll applicant"}
-                    </Button>
-                  </div>
-                ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                <footer className="flex justify-end border-t border-line bg-page/40 px-4 py-3 sm:px-6">
+                  <Button variant="outline" onClick={() => setViewTarget(null)}>Close</Button>
+                </footer>
               </section>
             </div>
           ) : null}
 
+          {enrollConfirmationTarget ? (
+            <ConfirmationDialog
+              title={`Enroll ${enrollConfirmationTarget.firstName} ${enrollConfirmationTarget.lastName}?`}
+              description={`Applicant age: ${formatAge(enrollConfirmationTarget.dateOfBirth)}. This will create a student record and update the application status to Enrolled.`}
+              confirmLabel="Enroll applicant"
+              isPending={enrollMutation.isPending}
+              onConfirm={() => enrollMutation.mutate(enrollConfirmationTarget.id)}
+              onCancel={() => setEnrollConfirmationTarget(null)}
+            />
+          ) : null}
+
           {editTarget ? (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setEditTarget(null)}>
-              <form onSubmit={submitCorrections} className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
-                <header className="flex items-start justify-between gap-3">
-                  <div><h2 className="text-lg font-bold text-deep">Correct application</h2><p className="mt-1 text-sm text-muted">Update the returned student details and resubmit.</p></div>
-                  <button type="button" aria-label="Close corrections" onClick={() => setEditTarget(null)}><X className="size-5" /></button>
+            <div
+              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
+              onMouseDown={(event) => event.target === event.currentTarget && closeResubmitModal()}
+            >
+              <form
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="resubmit-dialog-title"
+                onSubmit={submitCorrections}
+                className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+              >
+                <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-5 text-white sm:px-7">
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-52 rounded-full border border-white/10" />
+                  <div className="relative flex items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong">
+                        {`${editTarget.firstName?.[0] || ""}${editTarget.lastName?.[0] || ""}`.toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">
+                          {resubmittedApplicationId === editTarget.id ? "Complete resubmission" : "Returned application"}
+                        </p>
+                        <h2 id="resubmit-dialog-title" className="mt-1 truncate text-sm sm:text-xl">
+                          {resubmittedApplicationId === editTarget.id ? "Upload requested documents" : "Review and resubmit"}
+                        </h2>
+                        <div className="mt-1 min-w-0">
+                          <p className="truncate text-lg font-bold text-white sm:text-xl">
+                            {editTarget.firstName} {editTarget.middleName} {editTarget.lastName}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-white/70">{editTarget.applicationNo}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[9px] font-semibold text-white sm:px-2.5 sm:text-[10px]">
+                        {formatAge(editTarget.dateOfBirth)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Close corrections"
+                        onClick={closeResubmitModal}
+                        disabled={resubmitMutation.isPending || uploadMutation.isPending || (resubmittedApplicationId === editTarget.id && resubmitDocumentFiles.length > 0)}
+                        className="grid size-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-white/15 pt-3">
+                    <span className="rounded-full bg-amber-300/15 px-2.5 py-1 text-[10px] font-semibold text-amber-100">Returned for corrections</span>
+                    <span className="text-xs text-white/70">
+                      {resubmittedApplicationId === editTarget.id
+                        ? "Corrections saved · upload documents to finish"
+                        : "Update student details and attach any requested documents"}
+                    </span>
+                  </div>
                 </header>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label="First name" name="firstName" required defaultValue={editTarget.firstName} />
-                  <TextField label="Middle name" name="middleName" defaultValue={editTarget.middleName || ""} />
-                  <TextField label="Last name" name="lastName" required defaultValue={editTarget.lastName} />
-                  <TextField label="Birth certificate number" name="birthCertificateNumber" required defaultValue={editTarget.birthCertificateNumber} />
-                  <TextField label="National ID number" name="nationalIdNumber" defaultValue={editTarget.nationalIdNumber || ""} />
-                  <TextField label="Passport number" name="passportNumber" defaultValue={editTarget.passportNumber || ""} />
-                  <DatePicker label="Date of birth" name="dateOfBirth" required defaultValue={editTarget.dateOfBirth || ""} maxDate={new Date().toISOString().slice(0, 10)} />
-                  <label className="block"><span className="mb-1.5 block text-xs font-semibold text-muted">Gender</span><select className={inputClass} name="gender" defaultValue={editTarget.gender} required><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="OTHER">Other</option></select></label>
+
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+                  {resubmittedApplicationId === editTarget.id ? (
+                    <div role="status" className="rounded-xl border border-forest/15 bg-mint/30 px-4 py-3 text-sm text-deep">
+                      Corrections have been submitted. Upload the requested files below to complete the resubmission.
+                    </div>
+                  ) : (
+                    <>
+                      <section aria-labelledby="resubmit-student-title" className="space-y-3">
+                        <div>
+                          <h3 id="resubmit-student-title" className="text-sm font-bold text-deep">Student details</h3>
+                          <p className="mt-0.5 text-xs text-muted">Update the information requested for correction.</p>
+                        </div>
+                        <div className="grid gap-3 rounded-2xl border border-line bg-page/50 p-4 sm:grid-cols-2">
+                          <TextField label="First name" name="firstName" required defaultValue={editTarget.firstName} />
+                          <TextField label="Middle name" name="middleName" defaultValue={editTarget.middleName || ""} />
+                          <TextField label="Last name" name="lastName" required defaultValue={editTarget.lastName} />
+                          <DatePicker label="Date of birth" name="dateOfBirth" required defaultValue={editTarget.dateOfBirth || ""} maxDate={new Date().toISOString().slice(0, 10)} />
+                          {needsPreviousSchoolDetails(editTarget.requestedStream?.classLevel?.name) ? (
+                            <>
+                              <TextField label="Previous school" name="previousSchool" maxLength={200} defaultValue={editTarget.previousSchool || ""} />
+                              <TextField label="Grade 9 mean grade" name="meanGrade" maxLength={50} defaultValue={editTarget.meanGrade || ""} />
+                            </>
+                          ) : null}
+                        </div>
+                      </section>
+
+                      <section aria-labelledby="resubmit-identification-title" className="space-y-3">
+                        <div>
+                          <h3 id="resubmit-identification-title" className="text-sm font-bold text-deep">Identification and placement</h3>
+                          <p className="mt-0.5 text-xs text-muted">Check the learner’s identity and requested class.</p>
+                        </div>
+                        <div className="grid gap-3 rounded-2xl border border-line bg-page/50 p-4 sm:grid-cols-2">
+                          <TextField label="Birth certificate number" name="birthCertificateNumber" required defaultValue={editTarget.birthCertificateNumber} />
+                          <TextField label="National ID number" name="nationalIdNumber" defaultValue={editTarget.nationalIdNumber || ""} />
+                          <TextField label="Passport number" name="passportNumber" defaultValue={editTarget.passportNumber || ""} />
+                          <label className="block">
+                            <span className="mb-1.5 block text-xs font-semibold text-muted">Gender</span>
+                            <select className={inputClass} name="gender" defaultValue={editTarget.gender} required>
+                              <option value="FEMALE">Female</option>
+                              <option value="MALE">Male</option>
+                              <option value="OTHER">Other</option>
+                            </select>
+                          </label>
+                          <div className="rounded-xl border border-line bg-white px-3 py-2.5 sm:col-span-2">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Requested placement</p>
+                            <p className="mt-1 text-sm font-semibold text-deep">
+                              {editTarget.requestedStream?.classLevel?.name || "Class not set"} · {editTarget.requestedStream?.name || "Stream not set"}
+                            </p>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section aria-labelledby="resubmit-notes-title" className="space-y-3">
+                        <div>
+                          <h3 id="resubmit-notes-title" className="text-sm font-bold text-deep">Additional notes</h3>
+                          <p className="mt-0.5 text-xs text-muted">Include any context to support the updated application.</p>
+                        </div>
+                        <textarea className={inputClass} name="notes" rows="3" defaultValue={editTarget.notes || ""} />
+                      </section>
+                    </>
+                  )}
+
+                  <section className="space-y-3 rounded-2xl border border-line bg-page/50 p-4" aria-labelledby="resubmit-documents-title">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="min-w-0">
+                        <h3 id="resubmit-documents-title" className="text-sm font-bold text-deep">Supporting documents</h3>
+                        <p className="mt-0.5 text-xs text-muted">Add documents requested by the reviewer. PDF, JPG, PNG, or WebP · up to 10 MB each.</p>
+                      </div>
+                      <Button type="button" variant="outline" className="ml-auto shrink-0" disabled={resubmitMutation.isPending || uploadMutation.isPending} onClick={() => resubmitDocumentInputRef.current?.click()}>
+                        <Upload aria-hidden="true" className="size-4" />
+                        Add documents
+                      </Button>
+                    </div>
+                    <input
+                      ref={resubmitDocumentInputRef}
+                      type="file"
+                      multiple
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(event) => {
+                        addResubmitDocuments(event.target.files || []);
+                        event.target.value = "";
+                      }}
+                    />
+                    {resubmitDocumentFiles.length ? (
+                      <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white" aria-label="Selected resubmission documents">
+                        {resubmitDocumentFiles.map((document) => (
+                          <li key={document.key} className="flex items-center gap-3 px-3 py-2.5">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mint/50 text-forest">
+                              <FileText aria-hidden="true" className="size-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold text-deep">{document.file.name}</span>
+                              <span className="text-[10px] text-muted">{(document.file.size / 1024 / 1024).toFixed(2)} MB</span>
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${document.file.name}`}
+                              disabled={resubmitMutation.isPending || uploadMutation.isPending}
+                              onClick={() => setResubmitDocumentFiles((current) => current.filter((item) => item.key !== document.key))}
+                              className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-error disabled:opacity-50"
+                            >
+                              <X aria-hidden="true" className="size-4" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="rounded-xl border border-dashed border-line bg-white/70 px-4 py-5 text-center text-xs text-muted">
+                        No additional documents selected.
+                      </p>
+                    )}
+                    {resubmitDocumentError ? <p role="alert" className="text-xs text-error">{resubmitDocumentError}</p> : null}
+                  </section>
                 </div>
-                <label className="block"><span className="mb-1.5 block text-xs font-semibold text-muted">Notes</span><textarea className={inputClass} name="notes" rows="3" defaultValue={editTarget.notes || ""} /></label>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
-                  <Button type="submit" disabled={resubmitMutation.isPending}>{resubmitMutation.isPending ? "Submitting…" : "Resubmit corrections"}</Button>
-                </div>
+
+                <footer className="flex flex-col-reverse gap-2 border-t border-line bg-page/40 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+                  <Button type="button" variant="outline" disabled={resubmitMutation.isPending || uploadMutation.isPending || (resubmittedApplicationId === editTarget.id && resubmitDocumentFiles.length > 0)} onClick={closeResubmitModal}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={resubmitMutation.isPending || uploadMutation.isPending}>
+                    {resubmitMutation.isPending
+                      ? "Submitting corrections…"
+                      : uploadMutation.isPending
+                        ? "Uploading documents…"
+                        : resubmittedApplicationId === editTarget.id
+                          ? resubmitDocumentFiles.length ? "Retry document upload" : "Finish resubmission"
+                          : "Resubmit corrections"}
+                  </Button>
+                </footer>
               </form>
             </div>
           ) : null}

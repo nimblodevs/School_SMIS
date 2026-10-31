@@ -14,7 +14,7 @@ export async function listAuditLogs(filters, schoolId, { signal } = {}) {
   let response;
   try {
     response = await fetchWithSessionRefresh(
-      `${apiBaseUrl}/v1/audit-logs?${params}`,
+      `${apiBaseUrl}/audit-logs?${params}`,
       {
         credentials: "include",
         headers: schoolId ? { "x-school-id": schoolId } : {},

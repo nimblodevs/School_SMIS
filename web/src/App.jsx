@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell.jsx";
 import { Footer } from "./components/layout/footer.jsx";
@@ -63,6 +63,11 @@ const LandingPage = lazy(() =>
 const DashboardOverviewPage = lazy(() =>
   import("./pages/DashboardOverviewPage.jsx").then((module) => ({
     default: module.DashboardOverviewPage,
+  })),
+);
+const DocumentPreviewPage = lazy(() =>
+  import("./pages/DocumentPreviewPage.jsx").then((module) => ({
+    default: module.DocumentPreviewPage,
   })),
 );
 const SchoolProfilePage = lazy(() =>
@@ -202,11 +207,18 @@ function SchoolProfileViewRoute() {
 function SchoolUpdateRoute() {
   const user = useAuth((state) => state.user);
   const [searchParams] = useSearchParams();
+  const isPlatformAdmin =
+    user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const selectedSchoolId =
+    searchParams.get("schoolId") ||
+    user?.schoolId ||
+    (isPlatformAdmin
+      ? window.sessionStorage.getItem("schoolSmisSupportSchoolId")
+      : null);
   const canUpdateSchool =
-    (canAccessAllPagesInDevelopment(user) &&
-      Boolean(searchParams.get("schoolId") || user?.schoolId)) ||
+    (canAccessAllPagesInDevelopment(user) && Boolean(selectedSchoolId)) ||
     (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
-    (user?.role === "SUPER_ADMIN" && Boolean(searchParams.get("schoolId")));
+    (isPlatformAdmin && Boolean(selectedSchoolId));
 
   return canUpdateSchool ? (
     <SchoolProfilePage />
@@ -313,9 +325,12 @@ function AcademicsRoute({ section }) {
 }
 
 function App() {
+  const location = useLocation();
+  const backgroundLocation = location.state?.backgroundLocation;
+
   return (
     <Suspense fallback={null}>
-      <Routes>
+      <Routes location={backgroundLocation || location}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/auth">
           <Route index element={<Navigate to="login" replace />} />
@@ -347,6 +362,10 @@ function App() {
           }
         >
           <Route path="/overview" element={<DashboardOverviewPage />} />
+          <Route
+            path="/documents/preview"
+            element={<DocumentPreviewPage />}
+          />
           <Route path="/school/view" element={<SchoolProfileViewRoute />} />
           <Route path="/school/profile" element={<SchoolUpdateRoute />} />
           <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
@@ -375,6 +394,14 @@ function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
+      {backgroundLocation ? (
+        <Routes>
+          <Route
+            path="/documents/preview"
+            element={<DocumentPreviewPage />}
+          />
+        </Routes>
+      ) : null}
     </Suspense>
   );
 }

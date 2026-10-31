@@ -11,9 +11,15 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { SchoolContextNotice } from "../../components/ui/SchoolContextNotice.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
-import { listSchoolBranches, listSchools } from "../../lib/schoolApi.js";
+import {
+  getCurrentSchool,
+  getSchool,
+  listSchoolBranches,
+  listSchools,
+} from "../../lib/schoolApi.js";
 import { createParent, createStudent, listUsers } from "../../lib/userApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 
@@ -338,7 +344,7 @@ function PersonForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-white hover:bg-deep disabled:opacity-60"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-deep disabled:opacity-60"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving ? "Creating…" : `Create ${isStudent ? "student" : "parent"}`}
@@ -371,6 +377,20 @@ export function StudentParentDirectoryPage({ type }) {
   });
   const selectedSchoolId = isPlatformAdmin ? schoolId : actor?.schoolId;
   const schools = schoolQuery.data?.data?.schools || [];
+  const selectedSchoolQuery = useQuery({
+    queryKey: ["schools", "detail", selectedSchoolId],
+    queryFn: () =>
+      isPlatformAdmin
+        ? getSchool(selectedSchoolId)
+        : getCurrentSchool(),
+    enabled:
+      Boolean(selectedSchoolId) &&
+      (!isPlatformAdmin ||
+        !schools.some((school) => school.id === selectedSchoolId)),
+  });
+  const selectedSchool =
+    schools.find((school) => school.id === selectedSchoolId) ||
+    selectedSchoolQuery.data;
   const branchesQuery = useQuery({
     queryKey: ["schools", selectedSchoolId, "branches"],
     queryFn: () => listSchoolBranches(selectedSchoolId),
@@ -642,6 +662,11 @@ export function StudentParentDirectoryPage({ type }) {
                 {studentsQuery.error.message}
               </p>
             ) : null}
+            <SchoolContextNotice
+              school={selectedSchool}
+              isLoading={selectedSchoolQuery.isPending}
+              error={selectedSchoolQuery.error}
+            />
             {!isStudent && studentsQuery.isPending ? (
               <p className="mb-3 text-xs text-muted">
                 Loading students available to link…

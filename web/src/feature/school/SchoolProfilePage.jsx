@@ -21,7 +21,7 @@ import {
   LoaderCircle,
   UserRound,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button.jsx";
 import { InputField } from "../../components/ui/InputField.jsx";
 import { FormTextarea } from "../../components/onboarding/FormTextarea.jsx";
@@ -149,6 +149,7 @@ function LocationFields({ prefix, errors, register }) {
 }
 
 export function SchoolProfilePage() {
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const user = useAuth((state) => state.user);
@@ -166,6 +167,9 @@ export function SchoolProfilePage() {
   const schoolId =
     searchParams.get("schoolId") ||
     user?.schoolId ||
+    (isPlatformAdmin
+      ? window.sessionStorage.getItem("schoolSmisSupportSchoolId")
+      : null) ||
     account?.schoolId ||
     account?.school?.id;
   const schoolQuery = useQuery({
@@ -345,7 +349,7 @@ export function SchoolProfilePage() {
         </p>
         <Link
           to="/onboarding"
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
         >
           Start school onboarding
         </Link>
@@ -773,14 +777,19 @@ export function SchoolProfilePage() {
                         {document.originalName}
                       </p>
                     </div>
-                    <a
-                      href={document.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-                    >
-                      View document
-                    </a>
+                    {document.url ? (
+                      <Link
+                        to="/documents/preview"
+                        state={{ backgroundLocation: location, document }}
+                        className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                      >
+                        Preview document
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-muted">
+                        Preview unavailable
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>

@@ -102,7 +102,7 @@ function Pagination({ page, pageCount, onPageChange }) {
               onClick={() => onPageChange(pageNumber)}
               className={`grid size-9 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none ${
                 pageNumber === page
-                  ? "bg-forest text-white shadow-sm"
+                  ? "bg-forest text-on-forest shadow-sm"
                   : "text-muted hover:bg-page hover:text-deep"
               }`}
             >
@@ -820,7 +820,7 @@ export function SchoolDirectoryPage() {
             {!summary.registeredSchools ? (
               <Link
                 to="/onboarding"
-                className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+                className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
               >
                 <Plus aria-hidden="true" className="size-4" />
                 Start school onboarding

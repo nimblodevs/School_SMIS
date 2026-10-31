@@ -213,20 +213,15 @@ export function VerifyLoginOtpPage() {
               a new code.
             </p>
           )}
+          <Link
+            to="/auth/login"
+            className="mx-auto flex min-h-8 w-fit items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+            Back to sign in
+          </Link>
         </form>
       </div>
-      <nav
-        aria-label="Authentication navigation"
-        className="mt-6 flex flex-wrap items-center justify-center gap-2.5"
-      >
-        <Link
-          to="/auth/login"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-          Return to sign in
-        </Link>
-      </nav>
     </AuthLayout>
   );
 }

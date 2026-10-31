@@ -8,6 +8,20 @@
       name="description"
       content="Set up your school on School SMIS — a modern school management information system."
     />
+    <script>
+      (() => {
+        const key = "school-smis-theme";
+        const stored = localStorage.getItem(key);
+        const preference = ["light", "dark", "system"].includes(stored)
+          ? stored
+          : "system";
+        const isDark =
+          preference === "dark" ||
+          (preference === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = isDark ? "dark" : "light";
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

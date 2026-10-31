@@ -212,19 +212,21 @@ export class AdmissionService {
       eventsByApplication.get(event.applicationId).push(event);
 
     return {
-      applications: rows.map(({ application, academicYear, requestedStream }) => ({
-        ...application,
-        academicYear,
-        requestedStream: {
-          id: requestedStream.id,
-          name: requestedStream.name,
-          classLevel: {
-            id: requestedStream.classLevelId,
-            name: requestedStream.classLevelName,
+      applications: rows.map(
+        ({ application, academicYear, requestedStream }) => ({
+          ...application,
+          academicYear,
+          requestedStream: {
+            id: requestedStream.id,
+            name: requestedStream.name,
+            classLevel: {
+              id: requestedStream.classLevelId,
+              name: requestedStream.classLevelName,
+            },
           },
-        },
-        reviewEvents: eventsByApplication.get(application.id) || [],
-      })),
+          reviewEvents: eventsByApplication.get(application.id) || [],
+        }),
+      ),
       pagination: {
         page,
         pageSize,
@@ -250,7 +252,9 @@ export class AdmissionService {
         )
         .limit(1);
       if (!academicYear)
-        throw new BadRequestError("The selected academic year is not in this school.");
+        throw new BadRequestError(
+          "The selected academic year is not in this school.",
+        );
       const [stream] = await tx
         .select({ id: streams.id })
         .from(streams)
@@ -262,7 +266,9 @@ export class AdmissionService {
         )
         .limit(1);
       if (!stream)
-        throw new BadRequestError("The selected class stream is not in this school.");
+        throw new BadRequestError(
+          "The selected class stream is not in this school.",
+        );
 
       const [sequence] = await tx
         .insert(admissionApplicationSequences)
@@ -290,6 +296,8 @@ export class AdmissionService {
           firstName: input.firstName,
           middleName: input.middleName || null,
           lastName: input.lastName,
+          previousSchool: input.previousSchool || null,
+          meanGrade: input.meanGrade || null,
           nationalIdNumber: input.nationalIdNumber || null,
           birthCertificateNumber: input.birthCertificateNumber,
           passportNumber: input.passportNumber || null,
@@ -327,9 +335,20 @@ export class AdmissionService {
     return application;
   }
 
-  static async review(schoolId, applicationId, { status, note }, actor, auditContext = {}) {
+  static async review(
+    schoolId,
+    applicationId,
+    { status, note },
+    actor,
+    auditContext = {},
+  ) {
     const result = await getDatabase().transaction(async (tx) => {
-      const application = await getApplication(tx, schoolId, applicationId, true);
+      const application = await getApplication(
+        tx,
+        schoolId,
+        applicationId,
+        true,
+      );
       if (!transitions[application.status]?.has(status)) {
         throw new BadRequestError(
           `An application in ${application.status.toLowerCase().replaceAll("_", " ")} status cannot move to ${status.toLowerCase().replaceAll("_", " ")}.`,
@@ -368,9 +387,20 @@ export class AdmissionService {
     return result;
   }
 
-  static async resubmit(schoolId, applicationId, input, actor, auditContext = {}) {
+  static async resubmit(
+    schoolId,
+    applicationId,
+    input,
+    actor,
+    auditContext = {},
+  ) {
     const result = await getDatabase().transaction(async (tx) => {
-      const application = await getApplication(tx, schoolId, applicationId, true);
+      const application = await getApplication(
+        tx,
+        schoolId,
+        applicationId,
+        true,
+      );
       if (application.status !== "RETURNED") {
         throw new BadRequestError(
           "Only returned applications can be resubmitted.",
@@ -383,6 +413,8 @@ export class AdmissionService {
           firstName: input.firstName,
           middleName: input.middleName || null,
           lastName: input.lastName,
+          previousSchool: input.previousSchool || null,
+          meanGrade: input.meanGrade || null,
           nationalIdNumber: input.nationalIdNumber || null,
           birthCertificateNumber: input.birthCertificateNumber,
           passportNumber: input.passportNumber || null,
@@ -428,11 +460,14 @@ export class AdmissionService {
 
   static async enroll(schoolId, applicationId, actor, auditContext = {}) {
     const student = await getDatabase().transaction(async (tx) => {
-      const application = await getApplication(tx, schoolId, applicationId, true);
+      const application = await getApplication(
+        tx,
+        schoolId,
+        applicationId,
+        true,
+      );
       if (application.status !== "ACCEPTED") {
-        throw new BadRequestError(
-          "Only accepted applicants can be enrolled.",
-        );
+        throw new BadRequestError("Only accepted applicants can be enrolled.");
       }
       const [school] = await tx
         .select({
@@ -601,7 +636,9 @@ export class AdmissionService {
       return year;
     } catch (error) {
       if (error.code === "23505")
-        throw new ConflictError("An academic year with that name already exists.");
+        throw new ConflictError(
+          "An academic year with that name already exists.",
+        );
       throw error;
     }
   }
@@ -655,7 +692,9 @@ export class AdmissionService {
       return year;
     } catch (error) {
       if (error.code === "23505")
-        throw new ConflictError("An academic year with that name already exists.");
+        throw new ConflictError(
+          "An academic year with that name already exists.",
+        );
       throw error;
     }
   }
@@ -751,7 +790,8 @@ export class AdmissionService {
         ),
       )
       .limit(1);
-    if (!level) throw new BadRequestError("The selected class is not in this school.");
+    if (!level)
+      throw new BadRequestError("The selected class is not in this school.");
     const id = randomUUID();
     try {
       const [stream] = await getDatabase()
@@ -769,12 +809,20 @@ export class AdmissionService {
       return stream;
     } catch (error) {
       if (error.code === "23505")
-        throw new ConflictError("A stream with that name already exists in this class.");
+        throw new ConflictError(
+          "A stream with that name already exists in this class.",
+        );
       throw error;
     }
   }
 
-  static async updateStream(schoolId, streamId, input, actor, auditContext = {}) {
+  static async updateStream(
+    schoolId,
+    streamId,
+    input,
+    actor,
+    auditContext = {},
+  ) {
     try {
       const [stream] = await getDatabase()
         .update(streams)
@@ -793,7 +841,9 @@ export class AdmissionService {
       return stream;
     } catch (error) {
       if (error.code === "23505")
-        throw new ConflictError("A stream with that name already exists in this class.");
+        throw new ConflictError(
+          "A stream with that name already exists in this class.",
+        );
       throw error;
     }
   }
@@ -828,7 +878,8 @@ export class AdmissionService {
     actor,
     auditContext = {},
   ) {
-    if (!files.length) throw new BadRequestError("Choose at least one document.");
+    if (!files.length)
+      throw new BadRequestError("Choose at least one document.");
     await getApplication(getDatabase(), schoolId, applicationId);
     const uploadedKeys = [];
     let documents;

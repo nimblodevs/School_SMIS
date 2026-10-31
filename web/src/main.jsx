@@ -7,6 +7,7 @@ import App from './App.jsx';
 import { AuthToastListener } from './components/Auth/AuthToastListener.jsx';
 import './index.css';
 import { AuthBootstrap } from './lib/AuthBootstrap.jsx';
+import { ThemeProvider } from './lib/ThemeProvider.jsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,13 +23,15 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthBootstrap>
-          <App />
-        </AuthBootstrap>
-        <AuthToastListener />
-        <Toaster position="top-center" richColors closeButton />
-      </BrowserRouter>
+      <ThemeProvider>
+        <BrowserRouter>
+          <AuthBootstrap>
+            <App />
+          </AuthBootstrap>
+          <AuthToastListener />
+          <Toaster position="top-center" richColors closeButton />
+        </BrowserRouter>
+      </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

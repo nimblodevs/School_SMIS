@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   School,
   Sparkles,
+  UserPlus,
   UsersRound,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -35,9 +36,14 @@ const navigationGroups = [
     label: "Learning",
     items: [
       {
-        label: "Student applications",
+        label: "Admissions",
         to: "/admissions",
         icon: ClipboardList,
+      },
+      {
+        label: "New application",
+        to: "/admissions/new",
+        icon: UserPlus,
       },
       {
         label: "Academic years",
@@ -242,6 +248,11 @@ export function Sidebar({ onboardingOnly = false }) {
     ) ||
     (user?.role === "STAFF" &&
       user?.modulePermissions?.includes("STUDENTS"));
+  const canCreateApplications =
+    hasDevelopmentPageAccess ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
   const canManageAcademics =
     hasDevelopmentPageAccess ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
@@ -285,8 +296,12 @@ export function Sidebar({ onboardingOnly = false }) {
                 </h2>
                 <div className="flex gap-1 md:flex-col">
                   {group.items.map((item) =>
-                    item.label === "Student applications" ? (
+                    item.label === "Admissions" ? (
                       canReadApplications ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "New application" ? (
+                      canCreateApplications ? (
                         <SidebarLink key={item.label} {...item} />
                       ) : null
                     ) : item.label === "Academic setup" ? (

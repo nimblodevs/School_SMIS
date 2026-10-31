@@ -109,7 +109,7 @@ export function UserDetailsPage({ schoolId }) {
         <button
           type="button"
           onClick={() => userQuery.refetch()}
-          className="mt-4 rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white"
+          className="mt-4 rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-on-forest"
         >
           Try again
         </button>

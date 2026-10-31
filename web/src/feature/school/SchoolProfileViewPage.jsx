@@ -16,7 +16,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getCurrentSchool, getSchool } from "../../lib/schoolApi.js";
 import { notifyError } from "../../lib/notifications.js";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
@@ -57,6 +57,7 @@ function Section({ id, title, description, icon: Icon, children }) {
 }
 
 export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
+  const location = useLocation();
   const user = useAuth((state) => state.user);
   const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
   const schoolId = selectedSchoolId || user?.schoolId;
@@ -238,7 +239,7 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
             key={label}
             className="group flex items-start gap-2.5 rounded-xl border border-line/70 bg-white p-3 shadow-[0_14px_36px_-30px_rgba(13,47,34,0.55)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_42px_-30px_rgba(13,47,34,0.45)]"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mint/60 text-forest transition group-hover:bg-forest group-hover:text-white">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mint/60 text-forest transition group-hover:bg-forest group-hover:text-on-forest">
               <Icon aria-hidden="true" className="size-4" />
             </span>
             <div className="min-w-0">
@@ -623,14 +624,13 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
                   </p>
                 </div>
                 {document.url ? (
-                  <a
-                    href={document.url}
-                    target="_blank"
-                    rel="noreferrer"
+                  <Link
+                    to="/documents/preview"
+                    state={{ backgroundLocation: location, document }}
                     className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
                   >
-                    View document
-                  </a>
+                    Preview document
+                  </Link>
                 ) : null}
               </div>
             ))}

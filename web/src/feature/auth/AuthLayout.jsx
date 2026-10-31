@@ -70,7 +70,7 @@ export function AuthLayout({ children }) {
               aria-label="School SMIS home"
               className="mx-auto mb-8 flex w-fit items-center justify-center gap-2.5 rounded-xl focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none lg:hidden"
             >
-              <span className="grid size-10 place-items-center rounded-[14px] bg-forest text-white shadow-[0_8px_18px_-10px_rgba(26,107,69,0.8)]">
+              <span className="grid size-10 place-items-center rounded-[14px] bg-forest text-on-forest shadow-[0_8px_18px_-10px_rgba(26,107,69,0.8)]">
                 <BookOpen aria-hidden="true" className="size-[18px]" />
               </span>
               <span className="text-left text-sm font-bold tracking-tight text-deep">

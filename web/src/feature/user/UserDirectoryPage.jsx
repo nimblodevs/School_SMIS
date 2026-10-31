@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
+import { SchoolContextNotice } from "../../components/ui/SchoolContextNotice.jsx";
 import {
+  getCurrentSchool,
   getSchool,
   listSchoolBranches,
   listSchools,
@@ -66,7 +68,7 @@ function userInitials(name) {
   );
 }
 
-function Modal({ title, children, onClose }) {
+function Modal({ title, children, onClose, schoolContext }) {
   return (
     <div
       className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
@@ -101,6 +103,13 @@ function Modal({ title, children, onClose }) {
             ×
           </button>
         </div>
+        {schoolContext ? (
+          <SchoolContextNotice
+            school={schoolContext.school}
+            isLoading={schoolContext.isLoading}
+            error={schoolContext.error}
+          />
+        ) : null}
         {children}
       </section>
     </div>
@@ -548,7 +557,7 @@ function AccountForm({
         <button
           type="submit"
           disabled={saving}
-          className="min-h-10 rounded-xl bg-forest px-5 text-sm font-bold text-white hover:bg-deep disabled:cursor-wait disabled:opacity-60"
+          className="min-h-10 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-deep disabled:cursor-wait disabled:opacity-60"
         >
           {saving ? "Saving…" : isEditing ? "Save changes" : "Create account"}
         </button>
@@ -612,12 +621,18 @@ export function UserDirectoryPage() {
     : actor?.schoolId;
   const selectedSchoolQuery = useQuery({
     queryKey: ["schools", "detail", selectedSchoolId],
-    queryFn: () => getSchool(selectedSchoolId),
+    queryFn: () =>
+      isPlatformAdmin
+        ? getSchool(selectedSchoolId)
+        : getCurrentSchool(),
     enabled:
-      isPlatformAdmin &&
       Boolean(selectedSchoolId) &&
-      !schools.some((school) => school.id === selectedSchoolId),
+      (!isPlatformAdmin ||
+        !schools.some((school) => school.id === selectedSchoolId)),
   });
+  const selectedSchool =
+    schools.find((school) => school.id === selectedSchoolId) ||
+    selectedSchoolQuery.data;
   const branchesQuery = useQuery({
     queryKey: ["schools", selectedSchoolId, "branches"],
     queryFn: () => listSchoolBranches(selectedSchoolId),
@@ -1432,7 +1447,15 @@ export function UserDirectoryPage() {
         />
       ) : null}
       {isCreateOpen ? (
-        <Modal title="Create a school account" onClose={closeForms}>
+        <Modal
+          title="Create a school account"
+          onClose={closeForms}
+          schoolContext={{
+            school: selectedSchool,
+            isLoading: selectedSchoolQuery.isPending,
+            error: selectedSchoolQuery.error,
+          }}
+        >
           <AccountForm
             actor={actor}
             schoolId={selectedSchoolId}

@@ -552,7 +552,7 @@ export function AcademicsPage({ section = "years" }) {
                 <article key={classLevel.id} className="space-y-3 px-4 py-4 transition-colors hover:bg-page/50">
                   <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_auto] lg:items-center">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest text-white">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest text-on-forest">
                         <BookOpen className="size-4" />
                       </span>
                       <div className="min-w-0">

@@ -26,6 +26,34 @@ describe("admission validation", () => {
     if (result.success) expect(result.data.dateOfBirth).toBeInstanceOf(Date);
   });
 
+  it("accepts optional previous school and Grade 9 mean grade details", () => {
+    const result = createAdmissionSchema.safeParse({
+      ...validApplication,
+      previousSchool: "Nairobi View Academy",
+      meanGrade: "A-",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.previousSchool).toBe("Nairobi View Academy");
+      expect(result.data.meanGrade).toBe("A-");
+    }
+  });
+
+  it("limits the length of previous school and mean grade details", () => {
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        previousSchool: "S".repeat(201),
+      }).success,
+    ).toBe(false);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        meanGrade: "A".repeat(51),
+      }).success,
+    ).toBe(false);
+  });
+
   it("requires valid academic and stream identifiers", () => {
     const result = createAdmissionSchema.safeParse({
       ...validApplication,
@@ -35,8 +63,9 @@ describe("admission validation", () => {
   });
 
   it("limits list pagination and validates status filters", () => {
-    expect(listAdmissionsSchema.safeParse({ page: "2", pageSize: "5" }).success)
-      .toBe(true);
+    expect(
+      listAdmissionsSchema.safeParse({ page: "2", pageSize: "5" }).success,
+    ).toBe(true);
     expect(listAdmissionsSchema.safeParse({ pageSize: "101" }).success).toBe(
       false,
     );
@@ -52,6 +81,22 @@ describe("admission validation", () => {
     expect(
       reviewAdmissionSchema.safeParse({ status: "ENROLLED" }).success,
     ).toBe(false);
+  });
+
+  it("requires a review note for returned, rejected, and withdrawn applications", () => {
+    for (const status of ["RETURNED", "REJECTED", "WITHDRAWN"]) {
+      expect(reviewAdmissionSchema.safeParse({ status }).success).toBe(false);
+      expect(
+        reviewAdmissionSchema.safeParse({ status, note: "   " }).success,
+      ).toBe(false);
+      expect(
+        reviewAdmissionSchema.safeParse({ status, note: "Review completed." })
+          .success,
+      ).toBe(true);
+    }
+    expect(reviewAdmissionSchema.safeParse({ status: "ACCEPTED" }).success).toBe(
+      true,
+    );
   });
 
   it("accepts corrections that remove a previously recorded guardian", () => {

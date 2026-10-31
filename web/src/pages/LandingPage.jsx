@@ -14,35 +14,64 @@ import {
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/useAuth.js';
 import { LoadingState } from '../components/ui/LoadingState.jsx';
+import { ThemeControl } from '../components/layout/ThemeControl.jsx';
 
 const features = [
   {
-    icon: GraduationCap,
-    title: 'A home for your school',
+    icon: BookOpen,
+    title: 'A clear school foundation',
     description:
-      'Bring your school identity, essential details, and everyday administration together in one organized place.',
+      'Keep school identity, branches, contacts, ownership details, and important documents connected.',
+    preview: 'Identity · branches · documents',
     color: 'bg-mint text-forest',
   },
   {
     icon: UsersRound,
-    title: 'Made for your community',
+    title: 'People and admissions',
     description:
-      'Build a foundation for the staff, families, and learners who make your school unique.',
+      'Bring admission applications together with student, parent, teacher, and staff records.',
+    preview: 'Applications · learners · families',
+    color: 'bg-mint text-forest',
+  },
+  {
+    icon: GraduationCap,
+    title: 'Academic life',
+    description:
+      'Connect academic years and terms with classes, enrolments, attendance, and assessments.',
+    preview: 'Years · classes · attendance',
     color: 'bg-mint text-forest',
   },
   {
     icon: ShieldCheck,
-    title: 'Thoughtful by design',
+    title: 'Finance and staff operations',
     description:
-      'A clear, guided setup helps you share accurate school information with confidence.',
+      'Keep fee structures, invoices, payments, payroll, and leave records in the school context.',
+    preview: 'Fees · payments · payroll',
     color: 'bg-mint text-forest',
   },
 ];
 
 const setupSteps = [
-  'Tell us about your school',
-  'Add contact information',
-  'Review and confirm',
+  {
+    title: 'School information',
+    description: 'Identity, school type, motto, vision, and mission',
+  },
+  {
+    title: 'Location details',
+    description: 'School location or branch details',
+  },
+  {
+    title: 'School documents',
+    description: 'Registration and fire-safety certificates',
+  },
+  {
+    title: 'Contact information',
+    description: 'Official school contact details',
+  },
+  {
+    title: 'Review and confirmation',
+    description: 'Check the details before submitting',
+  },
 ];
 
 function Brand() {
@@ -52,7 +81,7 @@ function Brand() {
       aria-label="School SMIS home"
       className="inline-flex items-center gap-3 rounded-xl focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
     >
-      <span className="flex size-10 items-center justify-center rounded-[14px] bg-forest text-white shadow-[0_7px_18px_-8px_rgba(26,107,69,0.8)]">
+      <span className="flex size-10 items-center justify-center rounded-[14px] bg-forest text-on-forest shadow-[0_7px_18px_-8px_rgba(26,107,69,0.8)]">
         <BookOpen aria-hidden="true" className="size-5" />
       </span>
       <span>
@@ -72,112 +101,78 @@ function ProductPreview() {
     <div className="relative mx-auto w-full max-w-[570px]">
       <div
         aria-hidden="true"
-        className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(ellipse_at_center,rgba(183,221,198,0.55),transparent_68%)] blur-2xl"
+        className="absolute -inset-8 rounded-[3rem] blur-2xl"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, var(--landing-preview-glow), transparent 68%)",
+        }}
       />
-      <div className="relative rounded-[1.75rem] border border-white/80 bg-white p-3 shadow-[0_32px_90px_-38px_rgba(13,47,34,0.35)] sm:p-4">
+      <div className="relative rounded-[1.75rem] border border-line-strong bg-surface p-3 shadow-[0_32px_90px_-38px_rgba(13,47,34,0.35)] sm:p-4">
         <div className="overflow-hidden rounded-[1.2rem] border border-line-soft bg-soft">
-          <div className="flex items-center justify-between border-b border-line-soft bg-white px-4 py-3 sm:px-5">
+          <div className="flex items-center justify-between border-b border-line-soft bg-surface px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2.5">
-              <span className="flex size-8 items-center justify-center rounded-[10px] bg-forest text-white">
+              <span className="flex size-8 items-center justify-center rounded-[10px] bg-forest text-on-forest">
                 <BookOpen aria-hidden="true" className="size-4" />
               </span>
               <span>
-                <span className="block text-xs font-bold text-deep">Green Valley Academy</span>
-                <span className="block text-[10px] text-muted">School workspace</span>
+                <span className="block text-xs font-bold text-deep">School operations</span>
+                <span className="block text-[10px] text-muted">An illustrative workspace</span>
               </span>
             </div>
-            <span className="hidden items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[10px] font-semibold text-forest sm:inline-flex">
-              <span className="size-1.5 rounded-full bg-success" />
-              Profile in progress
+            <span className="hidden rounded-full bg-mint-soft px-2.5 py-1 text-[10px] font-semibold text-forest sm:inline-flex">
+              Schema-led
             </span>
           </div>
 
-          <div className="grid gap-3 p-3 sm:grid-cols-[1fr_0.78fr] sm:gap-4 sm:p-5">
-            <div className="rounded-2xl border border-line-soft bg-white p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                    School profile
-                  </p>
-                  <h3 className="mt-1 text-sm font-bold text-deep">Let’s get started</h3>
-                </div>
-                <span className="flex size-8 items-center justify-center rounded-xl bg-mint text-forest">
-                  <ClipboardCheck aria-hidden="true" className="size-4" />
-                </span>
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                  Connected records
+                </p>
+                <h3 className="mt-1 text-base font-bold tracking-tight text-deep">
+                  One school, many moving parts.
+                </h3>
               </div>
-
-              <div className="mt-5 space-y-3">
-                {setupSteps.map((step, index) => (
-                  <div key={step} className="flex items-center gap-3">
-                    <span
-                      className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                        index === 0
-                          ? 'bg-forest text-white'
-                          : 'border border-line-strong bg-white text-muted'
-                      }`}
-                    >
-                      {index === 0 ? <Check aria-hidden="true" className="size-3.5" /> : index + 1}
-                    </span>
-                    <span className={`text-[11px] ${index === 0 ? 'font-semibold text-deep' : 'text-muted'}`}>
-                      {step}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5 rounded-xl bg-page p-3">
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="font-medium text-muted">Setup progress</span>
-                  <span className="font-bold text-forest">33%</span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-mint-strong/40">
-                  <div className="h-full w-1/3 rounded-full bg-forest" />
-                </div>
-              </div>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-mint text-forest">
+                <Layers3 aria-hidden="true" className="size-4" />
+              </span>
             </div>
 
-            <div className="flex flex-col gap-3">
-              <div className="rounded-2xl bg-deep p-4 text-white">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-white/10 text-mint-strong">
-                  <Layers3 aria-hidden="true" className="size-4" />
-                </span>
-                <p className="mt-5 text-[10px] font-medium text-white/55">One connected place</p>
-                <p className="mt-1 text-sm font-semibold leading-5">Your school, clearly organized.</p>
-                <div className="mt-4 flex items-center gap-1.5 text-[10px] font-semibold text-mint-strong">
-                  Ready when you are
-                  <ArrowRight aria-hidden="true" className="size-3" />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {features.map(({ icon: Icon, title, preview, color }) => (
+                <div
+                  key={title}
+                  className="flex min-w-0 items-center gap-3 rounded-2xl border border-line-soft bg-surface p-3.5"
+                >
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                    <Icon aria-hidden="true" className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-deep">{title}</span>
+                    <span className="mt-0.5 block text-[10px] leading-4 text-muted">{preview}</span>
+                  </span>
                 </div>
-              </div>
-
-              <div className="flex flex-1 items-center gap-3 rounded-2xl border border-line-soft bg-white p-4">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-mint text-forest">
-                  <Sparkles aria-hidden="true" className="size-4" />
-                </span>
-                <div>
-                  <p className="text-[11px] font-semibold text-deep">A guided beginning</p>
-                  <p className="mt-0.5 text-[10px] leading-4 text-muted">
-                    Add details one step at a time.
-                  </p>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-          <div className="flex items-center justify-between border-t border-line-soft bg-white px-4 py-3 sm:px-5">
-            <span className="text-[10px] text-muted">A simpler way to get set up</span>
+
+          <div className="flex items-center justify-between border-t border-line-soft bg-surface px-4 py-3 sm:px-5">
+            <span className="text-[10px] text-muted">Built around connected school records</span>
             <span className="flex items-center gap-1.5 text-[10px] font-semibold text-forest">
-              Designed for schools
+              School · people · learning
               <GraduationCap aria-hidden="true" className="size-3.5" />
             </span>
           </div>
         </div>
       </div>
-      <div className="absolute -bottom-5 -left-2 hidden items-center gap-2 rounded-2xl border border-white/80 bg-white px-4 py-3 shadow-[0_18px_45px_-24px_rgba(13,47,34,0.38)] sm:flex">
+      <div className="absolute -bottom-5 -left-2 hidden items-center gap-2 rounded-2xl border border-line-strong bg-surface px-4 py-3 shadow-[0_18px_45px_-24px_rgba(13,47,34,0.38)] sm:flex">
         <span className="flex size-8 items-center justify-center rounded-xl bg-mint text-forest">
           <Check aria-hidden="true" className="size-4" />
         </span>
         <span>
-          <span className="block text-[11px] font-bold text-deep">Every detail has a place</span>
-          <span className="block text-[10px] text-muted">Your school profile, made simple</span>
+          <span className="block text-[11px] font-bold text-deep">Connected by school</span>
+          <span className="block text-[10px] text-muted">From branches to learner records</span>
         </span>
       </div>
     </div>
@@ -208,7 +203,7 @@ export function LandingPage() {
               href="#features"
               className="text-sm font-medium text-accent transition-colors hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
             >
-              Features
+              What it covers
             </a>
             <a
               href="#getting-started"
@@ -218,6 +213,7 @@ export function LandingPage() {
             </a>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeControl />
             <Link
               to="/auth/login"
               className="whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-semibold text-accent transition-colors hover:text-accent-dark hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
@@ -226,10 +222,10 @@ export function LandingPage() {
             </Link>
             <Link
               to="/onboarding"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(26,107,69,0.75)] transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-on-forest shadow-[0_8px_18px_-10px_rgba(26,107,69,0.75)] transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
             >
               Get started
-              <ArrowUpRight aria-hidden="true" className="size-4 text-mint-strong" />
+              <ArrowUpRight aria-hidden="true" className="size-4 text-on-forest" />
             </Link>
           </div>
         </nav>
@@ -242,17 +238,17 @@ export function LandingPage() {
             className="pointer-events-none absolute inset-0 -z-10"
             style={{
               background:
-                'radial-gradient(ellipse at 76% 38%, rgba(183,221,198,0.5), transparent 35%), radial-gradient(ellipse at 0% 5%, rgba(232,244,238,0.7), transparent 30%)',
+                'radial-gradient(ellipse at 76% 38%, var(--landing-glow-primary), transparent 35%), radial-gradient(ellipse at 0% 5%, var(--landing-glow-secondary), transparent 30%)',
             }}
           />
           <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-24 pt-14 sm:px-8 sm:pb-28 sm:pt-20 lg:grid-cols-[0.93fr_1.07fr] lg:gap-10 lg:px-10 lg:pb-32 lg:pt-24">
             <div className="relative z-10 max-w-xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-white/80 px-3.5 py-2 text-xs font-semibold text-forest shadow-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-xs font-semibold text-forest shadow-sm">
                 <Sparkles aria-hidden="true" className="size-3.5" />
-                A fresh start for your school
+                A connected foundation for school life
               </span>
               <h1 className="mt-7 text-[2.75rem] font-semibold leading-[1.08] tracking-[-0.055em] text-deep sm:text-6xl lg:text-[4.25rem]">
-                School life,
+                Your whole school,
                 <br />
                 <span className="relative inline-block text-forest">
                   thoughtfully
@@ -265,36 +261,36 @@ export function LandingPage() {
                     <path d="M4 9C72 3 190 2 286 8" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
                   </svg>
                 </span>{' '}
-                managed.
+                connected.
               </h1>
               <p className="mt-6 max-w-lg text-base leading-7 text-muted sm:text-lg sm:leading-8">
-                Meet School SMIS: a calm, connected place to bring your school’s
-                information and everyday administration together.
+                Bring school and branch records, admissions, people, academics,
+                and day-to-day operations into one school management system.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
                   to="/onboarding"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-white shadow-[0_12px_25px_-13px_rgba(26,107,69,0.85)] transition-all hover:-translate-y-0.5 hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-on-forest shadow-[0_12px_25px_-13px_rgba(26,107,69,0.85)] transition-all hover:-translate-y-0.5 hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
                 >
                   Get started for your school
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
                 <a
-                  href="#getting-started"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line-strong bg-white/80 px-5 text-sm font-semibold text-accent transition-colors hover:border-accent/30 hover:bg-white hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+                  href="#features"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-5 text-sm font-semibold text-accent transition-colors hover:border-accent/30 hover:bg-soft hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
                 >
-                  Explore school setup
+                  Explore what it covers
                   <ArrowDown aria-hidden="true" className="size-4 text-forest" />
                 </a>
               </div>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <Check aria-hidden="true" className="size-3.5 text-forest" />
-                  Guided school setup
+                  School and branch records
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Check aria-hidden="true" className="size-3.5 text-forest" />
-                  Built around your school
+                  Learners, families, and staff
                 </span>
               </div>
             </div>
@@ -313,30 +309,27 @@ export function LandingPage() {
           </a>
         </section>
 
-        <section id="features" className="scroll-mt-10 border-y border-line-soft bg-white py-20 sm:py-24">
+        <section id="features" className="scroll-mt-10 border-y border-line-soft bg-surface py-20 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-forest">A better foundation</p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-deep sm:text-4xl">
-                Everything starts with your school
+                School operations, connected
               </h2>
               <p className="mt-4 text-sm leading-6 text-muted sm:text-base">
-                Start with a clear picture of your school. School SMIS gives you a
-                straightforward foundation to grow from.
+                The schema brings school identity, people, learning, and operations
+                into a shared school context.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-5 md:grid-cols-3">
-              {features.map(({ icon: Icon, title, description, color }, index) => (
+            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {features.map(({ icon: Icon, title, description }) => (
                 <article
                   key={title}
                   className="group rounded-2xl border border-line-soft bg-soft p-6 transition-all duration-200 hover:-translate-y-1 hover:border-mint-strong hover:shadow-[0_20px_45px_-32px_rgba(13,47,34,0.35)] sm:p-7"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className={`flex size-11 items-center justify-center rounded-2xl ${color}`}>
-                      <Icon aria-hidden="true" className="size-5" strokeWidth={1.8} />
-                    </span>
-                    <span className="text-xs font-semibold text-muted/60">0{index + 1}</span>
+                  <div className="flex size-11 items-center justify-center rounded-2xl bg-mint text-forest">
+                    <Icon aria-hidden="true" className="size-5" strokeWidth={1.8} />
                   </div>
                   <h3 className="mt-6 text-lg font-semibold tracking-tight text-deep">{title}</h3>
                   <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
@@ -349,43 +342,45 @@ export function LandingPage() {
         <section id="getting-started" className="scroll-mt-10 bg-mint-soft py-20 sm:py-24">
           <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:px-10">
             <div className="max-w-lg">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-forest">Getting started</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-forest">School onboarding</p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-deep sm:text-4xl">
-                Your school’s first steps, made simple.
+                Start with a complete school profile.
               </h2>
               <p className="mt-4 text-sm leading-6 text-muted sm:text-base">
-                Follow a guided flow to add your school identity, contact details,
-                and confirm everything is ready.
+                Follow the same guided flow used to add school information,
+                locations, required documents, and contacts before review.
               </p>
               <Link
                 to="/onboarding"
-                className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-deep px-5 text-sm font-semibold text-white transition-colors hover:bg-forest focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+                className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
               >
                 Start school setup
-                <ArrowRight aria-hidden="true" className="size-4 text-mint-strong" />
+                <ArrowRight aria-hidden="true" className="size-4 text-on-forest" />
               </Link>
             </div>
 
-            <div className="rounded-[1.75rem] border border-white bg-white p-5 shadow-[0_24px_65px_-42px_rgba(13,47,34,0.3)] sm:p-7">
+            <div className="rounded-[1.75rem] border border-line-strong bg-surface p-5 shadow-[0_24px_65px_-42px_rgba(13,47,34,0.3)] sm:p-7">
               <div className="flex items-start gap-4">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-mint text-forest">
                   <ClipboardCheck aria-hidden="true" className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-base font-semibold text-deep">A simple, guided setup</h3>
+                  <h3 className="text-base font-semibold text-deep">Five clear steps</h3>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Move through each step at your own pace. Your progress is easy to follow.
+                    The onboarding flow follows the information your school needs to provide.
                   </p>
                 </div>
               </div>
               <ol className="mt-6 space-y-3">
-                {setupSteps.map((step, index) => (
-                  <li key={step} className="flex items-center gap-3 rounded-xl bg-soft px-4 py-3">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white text-xs font-semibold text-forest">
+                {setupSteps.map(({ title, description }, index) => (
+                  <li key={title} className="flex items-center gap-3 rounded-xl bg-soft px-4 py-3">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-xs font-semibold text-forest">
                       {index + 1}
                     </span>
-                    <span className="text-sm font-medium text-deep">{step}</span>
-                    <span className="ml-auto text-xs text-muted">{index === 0 ? 'A few details' : 'Next'}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-deep">{title}</span>
+                      <span className="mt-0.5 block text-xs text-muted">{description}</span>
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -393,23 +388,24 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="bg-deep px-5 py-16 text-center text-white sm:px-8 sm:py-20">
+        <section className="bg-sidebar px-5 py-16 text-center text-white sm:px-8 sm:py-20">
           <div className="mx-auto max-w-2xl">
             <span className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-white/10 text-mint-strong">
               <BookOpen aria-hidden="true" className="size-5" />
             </span>
             <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Let’s make room for what matters.
+              A clearer picture of your school starts here.
             </h2>
             <p className="mt-3 text-sm leading-6 text-white/65 sm:text-base">
-              Start building a clearer, more connected home for your school.
+              Create your school profile, then build from a foundation shaped around
+              your school’s records.
             </p>
             <Link
               to="/onboarding"
-              className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-deep transition-colors hover:bg-mint focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none"
+              className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none"
             >
               Get started
-              <ArrowUpRight aria-hidden="true" className="size-4 text-forest" />
+              <ArrowUpRight aria-hidden="true" className="size-4 text-on-forest" />
             </Link>
           </div>
         </section>

@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ChevronRight } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  School,
+} from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
 import { mockSession } from "../../lib/mockSession.js";
@@ -9,6 +15,7 @@ import { listSchoolBranches, listSchools } from "../../lib/schoolApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { ProfileMenu } from "./ProfileMenu.jsx";
+import { ThemeControl } from "./ThemeControl.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 
@@ -17,12 +24,13 @@ const scopeStorageKeys = {
   branch: "schoolSmisSupportBranchId",
 };
 
-const impersonationRoles = [
+const rolePreviewOptions = [
+  ["SUPER_ADMIN", "Super admin"],
   ["ADMIN", "School admin"],
   ["BRANCH_ADMIN", "Branch admin"],
+  ["MANAGER", "Manager"],
   ["TEACHER", "Teacher"],
   ["STAFF", "Staff"],
-  ["MANAGER", "Manager"],
   ["BURSAR", "Bursar"],
   ["STUDENT", "Student"],
   ["PARENT", "Parent"],
@@ -31,13 +39,14 @@ const impersonationRoles = [
 const pageTitles = {
   "/": "School name",
   "/overview": "Overview",
+  "/documents/preview": "Document preview",
   "/onboarding": "School onboarding",
   "/school/profile": "Update school",
   "/school/view": "School profile",
   "/school/directory": "School directory",
   "/users": "User directory",
   "/parents": "Parents",
-  "/admissions": "Student applications",
+  "/admissions": "Admissions",
   "/admissions/new": "New application",
   "/admissions/academics": "Academic years",
   "/admissions/academic-years": "Academic years",
@@ -72,12 +81,11 @@ export function Navbar() {
     useState(false);
   const [hasFocusedBranchSelector, setHasFocusedBranchSelector] =
     useState(false);
-  const [impersonationRole, setImpersonationRole] = useState("");
-  const [impersonationTargetId, setImpersonationTargetId] = useState("");
   const isImpersonating = Boolean(user?.isImpersonated);
   const isSuperAdmin =
     !import.meta.env.PROD &&
-    user?.role === "SUPER_ADMIN" &&
+    (user?.role === "SUPER_ADMIN" ||
+      user?.roleBeforePreview === "SUPER_ADMIN") &&
     !isImpersonating;
   const isDevelopmentSupportSession =
     !import.meta.env.PROD &&
@@ -88,10 +96,7 @@ export function Navbar() {
   const schoolsQuery = useQuery({
     queryKey: [...schoolQueryKeys.all, "support-scope", user?.id],
     queryFn: () => listSchools({ page: 1, pageSize: 100, isActive: true }),
-    enabled:
-      isSupportContext &&
-      (hasFocusedSchoolSelector ||
-        (isSuperAdmin && Boolean(impersonationRole))),
+    enabled: isSupportContext && (isSuperAdmin || hasFocusedSchoolSelector),
   });
   const schools = schoolsQuery.data?.data?.schools || [];
   const schoolId = schools.some(({ id }) => id === selectedSchoolId)
@@ -113,16 +118,6 @@ export function Navbar() {
   const isLoadingSchools = schoolsQuery.isPending;
   const isLoadingBranches = branchesQuery.isPending;
   const [isSwitching, setIsSwitching] = useState(false);
-  const impersonationUsersQuery = useQuery({
-    queryKey: ["impersonation-users", schoolId, impersonationRole],
-    queryFn: () => authApi.listImpersonationUsers(schoolId, "all"),
-    enabled: isSuperAdmin && Boolean(schoolId && impersonationRole),
-  });
-  const impersonationTargets =
-    impersonationUsersQuery.data?.data?.users?.filter(
-      ({ isActive: active, role }) =>
-        active && role === impersonationRole && role !== "SUPER_ADMIN",
-    ) || [];
   const scopeError =
     schoolsQuery.error?.message ||
     branchesQuery.error?.message ||
@@ -141,17 +136,15 @@ export function Navbar() {
   }, [branchesQuery.error]);
 
   useEffect(() => {
-    if (impersonationUsersQuery.error) {
-      notifyError(impersonationUsersQuery.error, {
-        id: "impersonation-users-load",
-      });
-    }
-  }, [impersonationUsersQuery.error]);
-
-  useEffect(() => {
     if (isSupportContext && schoolId) {
+      const previousSchoolId = window.sessionStorage.getItem(
+        scopeStorageKeys.school,
+      );
       window.sessionStorage.setItem(scopeStorageKeys.school, schoolId);
       window.sessionStorage.setItem(scopeStorageKeys.branch, branchId);
+      if (previousSchoolId !== schoolId) {
+        window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
+      }
     }
   }, [branchId, isSupportContext, schoolId]);
 
@@ -210,38 +203,32 @@ export function Navbar() {
     }
   };
 
+  const changeSuperAdminSchool = (nextSchoolId) => {
+    setSelectedSchoolId(nextSchoolId);
+    setSelectedBranchId("all");
+    window.sessionStorage.setItem(scopeStorageKeys.school, nextSchoolId);
+    window.sessionStorage.setItem(scopeStorageKeys.branch, "all");
+    window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
+    if (pathname === "/school/view" && nextSchoolId) {
+      navigate(`/school/view?schoolId=${encodeURIComponent(nextSchoolId)}`, {
+        replace: true,
+      });
+    }
+  };
+
   const changeBranch = (nextBranchId) => {
     setSelectedBranchId(nextBranchId);
     window.sessionStorage.setItem(scopeStorageKeys.branch, nextBranchId);
     window.dispatchEvent(new Event("schoolSmisSupportScopeChanged"));
   };
 
-  const startImpersonation = async () => {
-    if (!impersonationTargetId) return;
-    setScopeError("");
-    setIsSwitching(true);
-    try {
-      const impersonation = await authApi.impersonate(impersonationTargetId);
-      setUser({
-        ...impersonation.data.user,
-        isImpersonated: true,
-        actorId: impersonation.data.actorId,
-      });
-      const target = impersonationTargets.find(
-        ({ id }) => id === impersonationTargetId,
-      );
-      notifySuccess(
-        `You are now viewing ${target?.fullName || "the selected user's"} workspace.`,
-      );
-      setImpersonationRole("");
-      setImpersonationTargetId("");
-      navigate("/overview", { replace: true });
-    } catch (error) {
-      setScopeError(error.message);
-      notifyError(error);
-    } finally {
-      setIsSwitching(false);
-    }
+  const previewRole = (nextRole) => {
+    const originalRole = user?.roleBeforePreview || user?.role;
+    setUser({
+      ...user,
+      role: nextRole || originalRole,
+      roleBeforePreview: nextRole ? originalRole : undefined,
+    });
   };
 
   const endImpersonation = async () => {
@@ -336,85 +323,70 @@ export function Navbar() {
           </div>
 
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-sm">
+            <ThemeControl />
             {isSuperAdmin ? (
               <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
-                <span
-                  className="max-w-36 truncate text-[11px] text-muted"
-                  title={
-                    selectedSchool
-                      ? `Accounts from ${formatSchoolName(selectedSchool.schoolName)}`
-                      : "No school selected"
-                  }
-                >
-                  {selectedSchool
-                    ? formatSchoolName(selectedSchool.schoolName)
-                    : schoolsQuery.isPending
-                      ? "Loading schools…"
-                      : "No school selected"}
-                </span>
-                <label className="sr-only" htmlFor="impersonation-role">
-                  Role to impersonate
-                </label>
-                <select
-                  id="impersonation-role"
-                  aria-label="Role to impersonate"
-                  value={impersonationRole}
-                  onChange={(event) => {
-                    setImpersonationRole(event.target.value);
-                    setImpersonationTargetId("");
-                  }}
-                  disabled={isSwitching}
-                  className="max-w-40 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:opacity-50"
-                >
-                  <option value="">Impersonate role…</option>
-                  {impersonationRoles.map(([role, label]) => (
-                    <option key={role} value={role}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                {impersonationRole ? (
-                  <>
-                    <label className="sr-only" htmlFor="impersonation-user">
-                      Account to impersonate
-                    </label>
-                    <select
-                      id="impersonation-user"
-                      aria-label="Account to impersonate"
-                      value={impersonationTargetId}
-                      onChange={(event) =>
-                        setImpersonationTargetId(event.target.value)
-                      }
-                      disabled={
-                        isSwitching ||
-                        impersonationUsersQuery.isPending ||
-                        impersonationTargets.length === 0
-                      }
-                      className="max-w-52 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:opacity-50"
-                    >
+                <label className="relative flex max-w-[min(44vw,280px)] items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+                  <School
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted"
+                  />
+                  <span className="sr-only">Selected school</span>
+                  <select
+                    id="support-school"
+                    aria-label="Selected school"
+                    onFocus={() => setHasFocusedSchoolSelector(true)}
+                    value={schoolId}
+                    onChange={(event) =>
+                      changeSuperAdminSchool(event.target.value)
+                    }
+                    disabled={isLoadingSchools || schools.length === 0 || isSwitching}
+                    className="w-full min-w-0 appearance-none bg-transparent pr-5 text-xs font-semibold text-deep outline-none disabled:opacity-50"
+                  >
+                    {!schools.length ? (
                       <option value="">
-                        {impersonationUsersQuery.isPending
-                          ? "Loading accounts…"
-                          : impersonationTargets.length
-                            ? `Select ${impersonationTargets.length} account${impersonationTargets.length === 1 ? "" : "s"}…`
-                            : `No active ${impersonationRole.replaceAll("_", " ").toLowerCase()} accounts`}
+                        {isLoadingSchools ? "Loading schools…" : "No active schools"}
                       </option>
-                      {impersonationTargets.map((target) => (
-                        <option key={target.id} value={target.id}>
-                          {target.fullName} · {target.email}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => void startImpersonation()}
-                      disabled={!impersonationTargetId || isSwitching}
-                      className="rounded-xl bg-forest px-3 py-2 text-xs font-semibold text-white transition hover:bg-forest-dark focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {isSwitching ? "Switching…" : "Switch"}
-                    </button>
-                  </>
-                ) : null}
+                    ) : null}
+                    {schools.map((school) => (
+                      <option key={school.id} value={school.id}>
+                        {formatSchoolName(school.schoolName)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2 size-4 text-muted"
+                  />
+                </label>
+                <label className="sr-only" htmlFor="role-preview">
+                  Preview role for UI
+                </label>
+                <label className="relative flex max-w-[min(38vw,190px)] items-center gap-2 rounded-xl border border-line bg-page px-2.5 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+                  <Eye
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted"
+                  />
+                  <select
+                    id="role-preview"
+                    aria-label="Preview role for UI"
+                    value={user?.roleBeforePreview ? user.role : ""}
+                    onChange={(event) => previewRole(event.target.value)}
+                    disabled={isSwitching || !schoolId}
+                    className="w-full min-w-0 appearance-none bg-transparent pr-4 text-xs font-semibold text-deep outline-none disabled:opacity-50"
+                  >
+                    <option value="">Actual role</option>
+                    {rolePreviewOptions.map(([role, label]) => (
+                      <option key={role} value={role}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2 size-4 text-muted"
+                  />
+                </label>
               </div>
             ) : null}
             {isDevelopmentSupportSession ? (
@@ -422,23 +394,33 @@ export function Navbar() {
                 <label className="sr-only" htmlFor="support-school">
                   School context
                 </label>
-                <select
-                  id="support-school"
-                  aria-label="School context"
-                  onFocus={() => setHasFocusedSchoolSelector(true)}
-                  value={schoolId}
-                  onChange={(event) => changeSchool(event.target.value)}
-                  disabled={
-                    isLoadingSchools || schools.length === 0 || isSwitching
-                  }
-                  className="max-w-52 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-                >
-                  {schools.map((school) => (
-                    <option key={school.id} value={school.id}>
-                      {formatSchoolName(school.schoolName)}
-                    </option>
-                  ))}
-                </select>
+                <label className="relative flex max-w-[min(44vw,280px)] items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+                  <School
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted"
+                  />
+                  <select
+                    id="support-school"
+                    aria-label="School context"
+                    onFocus={() => setHasFocusedSchoolSelector(true)}
+                    value={schoolId}
+                    onChange={(event) => changeSchool(event.target.value)}
+                    disabled={
+                      isLoadingSchools || schools.length === 0 || isSwitching
+                    }
+                    className="w-full min-w-0 appearance-none bg-transparent pr-5 text-xs font-semibold text-deep outline-none disabled:opacity-50"
+                  >
+                    {schools.map((school) => (
+                      <option key={school.id} value={school.id}>
+                        {formatSchoolName(school.schoolName)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2 size-4 text-muted"
+                  />
+                </label>
                 <label className="sr-only" htmlFor="support-branch">
                   Branch context
                 </label>
@@ -481,7 +463,7 @@ export function Navbar() {
             ) : pathname.startsWith("/auth") ? (
               <Link
                 to="/onboarding"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-deep px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-forest focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2.5 text-xs font-semibold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
               >
                 Create school profile
               </Link>
@@ -502,7 +484,7 @@ export function Navbar() {
                 </Link>
                 <Link
                   to="/onboarding"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-deep px-2.5 py-2.5 text-[11px] font-semibold text-white shadow-sm transition-all hover:bg-forest focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-on-forest shadow-sm transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
                 >
                   Get started
                 </Link>

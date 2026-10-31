@@ -272,7 +272,7 @@ export function DatePicker({
                   aria-pressed={selected}
                   onClick={() => selectDate(dateValue)}
                   disabled={isOutsideDateRange}
-                  className={`grid h-7 place-items-center rounded-md text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-35 ${selected ? 'bg-forest font-bold text-white hover:bg-forest-dark' : inMonth ? 'text-ink hover:bg-mint' : 'text-muted hover:bg-page'} ${isToday && !selected ? 'ring-1 ring-inset ring-mint-strong' : ''}`}
+                  className={`grid h-7 place-items-center rounded-md text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-35 ${selected ? 'bg-forest font-bold text-on-forest hover:bg-forest-dark' : inMonth ? 'text-ink hover:bg-mint' : 'text-muted hover:bg-page'} ${isToday && !selected ? 'ring-1 ring-inset ring-mint-strong' : ''}`}
                 >
                   {date.getDate()}
                 </button>

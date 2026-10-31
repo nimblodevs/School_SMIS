@@ -124,6 +124,17 @@ export function ChangePasswordPage() {
               className="size-5 transition-transform group-hover:translate-x-0.5"
             />
           </Button>
+
+          <Link
+            to="/overview"
+            className="mx-auto flex min-h-8 w-fit items-center justify-center 
+            gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition 
+            hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+           Back to dashboard
+          </Link>
+          
         </form>
       </div>
       <nav
@@ -132,7 +143,9 @@ export function ChangePasswordPage() {
       >
         <Link
           to="/overview"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 
+          text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline 
+          focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
           Back to dashboard

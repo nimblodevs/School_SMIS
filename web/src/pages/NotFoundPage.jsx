@@ -25,7 +25,7 @@ export function NotFoundPage() {
 
         <Link
           to="/"
-          className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+          className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-on-forest shadow-sm transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to home

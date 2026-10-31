@@ -65,6 +65,8 @@ export const createAdmissionSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
   middleName: z.string().trim().max(100).optional(),
   lastName: z.string().trim().min(1).max(100),
+  previousSchool: z.string().trim().max(200).optional(),
+  meanGrade: z.string().trim().max(50).optional(),
   nationalIdNumber: z.string().trim().min(5).max(30).optional(),
   birthCertificateNumber: z.string().trim().min(5).max(30),
   passportNumber: z.string().trim().min(5).max(30).optional(),
@@ -85,17 +87,27 @@ export const createAdmissionSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const reviewAdmissionSchema = z.object({
-  status: z.enum([
-    "UNDER_REVIEW",
-    "RETURNED",
-    "ACCEPTED",
-    "WAITLISTED",
-    "REJECTED",
-    "WITHDRAWN",
-  ]),
-  note: z.string().trim().max(4000).optional(),
-});
+export const reviewAdmissionSchema = z
+  .object({
+    status: z.enum([
+      "UNDER_REVIEW",
+      "RETURNED",
+      "ACCEPTED",
+      "WAITLISTED",
+      "REJECTED",
+      "WITHDRAWN",
+    ]),
+    note: z.string().trim().max(4000).optional(),
+  })
+  .refine(
+    ({ status, note }) =>
+      !["RETURNED", "REJECTED", "WITHDRAWN"].includes(status) ||
+      Boolean(note),
+    {
+      message: "A review note is required for returned, rejected, or withdrawn applications.",
+      path: ["note"],
+    },
+  );
 
 export const resubmitAdmissionSchema = createAdmissionSchema
   .omit({
