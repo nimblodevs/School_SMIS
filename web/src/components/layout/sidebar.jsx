@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowDown,
   Baby,
+  BusFront,
   ClipboardList,
   FileClock,
   LayoutGrid,
@@ -55,6 +56,16 @@ const navigationGroups = [
         label: "Classes and streams",
         to: "/admissions/classes",
         icon: School,
+      },
+      {
+        label: "Transport",
+        to: "/transport",
+        icon: BusFront,
+      },
+      {
+        label: "Manage fleet",
+        to: "/transport/fleet",
+        icon: BusFront,
       },
     ],
   },
@@ -192,10 +203,7 @@ function SidebarSubmenu({
         />
       </button>
       {isOpen ? (
-        <div
-          id={submenuId}
-          className="ml-5 border-l border-white/10 py-1 pl-2"
-        >
+        <div id={submenuId} className="ml-5 border-l border-white/10 py-1 pl-2">
           {item.children
             .filter((child) => {
               if (isUsersMenu) {
@@ -254,31 +262,27 @@ export function Sidebar({ onboardingOnly = false }) {
     ["ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"].includes(user?.role);
   const canReadAuditLogs =
     hasDevelopmentPageAccess ||
-    (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") &&
-    !user?.isImpersonated;
+    ((user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") &&
+      !user?.isImpersonated);
   const canReadApplications =
     hasDevelopmentPageAccess ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(
       user?.role,
     ) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
   const canCreateApplications =
     hasDevelopmentPageAccess ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
   const canManageAcademics =
     hasDevelopmentPageAccess ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
   const canManageStudents =
     hasDevelopmentPageAccess ||
     ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
     (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
   const isSchoolProfile = pathname === "/school/profile";
 
   return (
@@ -331,6 +335,14 @@ export function Sidebar({ onboardingOnly = false }) {
                       ) : null
                     ) : item.label === "Audit logs" ? (
                       canReadAuditLogs ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "Transport" ? (
+                      canManageStudents ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "Manage fleet" ? (
+                      canManageStudents ? (
                         <SidebarLink key={item.label} {...item} />
                       ) : null
                     ) : item.children ? (

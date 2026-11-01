@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Baby, Pencil, Plus, Search } from "lucide-react";
+import {
+  Baby,
+  Building2,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Search,
+  ShieldAlert,
+  UsersRound,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
 import { RetryState } from "../../components/ui/RetryState.jsx";
@@ -18,6 +27,7 @@ import {
 import {
   createStudent,
   listStudents,
+  promoteStudents,
   setStudentActive,
   setStudentSuspension,
   updateStudent,
@@ -36,6 +46,88 @@ const relationLabels = {
   GUARDIAN: "Guardian",
 };
 
+function BulkPromotionForm({ years, classes, selectedCount, saving, onSubmit }) {
+  const [academicYearId, setAcademicYearId] = useState("");
+  const [classLevelId, setClassLevelId] = useState("");
+  const [streamId, setStreamId] = useState("");
+  const streams = useMemo(
+    () => classes.find((level) => level.id === classLevelId)?.streams || [],
+    [classes, classLevelId],
+  );
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (academicYearId && streamId) onSubmit({ academicYearId, streamId });
+      }}
+    >
+      <p className="text-sm text-muted">
+        Promote {selectedCount} selected students into the same class and stream
+        for the next academic year. Their previous enrollments remain in history.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1.5 text-xs font-semibold text-deep">
+          Academic year
+          <select
+            className={inputClass}
+            value={academicYearId}
+            onChange={(event) => setAcademicYearId(event.target.value)}
+            required
+          >
+            <option value="">Select year</option>
+            {years.map((year) => (
+              <option key={year.id} value={year.id}>{year.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-xs font-semibold text-deep">
+          Class
+          <select
+            className={inputClass}
+            value={classLevelId}
+            onChange={(event) => {
+              setClassLevelId(event.target.value);
+              setStreamId("");
+            }}
+            required
+          >
+            <option value="">Select class</option>
+            {classes.map((level) => (
+              <option key={level.id} value={level.id}>{level.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-xs font-semibold text-deep">
+          Stream
+          <select
+            className={inputClass}
+            value={streamId}
+            onChange={(event) => setStreamId(event.target.value)}
+            disabled={!classLevelId}
+            required
+          >
+            <option value="">Select stream</option>
+            {streams.map((stream) => (
+              <option key={stream.id} value={stream.id}>{stream.name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={!academicYearId || !streamId || saving}
+          className="min-h-10 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-deep disabled:opacity-50"
+        >
+          {saving ? "Promoting…" : `Promote ${selectedCount} students`}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function StudentsPage() {
   const actor = useAuth((state) => state.user);
   const queryClient = useQueryClient();
@@ -50,6 +142,7 @@ export function StudentsPage() {
   );
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [lifecycleStatusFilter, setLifecycleStatusFilter] = useState("all");
   const [classFilter, setClassFilter] = useState("all");
   const [streamFilter, setStreamFilter] = useState("all");
   const [branchFilter, setBranchFilter] = useState("all");
@@ -57,6 +150,8 @@ export function StudentsPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [suspensionTarget, setSuspensionTarget] = useState(null);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [isPromotionOpen, setIsPromotionOpen] = useState(false);
   const [guardianSearch, setGuardianSearch] = useState("");
   const debouncedGuardianSearch = useDebouncedValue(guardianSearch);
   const [page, setPage] = useState(1);
@@ -67,6 +162,17 @@ export function StudentsPage() {
       isPlatformAdmin ? getSchool(selectedSchoolId) : getCurrentSchool(),
     enabled: Boolean(selectedSchoolId),
   });
+  const bulkPromotionMutation = useMutation({
+    mutationFn: (placement) =>
+      promoteStudents(selectedEligibleIds, placement, selectedSchoolId),
+    onSuccess: async (result) => {
+      setIsPromotionOpen(false);
+      setSelectedStudentIds([]);
+      notifySuccess(`${result?.data?.promoted || selectedEligibleIds.length} students promoted.`);
+      await queryClient.invalidateQueries({ queryKey: ["students"] });
+    },
+    onError: notifyError,
+  });
 
   useEffect(() => {
     if (!isPlatformAdmin) return undefined;
@@ -74,6 +180,7 @@ export function StudentsPage() {
       setSchoolId(
         window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "",
       );
+      setSelectedStudentIds([]);
       setPage(1);
     };
     window.addEventListener(
@@ -94,6 +201,7 @@ export function StudentsPage() {
       search,
       page,
       statusFilter,
+      lifecycleStatusFilter,
       classFilter,
       streamFilter,
       branchFilter,
@@ -104,6 +212,7 @@ export function StudentsPage() {
           schoolId: selectedSchoolId,
           search,
           isActive: statusFilter,
+          lifecycleStatus: lifecycleStatusFilter,
           classLevelId: classFilter !== "all" ? classFilter : undefined,
           streamId: streamFilter !== "all" ? streamFilter : undefined,
           branchId: branchFilter !== "all" ? branchFilter : undefined,
@@ -116,6 +225,18 @@ export function StudentsPage() {
   });
   const pagination = studentsQuery.data?.data;
   const students = pagination?.items || [];
+  const eligibleStudents = students.filter(
+    (student) =>
+      student.isActive &&
+      student.lifecycleStatus === "ACTIVE" &&
+      Boolean(student.placement),
+  );
+  const selectedEligibleIds = selectedStudentIds.filter((studentId) =>
+    eligibleStudents.some((student) => student.id === studentId),
+  );
+  const allEligibleSelected =
+    eligibleStudents.length > 0 &&
+    eligibleStudents.every((student) => selectedStudentIds.includes(student.id));
 
   const branchesQuery = useQuery({
     queryKey: ["schools", selectedSchoolId, "branches"],
@@ -232,22 +353,22 @@ export function StudentsPage() {
 
   return (
     <PageContainer width="wide" className="space-y-6">
-      <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
+      <header className="relative overflow-hidden rounded-[1.75rem] bg-sidebar px-5 py-4 text-white shadow-xl sm:px-7 sm:py-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
         />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-mint-strong">
               <Baby aria-hidden="true" className="size-4" />
               Student management
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
               Students
             </h1>
-            <p className="mt-2 max-w-xl text-sm text-white/65">
-              Every enrolled and manually added student, with class placement
+            <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/65">
+              Current and former students, academic progress, branch transfers,
               and guardian links in one register.
             </p>
           </div>
@@ -271,6 +392,56 @@ export function StudentsPage() {
         isLoading={selectedSchoolQuery.isPending}
       />
 
+      <section
+        aria-label="Student register summary"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {[
+          {
+            label: "Matching students",
+            value: pagination?.total,
+            icon: UsersRound,
+            detail: "Based on current filters",
+          },
+          {
+            label: "Active on this page",
+            value: students.filter((student) => student.isActive).length,
+            icon: CheckCircle2,
+            detail: "Current page",
+          },
+          {
+            label: "Suspended on this page",
+            value: students.filter((student) => student.isSuspended).length,
+            icon: ShieldAlert,
+            detail: "Current page",
+          },
+          {
+            label: "Branches",
+            value: branches.length,
+            icon: Building2,
+            detail: "Available for this school",
+          },
+        ].map(({ label, value, icon: Icon, detail }) => (
+          <article
+            key={label}
+            className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)]"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-forest">
+              <Icon aria-hidden="true" className="size-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-muted">{label}</p>
+              <p className="mt-0.5 text-xl font-semibold tracking-tight text-deep">
+                {studentsQuery.isPending || value === undefined
+                  ? "—"
+                  : value.toLocaleString()}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-muted">{detail}</p>
+            </div>
+          </article>
+        ))}
+      </section>
+
       <section className="overflow-hidden rounded-3xl border border-line/80 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-line p-4 sm:p-5">
           <div>
@@ -290,6 +461,7 @@ export function StudentsPage() {
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
+                  setSelectedStudentIds([]);
                   setPage(1);
                 }}
               />
@@ -301,6 +473,7 @@ export function StudentsPage() {
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(event.target.value);
+                  setSelectedStudentIds([]);
                   setPage(1);
                 }}
               >
@@ -309,12 +482,28 @@ export function StudentsPage() {
                 <option value="false">Inactive only</option>
               </select>
               <select
+                aria-label="Lifecycle filter"
+                className={`${inputClass} h-12 bg-surface py-0 lg:w-40`}
+                value={lifecycleStatusFilter}
+                onChange={(event) => {
+                  setLifecycleStatusFilter(event.target.value);
+                  setSelectedStudentIds([]);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All lifecycle statuses</option>
+                <option value="ACTIVE">Current students</option>
+                <option value="WITHDRAWN">Withdrawn</option>
+                <option value="GRADUATED">Graduated / alumni</option>
+              </select>
+              <select
                 aria-label="Class filter"
                 className={`${inputClass} h-12 bg-surface py-0 lg:w-36`}
                 value={classFilter}
                 onChange={(event) => {
                   setClassFilter(event.target.value);
                   setStreamFilter("all");
+                  setSelectedStudentIds([]);
                   setPage(1);
                 }}
               >
@@ -331,6 +520,7 @@ export function StudentsPage() {
                 value={streamFilter}
                 onChange={(event) => {
                   setStreamFilter(event.target.value);
+                  setSelectedStudentIds([]);
                   setPage(1);
                 }}
                 disabled={classFilter === "all"}
@@ -350,6 +540,7 @@ export function StudentsPage() {
                   value={branchFilter}
                   onChange={(event) => {
                     setBranchFilter(event.target.value);
+                    setSelectedStudentIds([]);
                     setPage(1);
                   }}
                 >
@@ -363,6 +554,21 @@ export function StudentsPage() {
               )}
             </div>
           </div>
+          {selectedEligibleIds.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mint-strong/40 bg-mint/20 px-4 py-3">
+              <p className="text-sm font-semibold text-deep">
+                {selectedEligibleIds.length} current student
+                {selectedEligibleIds.length === 1 ? "" : "s"} selected
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsPromotionOpen(true)}
+                className="min-h-9 rounded-lg bg-forest px-3.5 text-xs font-bold text-on-forest transition hover:bg-deep"
+              >
+                Promote selected
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {!selectedSchoolId ? (
@@ -392,6 +598,23 @@ export function StudentsPage() {
             <table className="w-full min-w-[62rem] text-left text-sm">
               <thead className="border-b border-line bg-page/70 text-xs font-semibold uppercase tracking-wide text-muted">
                 <tr>
+                  <th className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all eligible students on this page"
+                      checked={allEligibleSelected}
+                      disabled={!eligibleStudents.length}
+                      onChange={(event) => {
+                        const eligibleIds = eligibleStudents.map(({ id }) => id);
+                        setSelectedStudentIds((current) =>
+                          event.target.checked
+                            ? [...new Set([...current, ...eligibleIds])]
+                            : current.filter((id) => !eligibleIds.includes(id)),
+                        );
+                      }}
+                      className="size-4 accent-forest"
+                    />
+                  </th>
                   <th className="px-5 py-3">Admission no</th>
                   <th className="px-3 py-3">Student</th>
                   <th className="px-3 py-3">Age</th>
@@ -407,6 +630,26 @@ export function StudentsPage() {
                   const age = ageInYears(student.dateOfBirth);
                   return (
                     <tr key={student.id} className="transition hover:bg-page/50">
+                      <td className="px-4 py-4">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${student.fullName} for promotion`}
+                          checked={selectedStudentIds.includes(student.id)}
+                          disabled={
+                            !student.isActive ||
+                            student.lifecycleStatus !== "ACTIVE" ||
+                            !student.placement
+                          }
+                          onChange={(event) =>
+                            setSelectedStudentIds((current) =>
+                              event.target.checked
+                                ? [...current, student.id]
+                                : current.filter((id) => id !== student.id),
+                            )
+                          }
+                          className="size-4 accent-forest"
+                        />
+                      </td>
                       <td className="px-5 py-4 font-semibold text-deep">
                         {student.admissionNo || "—"}
                       </td>
@@ -447,7 +690,11 @@ export function StudentsPage() {
                             </p>
                           </>
                         ) : (
-                          <span className="text-muted">Not placed</span>
+                          <span className="text-muted">
+                            {student.lifecycleStatus === "ACTIVE"
+                              ? "Not placed"
+                              : "No current enrollment"}
+                          </span>
                         )}
                       </td>
                       <td className="px-3 py-4 text-xs text-deep">
@@ -474,14 +721,22 @@ export function StudentsPage() {
                       <td className="px-3 py-4">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                            student.isSuspended
+                            student.lifecycleStatus === "GRADUATED"
+                              ? "bg-sky-50 text-sky-700"
+                              : student.lifecycleStatus === "WITHDRAWN"
+                                ? "bg-amber-50 text-amber-800"
+                                : student.isSuspended
                               ? "bg-error-soft text-error"
                               : student.isActive
                                 ? "bg-emerald-50 text-emerald-700"
                               : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {student.isSuspended
+                          {student.lifecycleStatus === "GRADUATED"
+                            ? "Alumni"
+                            : student.lifecycleStatus === "WITHDRAWN"
+                              ? "Withdrawn"
+                              : student.isSuspended
                             ? "Suspended"
                             : student.isActive
                               ? "Active"
@@ -498,7 +753,7 @@ export function StudentsPage() {
                             <Pencil aria-hidden="true" className="size-3.5" />
                             Edit
                           </button>
-                          <button
+                          {student.lifecycleStatus === "ACTIVE" ? <button
                             type="button"
                             onClick={() => setStatusTarget(student)}
                             className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
@@ -508,8 +763,8 @@ export function StudentsPage() {
                             }`}
                           >
                             {student.isActive ? "Deactivate" : "Reactivate"}
-                          </button>
-                          <button
+                          </button> : null}
+                          {student.lifecycleStatus === "ACTIVE" ? <button
                             type="button"
                             onClick={() => setSuspensionTarget(student)}
                             className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
@@ -519,7 +774,7 @@ export function StudentsPage() {
                             }`}
                           >
                             {student.isSuspended ? "Lift suspension" : "Suspend"}
-                          </button>
+                          </button> : null}
                         </div>
                       </td>
                     </tr>
@@ -539,7 +794,10 @@ export function StudentsPage() {
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((current) => current - 1)}
+                onClick={() => {
+                  setSelectedStudentIds([]);
+                  setPage((current) => current - 1);
+                }}
                 className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
               >
                 Previous
@@ -547,7 +805,10 @@ export function StudentsPage() {
               <button
                 type="button"
                 disabled={page >= pagination.pageCount}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => {
+                  setSelectedStudentIds([]);
+                  setPage((current) => current + 1);
+                }}
                 className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
               >
                 Next
@@ -608,6 +869,25 @@ export function StudentsPage() {
             onCancel={() => setEditTarget(null)}
             onSubmit={(body) =>
               updateMutation.mutate({ studentId: editTarget.id, body })
+            }
+          />
+        </ModalShell>
+      ) : null}
+
+      {isPromotionOpen ? (
+        <ModalShell
+          eyebrow="Student lifecycle"
+          title="Promote students"
+          description="Create the next academic-year enrollment for each selected student."
+          onClose={() => setIsPromotionOpen(false)}
+        >
+          <BulkPromotionForm
+            years={years}
+            classes={classes}
+            selectedCount={selectedEligibleIds.length}
+            saving={bulkPromotionMutation.isPending}
+            onSubmit={(placement) =>
+              bulkPromotionMutation.mutate(placement)
             }
           />
         </ModalShell>

@@ -52,6 +52,7 @@ export function listStudents(
     streamId,
     classLevelId,
     isActive = "all",
+    lifecycleStatus = "all",
     search,
     page = 1,
     pageSize = 25,
@@ -66,11 +67,63 @@ export function listStudents(
   if (streamId) params.set("streamId", streamId);
   if (classLevelId) params.set("classLevelId", classLevelId);
   if (isActive !== "all") params.set("isActive", isActive);
+  if (lifecycleStatus !== "all") params.set("lifecycleStatus", lifecycleStatus);
   if (search?.trim()) params.set("search", search.trim());
   return request(`?${params}`, {
     headers: schoolHeaders(schoolId),
     signal,
   });
+}
+
+export function listTransportAssignments(
+  { schoolId, page = 1, pageSize = 10, search, routeName, shift },
+  { signal } = {},
+) {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (search?.trim()) params.set("search", search.trim());
+  if (routeName) params.set("routeName", routeName);
+  if (shift) params.set("shift", shift);
+  return request(`/transport?${params}`, {
+    headers: schoolHeaders(schoolId),
+    signal,
+  });
+}
+
+export function assignStudentTransport(body, schoolId) {
+  return request("/transport", {
+    method: "POST",
+    body,
+    headers: schoolHeaders(schoolId),
+  });
+}
+
+export function getTransportResources(schoolId, { signal } = {}) {
+  return request("/transport/manage", {
+    headers: schoolHeaders(schoolId),
+    signal,
+  });
+}
+
+export function createTransportResource(resource, body, schoolId) {
+  return request(`/transport/manage/${encodeURIComponent(resource)}`, {
+    method: "POST",
+    body,
+    headers: schoolHeaders(schoolId),
+  });
+}
+
+export function updateTransportResource(resource, resourceId, body, schoolId) {
+  return request(
+    `/transport/manage/${encodeURIComponent(resource)}/${encodeURIComponent(resourceId)}`,
+    {
+      method: "PATCH",
+      body,
+      headers: schoolHeaders(schoolId),
+    },
+  );
 }
 
 export function createStudent(body, schoolId) {
@@ -100,6 +153,22 @@ export function setStudentPlacement(studentId, body, schoolId) {
   return request(`/${encodeURIComponent(studentId)}/placement`, {
     method: "POST",
     body,
+    headers: schoolHeaders(schoolId),
+  });
+}
+
+export function promoteStudents(studentIds, placement, schoolId) {
+  return request("/promotions", {
+    method: "POST",
+    body: { studentIds, ...placement },
+    headers: schoolHeaders(schoolId),
+  });
+}
+
+export function setStudentLifecycle(studentId, status, reason, schoolId) {
+  return request(`/${encodeURIComponent(studentId)}/lifecycle`, {
+    method: "PATCH",
+    body: { status, reason },
     headers: schoolHeaders(schoolId),
   });
 }

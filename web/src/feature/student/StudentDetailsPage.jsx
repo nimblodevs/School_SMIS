@@ -4,8 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Baby,
+  BusFront,
   CalendarDays,
+  Ellipsis,
   GraduationCap,
+  LogOut,
   Pencil,
   PhoneCall,
   ShieldCheck,
@@ -21,6 +24,7 @@ import { listSchoolBranches } from "../../lib/schoolApi.js";
 import {
   getStudent,
   setStudentActive,
+  setStudentLifecycle,
   setStudentPlacement,
   setStudentSuspension,
   updateStudent,
@@ -32,7 +36,12 @@ import {
 } from "./StudentForm.jsx";
 import { StudentSuspensionDialog } from "./StudentSuspensionDialog.jsx";
 import { inputClass as fieldInputClass } from "./studentFormStyles.js";
-import { ageInYears, formatDate, formatAge } from "../../utils/date.js";
+import {
+  ageInYears,
+  formatDate,
+  formatDateTime,
+  formatAge,
+} from "../../utils/date.js";
 
 const relationLabels = {
   MOTHER: "Mother",
@@ -66,7 +75,7 @@ function DetailRow({ label, value }) {
   );
 }
 
-function MoveToClassForm({ years, classes, saving, onSubmitted }) {
+function MoveToClassForm({ years, classes, currentPlacement, saving, onSubmitted }) {
   const [academicYearId, setAcademicYearId] = useState("");
   const [classLevelId, setClassLevelId] = useState("");
   const [streamId, setStreamId] = useState("");
@@ -142,7 +151,55 @@ function MoveToClassForm({ years, classes, saving, onSubmitted }) {
           disabled={!canSubmit || saving}
           className="min-h-10 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-deep disabled:opacity-50"
         >
-          {saving ? "Moving…" : "Move to class"}
+          {saving
+            ? "Saving…"
+            : currentPlacement?.academicYearId === academicYearId
+              ? "Move to class"
+              : currentPlacement
+                ? "Promote student"
+                : "Place student"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function StudentLifecycleForm({ status, saving, onSubmitted }) {
+  const [reason, setReason] = useState("");
+  const isGraduation = status === "GRADUATED";
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (reason.trim().length >= 3) onSubmitted(reason.trim());
+      }}
+    >
+      <p className="text-sm leading-6 text-muted">
+        {isGraduation
+          ? "Mark this student as graduated. Their student record and academic history will remain available as alumni history."
+          : "Withdraw this student from the school. Their student record and academic history will be retained."}
+      </p>
+      <label className="grid gap-1.5 text-xs font-semibold text-deep">
+        Reason
+        <textarea
+          className={`${fieldInputClass} h-auto min-h-24 py-3`}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          minLength={3}
+          maxLength={500}
+          required
+        />
+      </label>
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={reason.trim().length < 3 || saving}
+          className={`min-h-10 rounded-xl px-4 text-sm font-bold text-white transition disabled:opacity-50 ${
+            isGraduation ? "bg-forest hover:bg-deep" : "bg-error hover:bg-error/90"
+          }`}
+        >
+          {saving ? "Saving…" : isGraduation ? "Confirm graduation" : "Confirm withdrawal"}
         </button>
       </div>
     </form>
@@ -166,6 +223,8 @@ export function StudentDetailsPage() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [suspensionDialogOpen, setSuspensionDialogOpen] = useState(false);
+  const [lifecycleTarget, setLifecycleTarget] = useState("");
+  const [activeProfileSection, setActiveProfileSection] = useState("overview");
   const selectedSchoolId = isPlatformAdmin ? schoolId : actor?.schoolId;
 
   useEffect(() => {
@@ -216,6 +275,9 @@ export function StudentDetailsPage() {
   const historyPlacements = (student?.placements || []).filter(
     (placement) => placement.status !== "ACTIVE",
   );
+  const closeActionsMenu = (event) => {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+  };
 
   const invalidateStudent = async () => {
     await Promise.all([
@@ -278,6 +340,25 @@ export function StudentDetailsPage() {
       notifyError(error);
     },
   });
+  const lifecycleMutation = useMutation({
+    mutationFn: (reason) =>
+      setStudentLifecycle(
+        studentId,
+        lifecycleTarget,
+        reason,
+        selectedSchoolId,
+      ),
+    onSuccess: async () => {
+      setLifecycleTarget("");
+      notifySuccess(
+        lifecycleTarget === "GRADUATED"
+          ? "Student marked as graduated. Alumni history is retained."
+          : "Student withdrawn. Their history is retained.",
+      );
+      await invalidateStudent();
+    },
+    onError: notifyError,
+  });
 
   if (!selectedSchoolId) {
     return (
@@ -301,7 +382,7 @@ export function StudentDetailsPage() {
           Back to students
         </button>
         {student ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsEditOpen(true)}
@@ -310,28 +391,78 @@ export function StudentDetailsPage() {
               <Pencil aria-hidden="true" className="size-4" />
               Edit details
             </button>
-            <button
-              type="button"
-              onClick={() => setStatusDialogOpen(true)}
-              className={`inline-flex min-h-10 items-center rounded-xl border px-3.5 text-sm font-semibold transition ${
-                student.isActive
-                  ? "border-error/40 bg-white text-error hover:bg-error-soft"
-                  : "border-line bg-white text-forest hover:bg-mint/30"
-              }`}
-            >
-              {student.isActive ? "Deactivate" : "Reactivate"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSuspensionDialogOpen(true)}
-              className={`inline-flex min-h-10 items-center rounded-xl border px-3.5 text-sm font-semibold transition ${
-                student.isSuspended
-                  ? "border-line bg-white text-forest hover:bg-mint/30"
-                  : "border-error/40 bg-white text-error hover:bg-error-soft"
-              }`}
-            >
-              {student.isSuspended ? "Lift suspension" : "Suspend"}
-            </button>
+            {student.lifecycleStatus === "ACTIVE" &&
+            student.isActive &&
+            !student.isSuspended ? (
+              <Link
+                to={`/transport?studentId=${student.id}`}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-3.5 text-sm font-bold text-on-forest transition hover:bg-deep"
+              >
+                <BusFront aria-hidden="true" className="size-4" />
+                Assign transport
+              </Link>
+            ) : null}
+            <details className="relative">
+              <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30">
+                <Ellipsis aria-hidden="true" className="size-4" />
+                More
+              </summary>
+              <div className="absolute right-0 z-30 mt-2 grid min-w-48 gap-1 rounded-xl border border-line bg-white p-1.5 shadow-xl">
+                {student.lifecycleStatus === "ACTIVE" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        closeActionsMenu(event);
+                        setStatusDialogOpen(true);
+                      }}
+                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page"
+                    >
+                      {student.isActive ? "Deactivate" : "Reactivate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        closeActionsMenu(event);
+                        setLifecycleTarget("WITHDRAWN");
+                      }}
+                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-error hover:bg-error-soft"
+                    >
+                      <LogOut aria-hidden="true" className="mr-2 inline size-3.5" />
+                      Withdraw student
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        closeActionsMenu(event);
+                        setLifecycleTarget("GRADUATED");
+                      }}
+                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-forest hover:bg-mint/30"
+                    >
+                      <GraduationCap
+                        aria-hidden="true"
+                        className="mr-2 inline size-3.5"
+                      />
+                      Graduate student
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        closeActionsMenu(event);
+                        setSuspensionDialogOpen(true);
+                      }}
+                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page"
+                    >
+                      {student.isSuspended ? "Lift suspension" : "Suspend"}
+                    </button>
+                  </>
+                ) : (
+                  <span className="px-3 py-2 text-xs text-muted">
+                    No additional actions
+                  </span>
+                )}
+              </div>
+            </details>
           </div>
         ) : null}
       </div>
@@ -345,54 +476,102 @@ export function StudentDetailsPage() {
         />
       ) : student ? (
         <>
-          <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
-            />
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-mint-strong">
-                  <Baby aria-hidden="true" className="size-4" />
-                  Student profile
+          <header className="rounded-3xl border border-line/80 bg-gradient-to-r from-white via-white to-mint/20 p-4 shadow-sm sm:p-5">
+            <div className="flex items-center gap-3.5">
+              <div
+                aria-hidden="true"
+                className="grid size-14 shrink-0 place-items-center rounded-2xl bg-forest text-lg font-bold text-on-forest shadow-sm sm:size-16 sm:text-xl"
+              >
+                {student.fullName
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((name) => name[0])
+                  .join("")
+                  .toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                  <Baby aria-hidden="true" className="size-3.5 text-forest" />
+                  Student details
                 </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  {student.fullName}
-                </h1>
-                <p className="mt-2 text-sm text-white/70">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-xl font-bold tracking-tight text-deep sm:text-2xl">
+                    {student.fullName}
+                  </h1>
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      student.lifecycleStatus === "GRADUATED"
+                        ? "bg-sky-100 text-sky-800"
+                        : student.lifecycleStatus === "WITHDRAWN"
+                          ? "bg-amber-100 text-amber-900"
+                          : student.isSuspended
+                            ? "bg-error-soft text-error"
+                            : student.isActive
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {student.lifecycleStatus === "GRADUATED"
+                      ? "Alumni"
+                      : student.lifecycleStatus === "WITHDRAWN"
+                        ? "Withdrawn"
+                        : student.isSuspended
+                          ? "Suspended"
+                          : student.isActive
+                            ? "Active"
+                            : "Inactive"}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-xs text-muted sm:text-sm">
                   {student.admissionNo || "No admission number"}
+                  {currentPlacement
+                    ? ` · ${currentPlacement.className}${currentPlacement.streamName ? ` ${currentPlacement.streamName}` : ""}`
+                    : ""}
                   {student.branchName ? ` · ${student.branchName}` : ""}
                   {student.admissionDate
                     ? ` · Admitted ${formatDate(student.admissionDate)}`
                     : ""}
                 </p>
               </div>
-              <span
-                className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-bold ${
-                  student.isSuspended
-                    ? "bg-error-soft text-error"
-                    : student.isActive
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                {student.isSuspended
-                  ? "Suspended"
-                  : student.isActive
-                    ? "Active"
-                    : "Inactive"}
-              </span>
             </div>
             {student.isSuspended && student.suspensionReason ? (
-              <p className="relative mt-4 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white/90">
+              <p className="mt-3 rounded-xl border border-error/15 bg-error-soft/60 px-4 py-3 text-sm text-error">
                 <span className="font-semibold">Suspension reason:</span>{" "}
                 {student.suspensionReason}
               </p>
             ) : null}
           </header>
 
-          <div className="grid gap-5 lg:grid-cols-3">
-            <section className="rounded-3xl border border-line/80 bg-white p-5 shadow-sm">
+          <nav
+            aria-label="Student details sections"
+            className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1"
+          >
+            {[
+              ["overview", "Overview"],
+              ["parent-guardian", "Parent/Guardian"],
+              ["academic", "Academic"],
+              ["transport", "Transport"],
+              ["fees", "Fees"],
+              ["documents", "Documents"],
+              ["activity", "Activity"],
+            ].map(([sectionId, label]) => (
+              <a
+                key={sectionId}
+                href={`#${sectionId}`}
+                onClick={() => setActiveProfileSection(sectionId)}
+                className={`shrink-0 border-b-2 px-3 py-3 text-xs font-semibold transition ${
+                  activeProfileSection === sectionId
+                    ? "border-forest text-forest"
+                    : "border-transparent text-muted hover:text-deep"
+                }`}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div id="overview" className="grid scroll-mt-24 gap-5 lg:grid-cols-3">
+            <section className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm">
               <h2 className="flex items-center gap-2 font-semibold text-deep">
                 <ShieldCheck aria-hidden="true" className="size-4 text-forest" />
                 Personal details
@@ -448,7 +627,10 @@ export function StudentDetailsPage() {
             </section>
 
             <section className="space-y-5">
-              <div className="rounded-3xl border border-line/80 bg-white p-5 shadow-sm">
+              <div
+                id="academic"
+                className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+              >
                 <h2 className="flex items-center gap-2 font-semibold text-deep">
                   <GraduationCap
                     aria-hidden="true"
@@ -474,7 +656,11 @@ export function StudentDetailsPage() {
                     This student is not placed in a class yet.
                   </p>
                 )}
-                {yearsQuery.isPending || classesQuery.isPending ? (
+                {student.lifecycleStatus !== "ACTIVE" ? (
+                  <p className="mt-4 rounded-xl bg-page px-4 py-3 text-xs text-muted">
+                    This student has left the school. Placement history is read-only.
+                  </p>
+                ) : yearsQuery.isPending || classesQuery.isPending ? (
                   <p className="mt-4 text-xs text-muted">
                     Loading placement options…
                   </p>
@@ -486,6 +672,7 @@ export function StudentDetailsPage() {
                     <MoveToClassForm
                       years={years}
                       classes={classes}
+                      currentPlacement={currentPlacement}
                       saving={placementMutation.isPending}
                       onSubmitted={(body) => placementMutation.mutate(body)}
                     />
@@ -493,6 +680,69 @@ export function StudentDetailsPage() {
                 ) : (
                   <p className="mt-4 text-xs text-muted">
                     Add academic years and classes first to place this student.
+                  </p>
+                )}
+              </div>
+
+              <div
+                id="activity"
+                className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+              >
+                <h2 className="font-semibold text-deep">Lifecycle history</h2>
+                {student.lifecycleEvents?.length ? (
+                  <ol className="mt-3 space-y-3">
+                    {student.lifecycleEvents.map((event) => (
+                      <li
+                        key={event.id}
+                        className="rounded-2xl border border-line/70 px-4 py-3 text-xs"
+                      >
+                        <p className="font-semibold text-deep">
+                          {{
+                            PROMOTION: "Promoted to a new academic year",
+                            PLACEMENT_ASSIGNED: "Initial class placement",
+                            CLASS_TRANSFER: "Moved to another class or stream",
+                            BRANCH_TRANSFER: "Transferred between school branches",
+                            WITHDRAWN: "Withdrawn from school",
+                            GRADUATED: "Graduated",
+                          }[event.eventType] || event.eventType}
+                        </p>
+                        {event.fromBranchName || event.toBranchName ? (
+                          <p className="mt-1 text-muted">
+                            {event.fromBranchName} → {event.toBranchName}
+                          </p>
+                        ) : null}
+                        {event.fromStreamId ||
+                        event.toStreamId ||
+                        event.toClassName ? (
+                          <p className="mt-1 text-muted">
+                            {event.fromClassName || event.fromStreamName
+                              ? `${event.fromClassName || "—"} · ${event.fromStreamName || "—"} → `
+                              : ""}
+                            {event.toClassName || "—"} ·{" "}
+                            {event.toStreamName || "—"}
+                          </p>
+                        ) : null}
+                        {event.fromAcademicYear || event.toAcademicYear ? (
+                          <p className="mt-1 text-muted">
+                            {event.fromAcademicYear
+                              ? `${event.fromAcademicYear} → `
+                              : ""}
+                            {event.toAcademicYear}
+                          </p>
+                        ) : null}
+                        {event.reason ? (
+                          <p className="mt-1 text-muted">Reason: {event.reason}</p>
+                        ) : null}
+                        <p className="mt-1 text-muted">
+                        {formatDateTime(event.createdAt)}
+                          {event.actorName ? ` · ${event.actorName}` : ""}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-3 text-xs text-muted">
+                    No promotion, transfer, withdrawal, or graduation history recorded.
                   </p>
                 )}
               </div>
@@ -536,7 +786,10 @@ export function StudentDetailsPage() {
             </section>
 
             <section className="space-y-5">
-              <div className="rounded-3xl border border-line/80 bg-white p-5 shadow-sm">
+              <div
+                id="parent-guardian"
+                className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+              >
                 <h2 className="flex items-center gap-2 font-semibold text-deep">
                   <UsersRound aria-hidden="true" className="size-4 text-forest" />
                   Guardians
@@ -587,6 +840,35 @@ export function StudentDetailsPage() {
                 )}
               </div>
 
+              <div
+                id="transport"
+                className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+              >
+                <h2 className="flex items-center gap-2 font-semibold text-deep">
+                  <BusFront aria-hidden="true" className="size-4 text-forest" />
+                  Transport
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  View or update this student’s route, pickup point, and shift
+                  in the transport register.
+                </p>
+                {student.lifecycleStatus === "ACTIVE" &&
+                student.isActive &&
+                !student.isSuspended ? (
+                  <Link
+                    to={`/transport?studentId=${student.id}`}
+                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-bold text-white transition hover:bg-deep"
+                  >
+                    <BusFront aria-hidden="true" className="size-3.5" />
+                    Assign transport
+                  </Link>
+                ) : (
+                  <p className="mt-3 text-xs text-muted">
+                    Transport can only be assigned to active, non-suspended students.
+                  </p>
+                )}
+              </div>
+
               <div className="rounded-3xl border border-line/80 bg-white p-5 shadow-sm">
                 <h2 className="font-semibold text-deep">Admission origin</h2>
                 {student.application ? (
@@ -632,11 +914,32 @@ export function StudentDetailsPage() {
             </section>
           </div>
 
+          <div className="grid gap-4 md:grid-cols-2">
+            <section
+              id="fees"
+              className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+            >
+              <h2 className="font-semibold text-deep">Fees</h2>
+              <p className="mt-2 text-sm text-muted">
+                Fee account details are not available in this student profile yet.
+              </p>
+            </section>
+            <section
+              id="documents"
+              className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+            >
+              <h2 className="font-semibold text-deep">Documents</h2>
+              <p className="mt-2 text-sm text-muted">
+                Student documents will appear here when document management is enabled.
+              </p>
+            </section>
+          </div>
+
           {isEditOpen ? (
             <ModalShell
               eyebrow="Student register"
               title={`Edit ${student.fullName}`}
-              description="Admission number and class placement are updated from this page's placement form."
+              description="Branch changes are recorded as internal transfers. Academic placement is managed below."
               onClose={() => setIsEditOpen(false)}
             >
               <StudentForm
@@ -650,6 +953,21 @@ export function StudentDetailsPage() {
                 saving={updateMutation.isPending}
                 onCancel={() => setIsEditOpen(false)}
                 onSubmit={(body) => updateMutation.mutate(body)}
+              />
+            </ModalShell>
+          ) : null}
+
+          {lifecycleTarget ? (
+            <ModalShell
+              eyebrow="Student lifecycle"
+              title={lifecycleTarget === "GRADUATED" ? "Graduate student" : "Withdraw student"}
+              description="This lifecycle change is recorded and cannot be undone from this page."
+              onClose={() => setLifecycleTarget("")}
+            >
+              <StudentLifecycleForm
+                status={lifecycleTarget}
+                saving={lifecycleMutation.isPending}
+                onSubmitted={(reason) => lifecycleMutation.mutate(reason)}
               />
             </ModalShell>
           ) : null}

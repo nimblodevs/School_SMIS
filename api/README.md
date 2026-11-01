@@ -38,6 +38,7 @@ The API exposes modular administration routes:
 - `/api/v1/onboarding` — school-tenant availability checks and onboarding.
 - `/api/v1/schools` — current-school lookup, school profile and settings management, and platform administration.
 - `/api/v1/users` — teacher and staff account provisioning.
+- `/api/v1/students` — student records, academic-year promotion, internal branch transfers, withdrawal and graduation history, and student transport assignments. `GET /transport/manage` lists routes, vehicles, drivers, and shifts; `POST` and `PATCH /transport/manage/:resource[/resourceId]` manage those school-scoped records. Student assignment uses `POST /transport` with a managed `routeId`. The management endpoints require `students:read` or `students:update`; migration `0026_productive_pride.sql` applies tenant RLS policies to the new transport tables.
 
 Authentication and authorization requirements differ by endpoint; consult the module READMEs and route definitions before integrating a client.
 

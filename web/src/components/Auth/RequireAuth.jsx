@@ -1,11 +1,13 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../lib/useAuth.js';
 import { LoadingState } from '../ui/LoadingState.jsx';
+import { AuthServiceError } from './AuthServiceError.jsx';
 
 export function RequireAuth({ children }) {
   const user = useAuth((state) => state.user);
   const isLoading = useAuth((state) => state.isLoading);
   const initializationError = useAuth((state) => state.initializationError);
+  const retryInitialization = useAuth((state) => state.retryInitialization);
   const location = useLocation();
 
   if (isLoading) {
@@ -14,11 +16,10 @@ export function RequireAuth({ children }) {
 
   if (initializationError) {
     return (
-      <div className="grid min-h-svh place-items-center px-5">
-        <p role="alert" className="max-w-lg rounded-2xl border border-error-border bg-error-soft p-5 text-sm text-error">
-          {initializationError}
-        </p>
-      </div>
+      <AuthServiceError
+        message={initializationError}
+        onRetry={() => void retryInitialization()}
+      />
     );
   }
 

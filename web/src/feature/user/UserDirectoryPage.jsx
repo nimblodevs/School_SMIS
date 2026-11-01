@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  CheckCircle2,
   Clock3,
   Eye,
   Pencil,
@@ -727,15 +728,15 @@ export function UserDirectoryPage() {
               "radial-gradient(circle at 86% 5%, rgba(102,190,137,0.34), transparent 34%), radial-gradient(circle at 5% 110%, rgba(232,244,238,0.1), transparent 38%)",
           }}
         />
-        <div className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 px-5 py-4 sm:px-7 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mint-strong">
               School management
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
               User directory
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">
+            <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/65">
               Browse, search, and manage school accounts, branch access, and
               sign-in status from one place.
             </p>
@@ -756,7 +757,7 @@ export function UserDirectoryPage() {
 
       <section
         aria-label="User directory statistics"
-        className="grid gap-3 sm:grid-cols-3"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         {[
           {
@@ -773,6 +774,11 @@ export function UserDirectoryPage() {
             label: "Results on this page",
             value: users.length,
             icon: Search,
+          },
+          {
+            label: "Active on this page",
+            value: users.filter((account) => account.isActive).length,
+            icon: CheckCircle2,
           },
         ].map(({ label, value, icon: Icon }) => (
           <article

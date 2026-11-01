@@ -5,8 +5,10 @@ import {
   count,
   desc,
   eq,
+  gte,
   ilike,
   inArray,
+  lte,
   or,
   sql,
 } from "drizzle-orm";
@@ -136,10 +138,61 @@ async function getApplication(client, schoolId, applicationId, lock = false) {
 }
 
 export class AdmissionService {
-  static async list(schoolId, { page, pageSize, status, search }) {
+  static async summary(schoolId) {
+    const database = getDatabase();
+    const rows = await database
+      .select({
+        status: admissionApplications.status,
+        total: count(),
+      })
+      .from(admissionApplications)
+      .where(eq(admissionApplications.schoolId, schoolId))
+      .groupBy(admissionApplications.status);
+    const counts = Object.fromEntries(
+      rows.map(({ status, total }) => [status, Number(total)]),
+    );
+    return {
+      total: Object.values(counts).reduce((sum, value) => sum + value, 0),
+      counts,
+    };
+  }
+
+  static async list(
+    schoolId,
+    {
+      page,
+      pageSize,
+      status,
+      search,
+      academicYearId,
+      classLevelId,
+      streamId,
+      fromDate,
+      toDate,
+    },
+  ) {
     const database = getDatabase();
     const filters = [eq(admissionApplications.schoolId, schoolId)];
     if (status) filters.push(eq(admissionApplications.status, status));
+    if (academicYearId)
+      filters.push(eq(admissionApplications.academicYearId, academicYearId));
+    if (classLevelId) filters.push(eq(streams.classLevelId, classLevelId));
+    if (streamId)
+      filters.push(eq(admissionApplications.requestedStreamId, streamId));
+    if (fromDate)
+      filters.push(
+        gte(
+          admissionApplications.createdAt,
+          new Date(`${fromDate}T00:00:00.000Z`),
+        ),
+      );
+    if (toDate)
+      filters.push(
+        lte(
+          admissionApplications.createdAt,
+          new Date(`${toDate}T23:59:59.999Z`),
+        ),
+      );
     if (search) {
       const term = `%${search}%`;
       const fullName = sql`btrim(concat_ws(' ', ${admissionApplications.firstName}, ${admissionApplications.middleName}, ${admissionApplications.lastName}))`;
@@ -180,6 +233,27 @@ export class AdmissionService {
     const [totalRow] = await database
       .select({ total: count() })
       .from(admissionApplications)
+      .innerJoin(
+        academicYears,
+        and(
+          eq(admissionApplications.academicYearId, academicYears.id),
+          eq(admissionApplications.schoolId, academicYears.schoolId),
+        ),
+      )
+      .innerJoin(
+        streams,
+        and(
+          eq(admissionApplications.requestedStreamId, streams.id),
+          eq(admissionApplications.schoolId, streams.schoolId),
+        ),
+      )
+      .innerJoin(
+        classLevels,
+        and(
+          eq(streams.classLevelId, classLevels.id),
+          eq(streams.schoolId, classLevels.schoolId),
+        ),
+      )
       .where(where);
     const rows = await database
       .select({

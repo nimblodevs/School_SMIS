@@ -78,13 +78,36 @@ function schoolHeaders(schoolId) {
 }
 
 export const admissionsApi = {
-  list({ schoolId, page = 1, pageSize = 5, status, search, signal }) {
+  summary(schoolId, { signal } = {}) {
+    return request("/applications/summary", {
+      headers: schoolHeaders(schoolId),
+      signal,
+    });
+  },
+  list({
+    schoolId,
+    page = 1,
+    pageSize = 5,
+    status,
+    search,
+    academicYearId,
+    classLevelId,
+    streamId,
+    fromDate,
+    toDate,
+    signal,
+  }) {
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
     });
     if (status) params.set("status", status);
     if (search?.trim()) params.set("search", search.trim());
+    if (academicYearId) params.set("academicYearId", academicYearId);
+    if (classLevelId) params.set("classLevelId", classLevelId);
+    if (streamId) params.set("streamId", streamId);
+    if (fromDate) params.set("fromDate", fromDate);
+    if (toDate) params.set("toDate", toDate);
     return request(`/applications?${params}`, {
       headers: schoolHeaders(schoolId),
       signal,

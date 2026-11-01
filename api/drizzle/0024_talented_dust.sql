@@ -1,0 +1,2 @@
+CREATE TYPE "public"."StudentLifecycleStatus" AS ENUM('ACTIVE', 'WITHDRAWN', 'GRADUATED');--> statement-breakpoint
+ALTER TABLE "students" ADD COLUMN "lifecycle_status" "StudentLifecycleStatus" DEFAULT 'ACTIVE' NOT NULL;

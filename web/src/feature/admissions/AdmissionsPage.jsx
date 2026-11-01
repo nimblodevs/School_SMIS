@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ClipboardList, Download, Eye, FileText, Filter, GraduationCap, Plus, Search, Sparkles, Upload, UserPlus, X } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ClipboardList, Clock3, Download, Eye, FileText, GraduationCap, Plus, Search, Upload, UserPlus, X } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
 import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
@@ -21,6 +21,8 @@ const transitions = {
   WAITLISTED: ["UNDER_REVIEW", "RETURNED", "ACCEPTED", "REJECTED", "WITHDRAWN"],
 };
 const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-deep outline-none focus:border-forest focus:ring-4 focus:ring-mint/40";
+const admissionSelectClass =
+  "h-[54px] w-full appearance-none rounded-xl border border-line bg-white px-4 pr-10 text-sm text-ink outline-none transition hover:border-mint-strong focus:border-forest focus:ring-4 focus:ring-mint";
 
 function displayStatus(status) {
   return status
@@ -169,6 +171,39 @@ function TextField({ label, name, required = false, defaultValue, type = "text",
   );
 }
 
+function AdmissionSelectField({
+  label,
+  name,
+  required = false,
+  defaultValue,
+  value,
+  onChange,
+  children,
+  className = admissionSelectClass,
+}) {
+  return (
+    <label className="relative block">
+      <select
+        className={className}
+        name={name}
+        required={required}
+        defaultValue={defaultValue}
+        value={value}
+        onChange={onChange}
+      >
+        {children}
+      </select>
+      <span className="pointer-events-none absolute -top-2 left-3 z-10 bg-white px-1 text-[11px] font-semibold text-muted">
+        {label}
+      </span>
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+      />
+    </label>
+  );
+}
+
 export function AdmissionsPage() {
   const user = useAuth((state) => state.user);
   const queryClient = useQueryClient();
@@ -183,6 +218,10 @@ export function AdmissionsPage() {
   const [supportSchoolId, setSupportSchoolId] = useState(() => window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [streamFilter, setStreamFilter] = useState("");
+  const [applicationFromDate, setApplicationFromDate] = useState("");
+  const [applicationToDate, setApplicationToDate] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(APPLICATIONS_PAGE_SIZE);
   const [viewTarget, setViewTarget] = useState(null);
@@ -250,7 +289,19 @@ export function AdmissionsPage() {
   }, [isPlatformAdmin]);
 
   const applicationsQuery = useQuery({
-    queryKey: ["tenant", schoolId, "admission-applications", status, search, page, pageSize],
+    queryKey: [
+      "tenant",
+      schoolId,
+      "admission-applications",
+      status,
+      search,
+      classFilter,
+      streamFilter,
+      applicationFromDate,
+      applicationToDate,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
       admissionsApi.list({
         schoolId,
@@ -258,18 +309,27 @@ export function AdmissionsPage() {
         pageSize,
         ...(status ? { status } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
+        ...(classFilter ? { classLevelId: classFilter } : {}),
+        ...(streamFilter ? { streamId: streamFilter } : {}),
+        ...(applicationFromDate ? { fromDate: applicationFromDate } : {}),
+        ...(applicationToDate ? { toDate: applicationToDate } : {}),
       }),
+    enabled: Boolean(schoolId && !isNewPage),
+  });
+  const applicationSummaryQuery = useQuery({
+    queryKey: ["tenant", schoolId, "admission-application-summary"],
+    queryFn: ({ signal }) => admissionsApi.summary(schoolId, { signal }),
     enabled: Boolean(schoolId && !isNewPage),
   });
   const yearsQuery = useQuery({
     queryKey: ["tenant", schoolId, "admission-years"],
     queryFn: () => academicsApi.listYears(schoolId),
-    enabled: Boolean(schoolId && canManage && isNewPage),
+    enabled: Boolean(schoolId),
   });
   const classesQuery = useQuery({
     queryKey: ["tenant", schoolId, "admission-classes"],
     queryFn: () => academicsApi.listClasses(schoolId),
-    enabled: Boolean(schoolId && canManage && isNewPage),
+    enabled: Boolean(schoolId),
   });
   const documentsQuery = useQuery({
     queryKey: ["tenant", schoolId, "admission-application-documents", viewTarget?.id],
@@ -404,6 +464,13 @@ export function AdmissionsPage() {
       ),
     [classLevels],
   );
+  const filterStreams = useMemo(
+    () =>
+      classFilter
+        ? streams.filter((stream) => stream.classLevelId === classFilter)
+        : streams,
+    [classFilter, streams],
+  );
   const needsAcademicSetup = !years.length || !streams.length;
   const selectedStream = streams.find(({ id }) => id === requestedStreamId);
   const showPreviousSchoolDetails = needsPreviousSchoolDetails(selectedStream?.levelName);
@@ -431,6 +498,49 @@ export function AdmissionsPage() {
   const pagination = applicationsQuery.data?.pagination;
   const totalPages = pagination?.totalPages || 1;
   const total = pagination?.total || 0;
+  const applicationSummary = applicationSummaryQuery.data?.data;
+  const applicationCounts = applicationSummary?.counts || {};
+  const summaryCards = [
+    {
+      label: "Total applications",
+      value: applicationSummary?.total,
+      detail: "All applications received",
+      Icon: ClipboardList,
+      iconClass: "bg-mint text-forest",
+    },
+    {
+      label: "Awaiting review",
+      value:
+        (applicationCounts.SUBMITTED || 0) +
+        (applicationCounts.RESUBMITTED || 0) +
+        (applicationCounts.UNDER_REVIEW || 0),
+      detail: "Submitted or in review",
+      Icon: Clock3,
+      iconClass: "bg-amber-50 text-amber-700",
+    },
+    {
+      label: "Accepted",
+      value: applicationCounts.ACCEPTED || 0,
+      detail: "Ready for enrollment",
+      Icon: CheckCircle2,
+      iconClass: "bg-emerald-50 text-emerald-700",
+    },
+    {
+      label: "Enrolled",
+      value: applicationCounts.ENROLLED || 0,
+      detail: "Converted to students",
+      Icon: GraduationCap,
+      iconClass: "bg-sky-50 text-sky-700",
+    },
+  ];
+  const hasActiveFilters = Boolean(
+    search ||
+      status ||
+      classFilter ||
+      streamFilter ||
+      applicationFromDate ||
+      applicationToDate,
+  );
 
   function addDocuments(files) {
     const selected = [...files];
@@ -657,26 +767,26 @@ export function AdmissionsPage() {
   return (
     <PageContainer width="wide" className="space-y-5 pb-8">
       {isNewPage ? (
-        <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_50px_-36px_rgba(13,47,34,0.45)]">
-          <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-6 text-white sm:px-7">
+        <section className="overflow-hidden rounded-[1.75rem] border border-line/80 bg-white shadow-[0_28px_80px_-48px_rgba(13,47,34,0.5)]">
+          <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#103828_0%,#176342_60%,#32845a_100%)] px-5 py-4 text-white sm:px-7 sm:py-5">
             <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 size-64 rounded-full border border-white/10" />
             <div aria-hidden="true" className="pointer-events-none absolute -right-1 top-4 size-36 rounded-full bg-white/[0.06] blur-2xl" />
             <div className="relative flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-mint-strong">
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-mint-strong shadow-inner">
                   <UserPlus className="size-5" />
                 </span>
                 <div>
-                  <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mint-strong">Admissions · New record</p>
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mint-strong">Admissions · New record</p>
                   <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Create an application</h1>
-                  <p className="mt-1 max-w-xl text-sm text-white/75">Capture the learner profile, guardian contact, and required documents.</p>
+                  <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/75">Capture the learner profile, guardian contact, and required documents.</p>
                 </div>
               </div>
               <Button variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/15" onClick={() => navigate("/admissions")}>
                 <ArrowLeft className="size-4" /> Application register
               </Button>
             </div>
-            <div className="relative mt-6 grid gap-2 border-t border-white/15 pt-4 sm:grid-cols-3">
+            <div className="relative mt-4 grid gap-2 border-t border-white/15 pt-3 sm:grid-cols-3">
               {[
                 {
                   icon: BookOpen,
@@ -694,8 +804,8 @@ export function AdmissionsPage() {
                   detail: "Attach documents securely",
                 },
               ].map(({ icon: Icon, title, detail }, index) => (
-                <div key={title} className="flex items-center gap-2.5">
-                  <span className="grid size-8 place-items-center rounded-full bg-white/10 text-mint-strong">
+                <div key={title} className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-mint-strong">
                     <Icon className="size-4" />
                   </span>
                   <div>
@@ -706,37 +816,31 @@ export function AdmissionsPage() {
               ))}
             </div>
           </header>
-          <form noValidate onSubmit={submitApplication} className="space-y-5 p-5 sm:p-7">
+          <form noValidate onSubmit={submitApplication} className="space-y-5 bg-[linear-gradient(180deg,#f8fbf9_0%,#ffffff_28rem)] p-4 sm:space-y-6 sm:p-7 lg:p-8">
             {createdApplicationId ? (
-              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
                 Application saved. Retry the document upload or return to the register.
               </p>
             ) : null}
-            <fieldset disabled={Boolean(createdApplicationId)} className="space-y-4 rounded-xl border border-line bg-soft/60 p-4 sm:p-5">
+            <fieldset disabled={Boolean(createdApplicationId)} className="space-y-5 rounded-2xl border border-line bg-white p-4 shadow-[0_14px_38px_-32px_rgba(13,47,34,0.55)] sm:p-6">
               <legend className="px-1 text-sm font-bold text-deep">01 · Application and student details</legend>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Academic year</span>
-                  <select className={inputClass} name="academicYearId" required defaultValue="">
+              <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                <AdmissionSelectField label="Academic year" name="academicYearId" required defaultValue="">
                     <option value="">Select academic year</option>
                     {years.map((year) => (
                       <option key={year.id} value={year.id}>
                         {year.name}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Requested class and stream</span>
-                  <select className={inputClass} name="requestedStreamId" required value={requestedStreamId} onChange={(event) => setRequestedStreamId(event.target.value)}>
+                </AdmissionSelectField>
+                <AdmissionSelectField label="Requested class and stream" name="requestedStreamId" required value={requestedStreamId} onChange={(event) => setRequestedStreamId(event.target.value)}>
                     <option value="">Select class stream</option>
                     {streams.map((stream) => (
                       <option key={stream.id} value={stream.id}>
                         {stream.levelName} · {stream.name}
                       </option>
                     ))}
-                  </select>
-                </label>
+                </AdmissionSelectField>
                 {showPreviousSchoolDetails ? (
                   <>
                     <TextField label="Previous school" name="previousSchool" maxLength={200} />
@@ -747,18 +851,20 @@ export function AdmissionsPage() {
                 <TextField label="Middle name" name="middleName" />
                 <TextField label="Last name" name="lastName" required />
                 <TextField label="Birth certificate number" name="birthCertificateNumber" required />
-                {isNineteenOrOlder(applicantDateOfBirth) ? (
-                  <div className="sm:pt-[25px]">
-                    <TextField label="National ID number" name="nationalIdNumber" required minLength={5} maxLength={30} />
-                  </div>
-                ) : null}
-                <div className="sm:pt-[22px]">
-                  <TextField label="Passport number" name="passportNumber" />
+                <div>
+                  <DatePicker
+                    label="Date of birth"
+                    name="dateOfBirth"
+                    required
+                    showRequiredIndicator={false}
+                    floatingLabel
+                    value={applicantDateOfBirth}
+                    onChange={setApplicantDateOfBirth}
+                    maxDate={new Date().toISOString().slice(0, 10)}
+                    controlClassName="h-[54px] rounded-xl px-4 shadow-none hover:border-mint-strong"
+                  />
                 </div>
                 <div>
-                  <DatePicker label="Date of birth" name="dateOfBirth" required showRequiredIndicator={false} value={applicantDateOfBirth} onChange={setApplicantDateOfBirth} maxDate={new Date().toISOString().slice(0, 10)} />
-                </div>
-                <div className="sm:pt-[25px]">
                   <InputField
                     label="Age"
                     name="applicantAge"
@@ -766,55 +872,51 @@ export function AdmissionsPage() {
                     readOnly
                   />
                 </div>
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Gender</span>
-                  <select className={inputClass} name="gender" required defaultValue="">
+                <AdmissionSelectField label="Gender" name="gender" required defaultValue="">
                     <option value="">Select gender</option>
                     <option value="FEMALE">Female</option>
                     <option value="MALE">Male</option>
                     <option value="OTHER">Other</option>
-                  </select>
-                </label>
+                </AdmissionSelectField>
+                {isNineteenOrOlder(applicantDateOfBirth) ? (
+                  <TextField label="National ID number" name="nationalIdNumber" required minLength={5} maxLength={30} />
+                ) : null}
+                <TextField label="Passport number" name="passportNumber" />
               </div>
             </fieldset>
-            <details open={guardianSectionOpen} onToggle={(event) => setGuardianSectionOpen(event.currentTarget.open)} className="group rounded-xl border border-line bg-soft/60">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest sm:px-5 [&::-webkit-details-marker]:hidden">
+            <details open={guardianSectionOpen} onToggle={(event) => setGuardianSectionOpen(event.currentTarget.open)} className="group overflow-hidden rounded-2xl border border-line bg-white shadow-[0_14px_38px_-32px_rgba(13,47,34,0.55)]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-soft/50 p-4 transition-colors hover:bg-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden">
                 <span>
                   <span className="block text-sm font-bold text-deep">
                     02 · Parent or guardian
                   </span>
                   <span className="mt-1 block text-xs font-normal text-muted">Name, phone, email, national ID, and relationship are required.</span>
                 </span>
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-white text-muted shadow-sm">
+                  <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+                </span>
               </summary>
-              <fieldset disabled={Boolean(createdApplicationId)} className="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+              <fieldset disabled={Boolean(createdApplicationId)} className="grid items-start gap-x-4 gap-y-5 border-t border-line p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
                 <TextField label="First name" name="guardianFirstName" required maxLength={100} />
                 <TextField label="Middle name" name="guardianMiddleName" />
                 <TextField label="Last name" name="guardianLastName" required maxLength={100} />
                 <TextField label="Phone number" name="guardianPhone" type="tel" required minLength={7} maxLength={30} />
-                <div className="sm:pt-[22px]">
-                  <TextField label="Email" name="guardianEmail" type="email" required maxLength={255} />
-                </div>
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">
-                    Relationship
-                  </span>
-                  <select className={inputClass} name="guardianRelation" required defaultValue="">
+                <TextField label="Email" name="guardianEmail" type="email" required maxLength={255} />
+                <AdmissionSelectField label="Relationship" name="guardianRelation" required defaultValue="">
                     <option value="">Select relationship</option>
                     <option value="MOTHER">Mother</option>
                     <option value="FATHER">Father</option>
                     <option value="GUARDIAN">Guardian</option>
-                  </select>
-                </label>
+                </AdmissionSelectField>
                 <TextField label="National ID number" name="guardianNationalIdNumber" required minLength={5} maxLength={30} />
                 <TextField label="Passport number" name="guardianPassportNumber" />
               </fieldset>
             </details>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-muted">Notes</span>
-              <textarea className={inputClass} name="notes" rows="3" disabled={Boolean(createdApplicationId)} />
+              <textarea className={`${inputClass} min-h-28 rounded-xl`} name="notes" rows="3" disabled={Boolean(createdApplicationId)} />
             </label>
-            <div className="space-y-3 rounded-xl border border-dashed border-forest/25 bg-mint/35 p-4 sm:p-5">
+            <div className="space-y-4 rounded-2xl border border-dashed border-forest/25 bg-mint/25 p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-deep">Supporting documents</h2>
@@ -856,10 +958,14 @@ export function AdmissionsPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-lg border border-dashed border-forest/20 bg-white/70 px-4 py-5 text-center text-sm text-muted">No supporting documents added.</p>
+                <p className="rounded-xl border border-dashed border-forest/20 bg-white/75 px-4 py-8 text-center text-sm text-muted">No supporting documents added.</p>
               )}
             </div>
-            <div className="flex flex-wrap justify-end gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+              <p className="text-xs text-muted">
+                Review the applicant and guardian details before submitting.
+              </p>
+              <div className="flex flex-wrap justify-end gap-3">
               {createdApplicationId ? (
                 <Button
                   type="button"
@@ -879,6 +985,7 @@ export function AdmissionsPage() {
                   {createMutation.isPending || uploadMutation.isPending ? "Submitting…" : "Submit application"}
                 </Button>
               )}
+              </div>
             </div>
           </form>
           {isDocumentModalOpen ? (
@@ -993,19 +1100,14 @@ export function AdmissionsPage() {
         </section>
       ) : (
         <>
-          <section className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_66%,#32845a_100%)] px-5 py-6 text-white shadow-[0_20px_55px_-30px_rgba(13,47,34,0.55)] sm:px-7 sm:py-7 lg:px-9">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 size-80 rounded-full border border-white/10" />
-            <div aria-hidden="true" className="pointer-events-none absolute right-8 top-8 size-44 rounded-full bg-mint-strong/10 blur-3xl" />
-            <div className="relative">
-              <div>
-                <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">
-                  <Sparkles aria-hidden="true" className="size-3.5" />
-                  Admissions workspace
-                </p>
-                <h1 className="max-w-2xl text-xl font-bold tracking-tight sm:text-2xl lg:text-[1.7rem]">Admissions, moving every application forward.</h1>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">Review student applications, make informed decisions, and guide accepted learners toward enrollment.</p>
+          <section className="rounded-2xl bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_66%,#32845a_100%)] px-5 py-4 text-white shadow-sm sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Admissions</h1>
+                <p className="mt-1 text-sm text-white/75">Review applications and guide accepted learners toward enrollment.</p>
+              </div>
                 {canManage ? (
-                  <div className="mt-5 flex flex-wrap gap-2.5">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <Button onClick={() => navigate("/admissions/new")} className="bg-white text-forest shadow-sm hover:bg-mint">
                       <Plus aria-hidden="true" className="size-4" />
                       New application
@@ -1016,12 +1118,11 @@ export function AdmissionsPage() {
                     </Button>
                   </div>
                 ) : null}
-              </div>
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-            <div className="border-b border-line bg-soft/70 px-4 py-5 sm:px-6">
+          <section className="overflow-visible rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="rounded-t-2xl border-b border-line bg-soft/70 px-4 py-5 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-forest">
@@ -1036,44 +1137,91 @@ export function AdmissionsPage() {
                     </p>
                   </div>
                 </div>
-                <span
-                  aria-live="polite"
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-deep shadow-sm"
-                >
-                  <span className="size-1.5 rounded-full bg-forest" />
-                  {applicationsQuery.isPending
-                    ? "Loading applications…"
-                    : `${total} ${total === 1 ? "application" : "applications"}`}
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {hasActiveFilters ? (
+                    <Button
+                      variant="ghost"
+                      className="h-9 justify-center px-3 text-xs"
+                      onClick={() => {
+                        setSearch("");
+                        setStatus("");
+                        setClassFilter("");
+                        setStreamFilter("");
+                        setApplicationFromDate("");
+                        setApplicationToDate("");
+                        setPage(1);
+                      }}
+                    >
+                      <X aria-hidden="true" className="size-4" />
+                      Clear filters
+                    </Button>
+                  ) : null}
+                  <span
+                    aria-live="polite"
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-deep shadow-sm"
+                  >
+                    <span className="size-1.5 rounded-full bg-forest" />
+                    {applicationsQuery.isPending
+                      ? "Loading applications…"
+                      : `${total} ${total === 1 ? "application" : "applications"}`}
+                  </span>
+                </div>
               </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem_auto] sm:items-center">
-                <div className="min-w-0">
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {summaryCards.map(({ label, value, detail, Icon, iconClass }) => (
+                  <article
+                    key={label}
+                    className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm"
+                  >
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${iconClass}`}>
+                      <Icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-muted">{label}</p>
+                      <p className="mt-0.5 text-xl font-bold leading-tight text-deep">
+                        {applicationSummaryQuery.isError
+                          ? "Unavailable"
+                          : value === undefined
+                            ? "—"
+                            : value.toLocaleString()}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted">{detail}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {applicationSummaryQuery.isError ? (
+                <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-error/20 bg-error/5 px-3 py-2 text-xs text-error">
+                  <span>Application summary could not be loaded.</span>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-xs text-error hover:bg-error/10"
+                    onClick={() => applicationSummaryQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              ) : null}
+              <div className="mt-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,2fr)_repeat(3,minmax(7rem,0.8fr))_repeat(2,minmax(9rem,1fr))] 2xl:grid-cols-[minmax(20rem,2.4fr)_repeat(3,minmax(8rem,0.75fr))_repeat(2,minmax(10rem,1fr))]">
                   <InputField
                     label="Search applications"
                     type="search"
                     icon={Search}
-                    className="h-12 rounded-xl"
+                    className="h-[54px] rounded-xl"
                     value={search}
                     onChange={(event) => {
                       setSearch(event.target.value);
                       setPage(1);
                     }}
                   />
-                </div>
-                <label className="relative block">
-                  <span className="sr-only">Filter by status</span>
-                  <Filter
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted"
-                  />
-                  <select
-                    className={`${inputClass} h-12 appearance-none rounded-xl bg-surface py-0 pl-10 pr-10`}
-                    aria-label="Filter by status"
+                  <AdmissionSelectField
+                    label="Status"
                     value={status}
                     onChange={(event) => {
                       setStatus(event.target.value);
                       setPage(1);
                     }}
+                    className={`${admissionSelectClass} h-12 rounded-xl`}
                   >
                     <option value="">All statuses</option>
                     {statuses.map((item) => (
@@ -1081,26 +1229,68 @@ export function AdmissionsPage() {
                         {displayStatus(item)}
                       </option>
                     ))}
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
-                  />
-                </label>
-                {search || status ? (
-                  <Button
-                    variant="ghost"
-                    className="h-12 justify-center px-3 text-xs sm:justify-self-end"
-                    onClick={() => {
-                      setSearch("");
-                      setStatus("");
+                  </AdmissionSelectField>
+                  <AdmissionSelectField
+                    label="Class"
+                    value={classFilter}
+                    onChange={(event) => {
+                      setClassFilter(event.target.value);
+                      setStreamFilter("");
                       setPage(1);
                     }}
+                    className={`${admissionSelectClass} h-12 rounded-xl`}
                   >
-                    <X aria-hidden="true" className="size-4" />
-                    Clear filters
-                  </Button>
-                ) : null}
+                    <option value="">All classes</option>
+                    {classLevels.map((level) => (
+                      <option key={level.id} value={level.id}>
+                        {level.name}
+                      </option>
+                    ))}
+                  </AdmissionSelectField>
+                  <AdmissionSelectField
+                    label="Stream"
+                    value={streamFilter}
+                    onChange={(event) => {
+                      setStreamFilter(event.target.value);
+                      setPage(1);
+                    }}
+                    className={`${admissionSelectClass} h-12 rounded-xl`}
+                  >
+                    <option value="">All streams</option>
+                    {filterStreams.map((stream) => (
+                      <option key={stream.id} value={stream.id}>
+                        {stream.levelName} · {stream.name}
+                      </option>
+                    ))}
+                  </AdmissionSelectField>
+                  <DatePicker
+                    label="Applied from"
+                    name="applicationFromDate"
+                    compact
+                    floatingLabel
+                    value={applicationFromDate}
+                    onChange={(value) => {
+                      setApplicationFromDate(value);
+                      setPage(1);
+                    }}
+                    maxDate={applicationToDate || new Date().toISOString().slice(0, 10)}
+                    controlClassName="h-[54px] rounded-xl px-4 shadow-none hover:border-mint-strong"
+                  />
+                  <DatePicker
+                    label="Applied to"
+                    name="applicationToDate"
+                    compact
+                    floatingLabel
+                    value={applicationToDate}
+                    onChange={(value) => {
+                      setApplicationToDate(value);
+                      setPage(1);
+                    }}
+                    minDate={applicationFromDate || undefined}
+                    maxDate={new Date().toISOString().slice(0, 10)}
+                    calendarAlignment="right"
+                    controlClassName="h-[54px] rounded-xl px-4 shadow-none hover:border-mint-strong"
+                  />
               </div>
               <p className="mt-3 text-xs text-muted">
                 Search by applicant name, application number, birth certificate, or phone.

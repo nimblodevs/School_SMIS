@@ -137,6 +137,33 @@ describe("admission validation", () => {
     ).toBe(false);
   });
 
+  it("validates admissions register filters and application date ranges", () => {
+    const filterIds = {
+      academicYearId: validApplication.academicYearId,
+      classLevelId: validApplication.requestedStreamId,
+      streamId: validApplication.requestedStreamId,
+    };
+    expect(
+      listAdmissionsSchema.safeParse({
+        ...filterIds,
+        fromDate: "2026-01-01",
+        toDate: "2026-12-31",
+      }).success,
+    ).toBe(true);
+    expect(
+      listAdmissionsSchema.safeParse({
+        fromDate: "2026-12-31",
+        toDate: "2026-01-01",
+      }).success,
+    ).toBe(false);
+    expect(
+      listAdmissionsSchema.safeParse({ academicYearId: "not-an-id" }).success,
+    ).toBe(false);
+    expect(
+      listAdmissionsSchema.safeParse({ fromDate: "2026-02-30" }).success,
+    ).toBe(false);
+  });
+
   it("does not allow terminal statuses to be set through review", () => {
     expect(
       reviewAdmissionSchema.safeParse({ status: "ACCEPTED" }).success,

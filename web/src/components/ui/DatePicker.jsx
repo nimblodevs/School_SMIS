@@ -46,6 +46,9 @@ export function DatePicker({
   maxDate,
   compact = false,
   className = '',
+  controlClassName = '',
+  floatingLabel = false,
+  calendarAlignment = 'left',
 }) {
   const generatedId = useId().replaceAll(':', '')
   const fieldId = generatedId
@@ -151,8 +154,14 @@ export function DatePicker({
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
-      <span className="mb-2 block text-xs font-bold text-ink">
-        {label}{required && showRequiredIndicator && <span aria-hidden="true" className="ml-1 text-error">*</span>}
+      <span
+        className={
+          floatingLabel
+            ? 'pointer-events-none absolute -top-2 left-3 z-10 bg-white px-1 text-[11px] font-semibold text-muted'
+            : 'mb-2 block text-xs font-bold text-ink'
+        }
+      >
+        {label}{!floatingLabel && required && showRequiredIndicator && <span aria-hidden="true" className="ml-1 text-error">*</span>}
       </span>
       <input
         className="pointer-events-none absolute h-px w-px opacity-0"
@@ -189,7 +198,7 @@ export function DatePicker({
           }
           setOpen((current) => !current)
         }}
-        className={`box-border flex w-full items-center justify-between gap-3 rounded-md border bg-white text-left text-sm shadow-sm outline-none transition focus-visible:border-forest focus-visible:ring-4 focus-visible:ring-mint ${compact ? 'h-12 px-3 py-2.5' : 'min-h-[46px] px-3.5 py-3'} ${error ? 'border-error' : 'border-line hover:border-forest'}`}
+        className={`box-border flex w-full items-center justify-between gap-3 rounded-md border bg-white text-left text-sm shadow-sm outline-none transition focus-visible:border-forest focus-visible:ring-4 focus-visible:ring-mint ${compact ? 'h-12 px-3 py-2.5' : 'min-h-[46px] px-3.5 py-3'} ${error ? 'border-error' : 'border-line hover:border-forest'} ${controlClassName}`}
       >
         <span className={selectedDate ? 'font-medium text-ink' : 'text-muted'}>
           {selectedDate ? formatDate(currentValue) : 'Select date'}
@@ -202,7 +211,7 @@ export function DatePicker({
         <div
           role="dialog"
           aria-label={`${label} calendar`}
-          className="absolute left-0 top-full z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-white p-3 shadow-[0_12px_32px_rgba(13,47,34,0.16)]"
+          className={`absolute ${calendarAlignment === 'right' ? 'right-0' : 'left-0'} top-full z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-white p-3 shadow-[0_12px_32px_rgba(13,47,34,0.16)]`}
         >
           <div className="mb-2 flex items-center justify-between gap-1">
             <button

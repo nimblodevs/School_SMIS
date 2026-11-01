@@ -6,6 +6,7 @@ import { Footer } from "./components/layout/footer.jsx";
 import { Navbar } from "./components/layout/navbar.jsx";
 import { Sidebar } from "./components/layout/sidebar.jsx";
 import { RequireAuth } from "./components/Auth/RequireAuth.jsx";
+import { AuthServiceError } from "./components/Auth/AuthServiceError.jsx";
 import { LoadingState } from "./components/ui/LoadingState.jsx";
 import { canAccessAllPagesInDevelopment } from "./lib/developmentPageAccess.js";
 import { useAuth } from "./lib/useAuth.js";
@@ -125,6 +126,16 @@ const StudentsPage = lazy(() =>
     default: module.StudentsPage,
   })),
 );
+const TransportPage = lazy(() =>
+  import("./feature/student/TransportPage.jsx").then((module) => ({
+    default: module.TransportPage,
+  })),
+);
+const TransportManagePage = lazy(() =>
+  import("./feature/student/TransportManagePage.jsx").then((module) => ({
+    default: module.TransportManagePage,
+  })),
+);
 const StudentDetailsPage = lazy(() =>
   import("./feature/student/StudentDetailsPage.jsx").then((module) => ({
     default: module.StudentDetailsPage,
@@ -140,7 +151,7 @@ function OnboardingShell() {
   return (
     <div className="mx-auto grid min-h-screen w-full max-w-screen-2xl grid-cols-1 grid-rows-[auto_auto_1fr_auto] bg-page md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr_auto]">
       <Navbar />
-      <Sidebar onboardingOnly />
+      <Sidebar />
       <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         <SchoolOnboardingPage />
       </main>
@@ -157,6 +168,7 @@ function OnboardingRoute() {
   const user = useAuth((state) => state.user);
   const isLoading = useAuth((state) => state.isLoading);
   const initializationError = useAuth((state) => state.initializationError);
+  const retryInitialization = useAuth((state) => state.retryInitialization);
 
   if (isLoading) {
     return <LoadingState label="Checking your session…" fullScreen />;
@@ -164,14 +176,10 @@ function OnboardingRoute() {
 
   if (initializationError) {
     return (
-      <div className="grid min-h-svh place-items-center px-5">
-        <p
-          role="alert"
-          className="max-w-lg rounded-2xl border border-error-border bg-error-soft p-5 text-sm text-error"
-        >
-          {initializationError}
-        </p>
-      </div>
+      <AuthServiceError
+        message={initializationError}
+        onRetry={() => void retryInitialization()}
+      />
     );
   }
 
@@ -222,8 +230,7 @@ function SchoolProfileViewRoute() {
 function SchoolUpdateRoute() {
   const user = useAuth((state) => state.user);
   const [searchParams] = useSearchParams();
-  const isPlatformAdmin =
-    user?.role === "SUPER_ADMIN" && !user.isImpersonated;
+  const isPlatformAdmin = user?.role === "SUPER_ADMIN" && !user.isImpersonated;
   const selectedSchoolId =
     searchParams.get("schoolId") ||
     user?.schoolId ||
@@ -318,7 +325,11 @@ function AuditLogsRoute() {
     (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
     (user?.role === "SUPER_ADMIN" && !user.isImpersonated);
 
-  return canReadAuditLogs ? <AuditLogsPage /> : <Navigate to="/overview" replace />;
+  return canReadAuditLogs ? (
+    <AuditLogsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
 }
 
 function AdmissionsRoute() {
@@ -328,8 +339,7 @@ function AdmissionsRoute() {
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(
       user?.role,
     ) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
 
   return canReadApplications ? (
     <AdmissionsPage />
@@ -343,8 +353,7 @@ function AcademicsRoute({ section }) {
   const canManageAcademics =
     canAccessAllPagesInDevelopment(user) ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
 
   return canManageAcademics ? (
     <AcademicsPage section={section} />
@@ -359,8 +368,7 @@ function StudentsRoute() {
     canAccessAllPagesInDevelopment(user) ||
     ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
     (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
 
   return canManageStudents ? (
     <StudentsPage />
@@ -375,13 +383,42 @@ function StudentDetailsRoute() {
     canAccessAllPagesInDevelopment(user) ||
     ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
     (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
-    (user?.role === "STAFF" &&
-      user?.modulePermissions?.includes("STUDENTS"));
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
 
   return canManageStudents ? (
     <StudentDetailsPage />
   ) : (
     <Navigate to="/students" replace />
+  );
+}
+
+function TransportRoute() {
+  const user = useAuth((state) => state.user);
+  const canManageStudents =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
+
+  return canManageStudents ? (
+    <TransportPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function TransportManageRoute() {
+  const user = useAuth((state) => state.user);
+  const canManageStudents =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("STUDENTS"));
+
+  return canManageStudents ? (
+    <TransportManagePage />
+  ) : (
+    <Navigate to="/transport" replace />
   );
 }
 
@@ -423,10 +460,7 @@ function App() {
           }
         >
           <Route path="/overview" element={<DashboardOverviewPage />} />
-          <Route
-            path="/documents/preview"
-            element={<DocumentPreviewPage />}
-          />
+          <Route path="/documents/preview" element={<DocumentPreviewPage />} />
           <Route path="/school/view" element={<SchoolProfileViewRoute />} />
           <Route path="/school/profile" element={<SchoolUpdateRoute />} />
           <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
@@ -440,10 +474,7 @@ function App() {
             path="/parents/details"
             element={<Navigate to="/parents" replace />}
           />
-          <Route
-            path="/parents/:parentId"
-            element={<ParentDetailsRoute />}
-          />
+          <Route path="/parents/:parentId" element={<ParentDetailsRoute />} />
           <Route path="/students" element={<StudentsRoute />} />
           <Route
             path="/students/details"
@@ -452,6 +483,12 @@ function App() {
           <Route
             path="/students/:studentId"
             element={<StudentDetailsRoute />}
+          />
+          <Route path="/transport" element={<TransportRoute />} />
+          <Route path="/transport/fleet" element={<TransportManageRoute />} />
+          <Route
+            path="/transport/manage"
+            element={<Navigate to="/transport/fleet" replace />}
           />
           <Route path="/admissions" element={<AdmissionsRoute />} />
           <Route path="/admissions/new" element={<AdmissionsRoute />} />
@@ -474,10 +511,7 @@ function App() {
       </Routes>
       {backgroundLocation ? (
         <Routes>
-          <Route
-            path="/documents/preview"
-            element={<DocumentPreviewPage />}
-          />
+          <Route path="/documents/preview" element={<DocumentPreviewPage />} />
         </Routes>
       ) : null}
     </Suspense>

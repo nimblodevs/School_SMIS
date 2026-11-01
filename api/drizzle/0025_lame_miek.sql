@@ -1,0 +1,1 @@
+ALTER TABLE "student_transport_assignments" ADD COLUMN "shift" text DEFAULT 'MORNING' NOT NULL;

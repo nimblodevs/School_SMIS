@@ -101,6 +101,11 @@ export const enrollmentStatusEnum = pgEnum("EnrollmentStatus", [
   "GRADUATED",
   "WITHDRAWN",
 ]);
+export const studentLifecycleStatusEnum = pgEnum("StudentLifecycleStatus", [
+  "ACTIVE",
+  "WITHDRAWN",
+  "GRADUATED",
+]);
 export const curriculumEnum = pgEnum("Curriculum", [
   "KCSE",
   "CBC",
@@ -828,6 +833,9 @@ export const students = pgTable(
     gender: genderEnum("gender"),
     bloodGroup: bloodGroupEnum("blood_group"),
     admissionDate: date("admission_date").notNull().defaultNow(),
+    lifecycleStatus: studentLifecycleStatusEnum("lifecycle_status")
+      .notNull()
+      .default("ACTIVE"),
     isActive: boolean("is_active").notNull().default(true),
     isSuspended: boolean("is_suspended").notNull().default(false),
     suspensionReason: text("suspension_reason"),
@@ -1655,6 +1663,165 @@ export const enrollments = pgTable(
   ],
 );
 
+export const transportDrivers = pgTable(
+  "transport_drivers",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    phone: text("phone").notNull(),
+    licenseNumber: text("license_number"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("transport_drivers_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("transport_drivers_school_license_unique").on(
+      table.schoolId,
+      table.licenseNumber,
+    ),
+    index("transport_drivers_school_active_idx").on(
+      table.schoolId,
+      table.isActive,
+    ),
+  ],
+);
+
+export const transportVehicles = pgTable(
+  "transport_vehicles",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    registration: text("registration").notNull(),
+    make: text("make"),
+    model: text("model"),
+    capacity: integer("capacity").notNull(),
+    driverId: uuid("driver_id"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.driverId, table.schoolId],
+      foreignColumns: [transportDrivers.id, transportDrivers.schoolId],
+      name: "transport_vehicles_driver_school_fk",
+    }),
+    uniqueIndex("transport_vehicles_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("transport_vehicles_school_registration_unique").on(
+      table.schoolId,
+      table.registration,
+    ),
+    index("transport_vehicles_school_active_idx").on(
+      table.schoolId,
+      table.isActive,
+    ),
+    check("transport_vehicles_capacity_positive", sql`${table.capacity} > 0`),
+  ],
+);
+
+export const transportShifts = pgTable(
+  "transport_shifts",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("transport_shifts_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("transport_shifts_school_name_unique").on(
+      table.schoolId,
+      table.name,
+    ),
+    index("transport_shifts_school_active_idx").on(
+      table.schoolId,
+      table.isActive,
+    ),
+    check(
+      "transport_shifts_time_order",
+      sql`${table.startTime} < ${table.endTime}`,
+    ),
+  ],
+);
+
+export const transportRoutes = pgTable(
+  "transport_routes",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    vehicleId: uuid("vehicle_id").notNull(),
+    shiftId: uuid("shift_id").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.vehicleId, table.schoolId],
+      foreignColumns: [transportVehicles.id, transportVehicles.schoolId],
+      name: "transport_routes_vehicle_school_fk",
+    }),
+    foreignKey({
+      columns: [table.shiftId, table.schoolId],
+      foreignColumns: [transportShifts.id, transportShifts.schoolId],
+      name: "transport_routes_shift_school_fk",
+    }),
+    uniqueIndex("transport_routes_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("transport_routes_school_name_unique").on(
+      table.schoolId,
+      table.name,
+    ),
+    index("transport_routes_school_active_idx").on(
+      table.schoolId,
+      table.isActive,
+    ),
+  ],
+);
+
 export const studentTransportAssignments = pgTable(
   "student_transport_assignments",
   {
@@ -1663,7 +1830,12 @@ export const studentTransportAssignments = pgTable(
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
     studentId: uuid("student_id").notNull(),
+    routeId: uuid("route_id"),
+    vehicleId: uuid("vehicle_id"),
+    driverId: uuid("driver_id"),
+    shiftId: uuid("shift_id"),
     routeName: text("route_name").notNull(),
+    shift: text("shift").notNull().default("MORNING"),
     vehicleRegistration: text("vehicle_registration").notNull(),
     pickupLocation: text("pickup_location").notNull(),
     dropoffLocation: text("dropoff_location").notNull(),
@@ -1682,6 +1854,26 @@ export const studentTransportAssignments = pgTable(
       foreignColumns: [students.id, students.schoolId],
       name: "student_transport_assignments_student_school_fk",
     }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.routeId, table.schoolId],
+      foreignColumns: [transportRoutes.id, transportRoutes.schoolId],
+      name: "student_transport_assignments_route_school_fk",
+    }),
+    foreignKey({
+      columns: [table.vehicleId, table.schoolId],
+      foreignColumns: [transportVehicles.id, transportVehicles.schoolId],
+      name: "student_transport_assignments_vehicle_school_fk",
+    }),
+    foreignKey({
+      columns: [table.driverId, table.schoolId],
+      foreignColumns: [transportDrivers.id, transportDrivers.schoolId],
+      name: "student_transport_assignments_driver_school_fk",
+    }),
+    foreignKey({
+      columns: [table.shiftId, table.schoolId],
+      foreignColumns: [transportShifts.id, transportShifts.schoolId],
+      name: "student_transport_assignments_shift_school_fk",
+    }),
     uniqueIndex("student_transport_assignments_student_school_unique").on(
       table.studentId,
       table.schoolId,

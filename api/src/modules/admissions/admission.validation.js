@@ -71,7 +71,18 @@ export const listAdmissionsSchema = z.object({
     ])
     .optional(),
   search: z.string().trim().max(100).optional(),
-});
+  academicYearId: uuid.optional(),
+  classLevelId: uuid.optional(),
+  streamId: uuid.optional(),
+  fromDate: date.optional(),
+  toDate: date.optional(),
+}).refine(
+  ({ fromDate, toDate }) => !fromDate || !toDate || fromDate <= toDate,
+  {
+    message: "Application start date must be on or before the end date.",
+    path: ["toDate"],
+  },
+);
 
 const guardianSchema = z.object({
   firstName: z.string().trim().min(1).max(100),

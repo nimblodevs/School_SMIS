@@ -1,22 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  ChevronDown,
   Search,
   ShieldCheck,
+  ShieldAlert,
+  UsersRound,
+  X,
 } from "lucide-react";
-import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { listAuditLogs } from "../../lib/auditApi.js";
-import { listSchools } from "../../lib/schoolApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
 import { RetryState } from "../../components/ui/RetryState.jsx";
 import { InputField } from "../../components/ui/InputField.jsx";
+import { DatePicker } from "../../components/ui/DatePicker.jsx";
 
 const actions = [
   "CREATE",
@@ -41,7 +45,7 @@ const actions = [
 ];
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-deep outline-none transition focus:border-forest focus:ring-2 focus:ring-mint";
+  "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-deep outline-none transition hover:border-forest/40 focus:border-forest focus:ring-4 focus:ring-mint/50";
 
 function actionLabel(action) {
   return action
@@ -51,7 +55,11 @@ function actionLabel(action) {
 }
 
 function actionStyle(action) {
-  if (action.includes("FAILED") || action.includes("REUSE")) {
+  if (
+    action.includes("FAILED") ||
+    action.includes("REUSE") ||
+    action.includes("LOCKED")
+  ) {
     return "bg-rose-50 text-rose-700";
   }
   if (action.startsWith("CREATE") || action.includes("SUCCESS")) {
@@ -67,25 +75,35 @@ export function AuditLogsPage() {
   const actor = useAuth((state) => state.user);
   const isPlatformAdmin =
     actor?.role === "SUPER_ADMIN" && !actor.isImpersonated;
-  const [schoolId, setSchoolId] = useState(
-    () =>
-      actor?.schoolId ||
-      window.sessionStorage.getItem("schoolSmisSupportSchoolId") ||
-      "",
-  );
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
-  const schoolQuery = useQuery({
-    queryKey: ["schools", "audit-scope"],
-    queryFn: () => listSchools({ page: 1, pageSize: 100, isActive: true }),
-    enabled: isPlatformAdmin,
-  });
-  const selectedSchoolId = isPlatformAdmin ? schoolId : actor?.schoolId;
-  const schools = schoolQuery.data?.data?.schools || [];
-  const filters = { search, action, from, to, page, pageSize: 50 };
+  const [pageSize, setPageSize] = useState(10);
+  const [supportSchoolId, setSupportSchoolId] = useState(
+    () => window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "",
+  );
+  useEffect(() => {
+    if (!isPlatformAdmin) return undefined;
+    const handleSupportScopeChange = () => {
+      setSupportSchoolId(
+        window.sessionStorage.getItem("schoolSmisSupportSchoolId") || "",
+      );
+      setPage(1);
+    };
+    window.addEventListener(
+      "schoolSmisSupportScopeChanged",
+      handleSupportScopeChange,
+    );
+    return () =>
+      window.removeEventListener(
+        "schoolSmisSupportScopeChanged",
+        handleSupportScopeChange,
+      );
+  }, [isPlatformAdmin]);
+  const selectedSchoolId = actor?.schoolId || (isPlatformAdmin ? supportSchoolId : "");
+  const filters = { search, action, from, to, page, pageSize };
   const logsQuery = useQuery({
     queryKey: ["audit-logs", selectedSchoolId, filters],
     queryFn: ({ signal }) =>
@@ -94,24 +112,65 @@ export function AuditLogsPage() {
   });
   const data = logsQuery.data?.data;
   const logs = data?.logs || [];
+  const hasActiveFilters = Boolean(search || action || from || to);
+  const securityEvents = logs.filter(
+    (log) =>
+      log.action.includes("FAILED") ||
+      log.action.includes("LOCKED") ||
+      log.action.includes("REUSE"),
+  ).length;
+  const activeActors = new Set(
+    logs.map((log) => log.actorName).filter(Boolean),
+  ).size;
+  const activityTypes = new Set(logs.map((log) => log.entityType)).size;
+  const summaryCards = [
+    {
+      label: "Matching events",
+      value: data?.total,
+      detail: "For current filters",
+      Icon: Activity,
+      iconClass: "bg-mint text-forest",
+    },
+    {
+      label: "Security alerts",
+      value: securityEvents,
+      detail: "On this page",
+      Icon: ShieldAlert,
+      iconClass: "bg-rose-50 text-rose-700",
+    },
+    {
+      label: "Active actors",
+      value: activeActors,
+      detail: "On this page",
+      Icon: UsersRound,
+      iconClass: "bg-sky-50 text-sky-700",
+    },
+    {
+      label: "Record types",
+      value: activityTypes,
+      detail: "On this page",
+      Icon: CheckCircle2,
+      iconClass: "bg-emerald-50 text-emerald-700",
+    },
+  ];
 
   return (
-    <PageContainer width="wide" className="space-y-6">
-      <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
+    <PageContainer width="wide" className="space-y-5">
+      <header className="relative overflow-hidden rounded-[1.75rem] bg-sidebar px-5 py-4 text-white shadow-xl sm:px-7 sm:py-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
         />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-mint-strong">
               <Activity aria-hidden="true" className="size-4" />
               Security &amp; governance
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
               Audit trail
             </h1>
-            <p className="mt-2 max-w-xl text-sm text-white/65">
+            <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/65">
               Review important account and school activity in one timeline.
             </p>
           </div>
@@ -125,94 +184,136 @@ export function AuditLogsPage() {
         </div>
       </header>
 
-      {isPlatformAdmin ? (
-        <label className="grid max-w-xl gap-1.5 text-xs font-semibold text-deep">
-          School
-          <select
-            className={inputClass}
-            value={schoolId}
-            onChange={(event) => {
-              setSchoolId(event.target.value);
-              setPage(1);
-              window.sessionStorage.setItem(
-                "schoolSmisSupportSchoolId",
-                event.target.value,
-              );
-            }}
-            disabled={schoolQuery.isPending}
+      <section
+        aria-label="Audit activity summary"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {summaryCards.map(({ label, value, detail, Icon, iconClass }) => (
+          <article
+            key={label}
+            className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)]"
           >
-            <option value="">Select a school</option>
-            {schools.map((school) => (
-              <option key={school.id} value={school.id}>
-                {formatSchoolName(school.schoolName)} · {school.schoolCode}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+            <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${iconClass}`}>
+              <Icon aria-hidden="true" className="size-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-muted">{label}</p>
+              <p className="mt-0.5 text-xl font-semibold tracking-tight text-deep">
+                {logsQuery.isPending || value === undefined
+                  ? "—"
+                  : value.toLocaleString()}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-muted">{detail}</p>
+            </div>
+          </article>
+        ))}
+      </section>
 
-      <section className="overflow-hidden rounded-3xl border border-line/80 bg-white shadow-sm">
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_12rem_12rem_12rem] sm:p-5">
-          <InputField
-            label="Search audit logs"
-            type="search"
-            icon={Search}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            hint="Search actor or record"
-          />
-          <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
-            Activity
-            <select
-              className={inputClass}
-              value={action}
+      <section className="overflow-visible rounded-3xl border border-line/80 bg-white shadow-[0_18px_50px_-38px_rgba(13,47,34,0.45)]">
+        <div className="border-b border-line bg-soft/50 p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-deep">Activity register</h2>
+              <p className="mt-1 text-xs text-muted">
+                Search, filter, and review recent account and school activity.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setAction("");
+                    setFrom("");
+                    setTo("");
+                    setPage(1);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-forest transition hover:bg-mint/40"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                  Clear filters
+                </button>
+              ) : null}
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-deep">
+                <span className="size-1.5 rounded-full bg-forest" />
+                {logsQuery.isPending
+                  ? "Loading…"
+                  : `${data?.total || 0} events`}
+              </span>
+            </div>
+          </div>
+          <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(18rem,1.5fr)_minmax(12rem,1fr)_minmax(11rem,0.8fr)_minmax(11rem,0.8fr)]">
+            <InputField
+              label="Search audit logs"
+              type="search"
+              icon={Search}
+              className="h-12"
+              floatingLabel
+              value={search}
               onChange={(event) => {
-                setAction(event.target.value);
+                setSearch(event.target.value);
                 setPage(1);
               }}
-            >
-              <option value="">All activity</option>
-              {actions.map((value) => (
-                <option key={value} value={value}>
-                  {actionLabel(value)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
-            From
-            <input
-              className={inputClass}
-              type="date"
+            />
+            <label className="relative block">
+              <select
+                className={`${inputClass} appearance-none px-3.5 pr-10`}
+                value={action}
+                onChange={(event) => {
+                  setAction(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All activity</option>
+                {actions.map((value) => (
+                  <option key={value} value={value}>
+                    {actionLabel(value)}
+                  </option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute -top-2 left-3 z-10 bg-white px-1 text-[11px] font-semibold text-muted">
+                Activity
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              />
+            </label>
+            <DatePicker
+              label="From"
+              name="auditFromDate"
               value={from}
-              max={to || undefined}
-              onChange={(event) => {
-                setFrom(event.target.value);
+              onChange={(value) => {
+                setFrom(value);
                 setPage(1);
               }}
+              maxDate={to || new Date().toISOString().slice(0, 10)}
+              compact
+              floatingLabel
+              controlClassName="h-12 rounded-xl px-3.5 shadow-none hover:border-forest/40"
             />
-          </label>
-          <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
-            To
-            <input
-              className={inputClass}
-              type="date"
+            <DatePicker
+              label="To"
+              name="auditToDate"
               value={to}
-              min={from || undefined}
-              onChange={(event) => {
-                setTo(event.target.value);
+              onChange={(value) => {
+                setTo(value);
                 setPage(1);
               }}
+              minDate={from || undefined}
+              maxDate={new Date().toISOString().slice(0, 10)}
+              compact
+              floatingLabel
+              calendarAlignment="right"
+              controlClassName="h-12 rounded-xl px-3.5 shadow-none hover:border-forest/40"
             />
-          </label>
+          </div>
         </div>
 
         {!selectedSchoolId ? (
           <p className="px-5 py-14 text-center text-sm text-muted">
-            Select a school to view its audit trail.
+            Choose a school in the top navigation to view its audit trail.
           </p>
         ) : logsQuery.isPending ? (
           <LoadingState label="Loading audit activity…" />
@@ -235,68 +336,129 @@ export function AuditLogsPage() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-line/70">
-            {logs.map((log) => (
-              <article
-                key={log.id}
-                className="grid gap-3 px-4 py-4 transition hover:bg-page/45 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-page text-forest">
-                    <Activity aria-hidden="true" className="size-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${actionStyle(log.action)}`}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[48rem] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line bg-page/70">
+                  {["Activity", "Record", "Performed by", "Date and time"].map(
+                    (heading) => (
+                      <th
+                        key={heading}
+                        scope="col"
+                        className="px-5 py-3.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted"
                       >
-                        {actionLabel(log.action)}
+                        {heading}
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line/70">
+                {logs.map((log) => (
+                  <tr
+                    key={log.id}
+                    className="transition-colors hover:bg-page/50"
+                  >
+                    <td className="px-5 py-4">
+                      <span className="flex items-center gap-2.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint/50 text-forest">
+                          <Activity aria-hidden="true" className="size-4" />
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${actionStyle(log.action)}`}
+                        >
+                          {actionLabel(log.action)}
+                        </span>
                       </span>
-                      <span className="text-xs font-semibold text-deep">
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="text-xs font-semibold text-deep">
                         {log.entityType}
+                      </p>
+                      <p className="mt-1 max-w-48 truncate text-[11px] text-muted">
+                        {log.entityId ? `Record ${log.entityId}` : "No record ID"}
+                      </p>
+                    </td>
+                    <td className="px-5 py-4 text-xs font-medium text-deep">
+                      {log.actorName || "System"}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 aria-hidden="true" className="size-3.5" />
+                        {new Date(log.createdAt).toLocaleString()}
                       </span>
-                    </div>
-                    <p className="mt-1 truncate text-xs text-muted">
-                      {log.actorName || "System"}{" "}
-                      <span aria-hidden="true">·</span>{" "}
-                      {log.entityId ? `Record ${log.entityId}` : "No record ID"}
-                    </p>
-                  </div>
-                </div>
-                <p className="inline-flex items-center gap-1.5 pl-12 text-[11px] text-muted sm:pl-0">
-                  <Clock3 aria-hidden="true" className="size-3.5" />
-                  {new Date(log.createdAt).toLocaleString()}
-                </p>
-              </article>
-            ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {data && data.totalPages > 1 ? (
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
-            <span>
-              {data.total} event{data.total === 1 ? "" : "s"} · page {data.page}{" "}
-              of {data.totalPages}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((current) => current - 1)}
-                aria-label="Previous page"
-                className="grid size-9 place-items-center rounded-lg border border-line text-deep disabled:opacity-40"
-              >
-                <ChevronLeft aria-hidden="true" className="size-4" />
-              </button>
-              <button
-                type="button"
-                disabled={page >= data.totalPages}
-                onClick={() => setPage((current) => current + 1)}
-                aria-label="Next page"
-                className="grid size-9 place-items-center rounded-lg border border-line text-deep disabled:opacity-40"
-              >
-                <ChevronRight aria-hidden="true" className="size-4" />
-              </button>
+        {data ? (
+          <div className="flex flex-col gap-3 border-t border-line bg-soft/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+              <span>
+                Showing{" "}
+                <span className="font-semibold text-deep">
+                  {data.total ? (page - 1) * pageSize + 1 : 0}–
+                  {Math.min(page * pageSize, data.total)}
+                </span>{" "}
+                of <span className="font-semibold text-deep">{data.total}</span>{" "}
+                events
+              </span>
+              <label className="inline-flex items-center gap-2">
+                Rows per page
+                <select
+                  aria-label="Rows per page"
+                  className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-deep outline-none transition hover:border-forest/40 focus:border-forest focus:ring-4 focus:ring-mint/50"
+                  value={pageSize}
+                  onChange={(event) => {
+                    setPageSize(Number(event.target.value));
+                    setPage(1);
+                  }}
+                >
+                  {[10, 25, 50, 100].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <span className="text-xs font-semibold text-deep">
+                Page {data.totalPages ? data.page : 1} of{" "}
+                {Math.max(1, data.totalPages)}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || logsQuery.isFetching}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  aria-label="Previous page"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft aria-hidden="true" className="size-4" />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    page >= Math.max(1, data.totalPages) || logsQuery.isFetching
+                  }
+                  onClick={() =>
+                    setPage((current) =>
+                      Math.min(Math.max(1, data.totalPages), current + 1),
+                    )
+                  }
+                  aria-label="Next page"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight aria-hidden="true" className="size-4" />
+                </button>
+              </div>
             </div>
           </div>
         ) : null}

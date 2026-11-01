@@ -15,6 +15,11 @@ const router = Router();
 router.use(authenticate, resolveSchoolContext, authorizeModule("STUDENTS"));
 
 router.get(
+  "/applications/summary",
+  requirePermission("students:read"),
+  AdmissionController.summary,
+);
+router.get(
   "/applications",
   requirePermission("students:read"),
   AdmissionController.list,

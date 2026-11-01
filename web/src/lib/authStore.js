@@ -3,7 +3,7 @@ import { authApi, AuthApiError } from './authApi.js';
 
 let initializationPromise;
 
-export const useAuthStore = create((set) => ({
+export const useAuthStore = create((set, get) => ({
   user: null,
   isLoading: true,
   initializationError: '',
@@ -23,6 +23,12 @@ export const useAuthStore = create((set) => ({
       })
       .finally(() => set({ isLoading: false }));
     return initializationPromise;
+  },
+
+  retryInitialization: () => {
+    initializationPromise = undefined;
+    set({ isLoading: true, initializationError: '' });
+    return get().initialize();
   },
 
   login: (credentials) => authApi.login(credentials),

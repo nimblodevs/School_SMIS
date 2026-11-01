@@ -3,7 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Baby,
+  Building2,
   Check,
+  KeyRound,
+  Link2,
   Eye,
   Pencil,
   Plus,
@@ -807,21 +810,21 @@ export function StudentParentDirectoryPage({ type }) {
 
   return (
     <PageContainer width="wide" className="space-y-6">
-      <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
+      <header className="relative overflow-hidden rounded-[1.75rem] bg-sidebar px-5 py-4 text-white shadow-xl sm:px-7 sm:py-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
         />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-mint-strong">
               <Icon aria-hidden="true" className="size-4" />
               School community
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
               {title}
             </h1>
-            <p className="mt-2 max-w-xl text-sm text-white/65">
+            <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/65">
               {isStudent
                 ? "Keep student accounts, admissions details, and branch assignments together."
                 : "Manage guardian access and connect parents with their students."}
@@ -842,6 +845,58 @@ export function StudentParentDirectoryPage({ type }) {
         </div>
       </header>
 
+      {!isStudent ? (
+        <section
+          aria-label="Parent directory summary"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {[
+            {
+              label: "Matching guardians",
+              value: pagination?.total,
+              detail: "Based on current filters",
+              SummaryIcon: UsersRound,
+            },
+            {
+              label: "With student links",
+              value: rows.filter((parent) => parent.linkedStudents?.length).length,
+              detail: "On the current page",
+              SummaryIcon: Link2,
+            },
+            {
+              label: "With login access",
+              value: rows.filter((parent) => parent.hasAccount).length,
+              detail: "On the current page",
+              SummaryIcon: KeyRound,
+            },
+            {
+              label: "Branches",
+              value: branches.length,
+              detail: "Available for this school",
+              SummaryIcon: Building2,
+            },
+          ].map(({ label, value, detail, SummaryIcon }) => (
+            <article
+              key={label}
+              className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)]"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-forest">
+                <SummaryIcon aria-hidden="true" className="size-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold text-muted">{label}</p>
+                <p className="mt-0.5 text-xl font-semibold tracking-tight text-deep">
+                  {parentsQuery.isPending || value === undefined
+                    ? "—"
+                    : value.toLocaleString()}
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-muted">{detail}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
       <section className="overflow-hidden rounded-3xl border border-line/80 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
@@ -852,12 +907,18 @@ export function StudentParentDirectoryPage({ type }) {
               {(pagination?.total || 0) === 1 ? "" : "s"}
             </p>
           </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <div
+            className={`grid w-full gap-3 sm:grid-cols-2 xl:items-start ${
+              isStudent
+                ? "xl:grid-cols-[minmax(18rem,1fr)_repeat(2,minmax(9rem,auto))]"
+                : "xl:grid-cols-[minmax(18rem,1fr)_repeat(3,minmax(9rem,auto))]"
+            }`}
+          >
             <InputField
               label={`Search ${title.toLowerCase()}`}
               type="search"
               icon={Search}
-              className="w-full sm:w-64"
+              className="h-12 w-full"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -867,7 +928,7 @@ export function StudentParentDirectoryPage({ type }) {
             />
             <select
               aria-label="Account status filter"
-              className={`${inputClass} sm:w-36`}
+              className={`${inputClass} h-12`}
               value={statusFilter}
               onChange={(event) => {
                 setStatusFilter(event.target.value);
@@ -884,7 +945,7 @@ export function StudentParentDirectoryPage({ type }) {
             {!isStudent ? (
               <select
                 aria-label="Relationship filter"
-                className={`${inputClass} sm:w-36`}
+                className={`${inputClass} h-12`}
                 value={relationFilter}
                 onChange={(event) => {
                   setRelationFilter(event.target.value);
@@ -899,7 +960,7 @@ export function StudentParentDirectoryPage({ type }) {
             ) : null}
             <select
               aria-label="Branch filter"
-              className={`${inputClass} sm:w-40`}
+              className={`${inputClass} h-12`}
               value={branchFilter}
               onChange={(event) => {
                 setBranchFilter(event.target.value);

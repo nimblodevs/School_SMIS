@@ -40,6 +40,9 @@ export const listStudentsSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   isActive: z.enum(["true", "false", "all"]).optional(),
+  lifecycleStatus: z
+    .enum(["ACTIVE", "WITHDRAWN", "GRADUATED", "all"])
+    .optional(),
   search: z.string().trim().max(100).optional(),
   streamId: uuid.optional(),
   classLevelId: uuid.optional(),
@@ -86,12 +89,26 @@ export const updateStudentSchema = z
     branchId: uuid.nullish(),
   })
   .refine(
-    (values) =>
-      Object.values(values).some((value) => value !== undefined),
+    (values) => Object.values(values).some((value) => value !== undefined),
     "Provide at least one field to update",
   );
 
 export const setPlacementSchema = z.object(placementSchema.shape);
+
+export const bulkPromotionSchema = z
+  .object({
+    studentIds: z.array(uuid).min(1).max(200),
+    ...placementSchema.shape,
+  })
+  .refine(
+    ({ studentIds }) => new Set(studentIds).size === studentIds.length,
+    "A student can only be promoted once per request.",
+  );
+
+export const setStudentLifecycleSchema = z.object({
+  status: z.enum(["WITHDRAWN", "GRADUATED"]),
+  reason: z.string().trim().min(3).max(500),
+});
 
 export const setStudentStatusSchema = z.object({ isActive: z.boolean() });
 
@@ -104,3 +121,102 @@ export const setStudentSuspensionSchema = z
     ({ isSuspended, reason }) => !isSuspended || Boolean(reason),
     "A reason is required to suspend a student.",
   );
+
+export const listTransportAssignmentsSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().max(100).optional(),
+  routeName: z.string().trim().max(100).optional(),
+  shift: z.string().trim().min(1).max(80).optional(),
+});
+
+export const transportAssignmentSchema = z.object({
+  studentId: uuid,
+  routeId: uuid,
+  pickupLocation: z.string().trim().min(1).max(150),
+  dropoffLocation: z.string().trim().min(1).max(150),
+});
+
+export const transportResourceSchema = z.enum([
+  "drivers",
+  "vehicles",
+  "shifts",
+  "routes",
+]);
+
+const transportResourceFields = {
+  drivers: {
+    fullName: z.string().trim().min(2).max(120),
+    phone: z.string().trim().min(5).max(30),
+    licenseNumber: z.string().trim().max(50).nullable().optional(),
+    isActive: z.boolean().optional(),
+  },
+  vehicles: {
+    registration: z.string().trim().min(2).max(30),
+    make: z.string().trim().max(80).nullable().optional(),
+    model: z.string().trim().max(80).nullable().optional(),
+    capacity: z.coerce.number().int().min(1).max(100),
+    driverId: uuid.nullable().optional(),
+    isActive: z.boolean().optional(),
+  },
+  shifts: {
+    name: z.string().trim().min(2).max(80),
+    startTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a valid HH:MM time."),
+    endTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a valid HH:MM time."),
+    isActive: z.boolean().optional(),
+  },
+  routes: {
+    name: z.string().trim().min(2).max(100),
+    description: z.string().trim().max(250).nullable().optional(),
+    vehicleId: uuid,
+    shiftId: uuid,
+    isActive: z.boolean().optional(),
+  },
+};
+
+export const transportResourceCreateSchemas = Object.fromEntries(
+  Object.entries(transportResourceFields).map(([resource, fields]) => [
+    resource,
+    resource === "shifts"
+      ? z
+          .object(fields)
+          .refine(({ startTime, endTime }) => startTime < endTime, {
+            message: "Shift end time must be after the start time.",
+            path: ["endTime"],
+          })
+      : z.object(fields),
+  ]),
+);
+
+export const transportResourceUpdateSchemas = Object.fromEntries(
+  Object.entries(transportResourceFields).map(([resource, fields]) => [
+    resource,
+    resource === "shifts"
+      ? z
+          .object(fields)
+          .partial()
+          .refine(
+            (value) => Object.keys(value).length > 0,
+            "Provide at least one field to update.",
+          )
+          .refine(
+            ({ startTime, endTime }) =>
+              !startTime || !endTime || startTime < endTime,
+            {
+              message: "Shift end time must be after the start time.",
+              path: ["endTime"],
+            },
+          )
+      : z
+          .object(fields)
+          .partial()
+          .refine(
+            (value) => Object.keys(value).length > 0,
+            "Provide at least one field to update.",
+          ),
+  ]),
+);

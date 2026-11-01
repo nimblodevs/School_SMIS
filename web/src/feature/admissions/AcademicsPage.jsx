@@ -412,7 +412,7 @@ export function AcademicsPage({ section = "years" }) {
 
   return (
     <PageContainer width="wide" className="space-y-5 pb-8">
-      <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-sidebar px-5 py-6 text-white shadow-[0_22px_55px_-36px_rgba(13,47,34,0.6)] sm:px-8 sm:py-8">
+      <header className="relative isolate overflow-hidden rounded-[1.5rem] bg-sidebar px-5 py-4 text-white shadow-[0_18px_45px_-34px_rgba(13,47,34,0.6)] sm:px-7 sm:py-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 size-80 rounded-full border border-white/10" />
         <div aria-hidden="true" className="pointer-events-none absolute right-12 top-8 size-40 rounded-full bg-forest/25 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-6">
@@ -424,10 +424,10 @@ export function AcademicsPage({ section = "years" }) {
               <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mint-strong">
                 <Sparkles className="size-3" /> {schoolName || "Admissions workspace"}
               </p>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {isYearsPage ? "Academic years" : "Classes and streams"}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">
+              <p className="mt-1.5 max-w-2xl text-sm leading-5 text-white/75">
                 {isYearsPage
                   ? "Plan enrollment years and choose the current academic year."
                   : "Set up class levels, curricula, and their placement streams."}
@@ -446,36 +446,76 @@ export function AcademicsPage({ section = "years" }) {
             </Link>
           </nav>
         </div>
-        <div className="relative mt-6 grid gap-3 border-t border-white/15 pt-5 sm:grid-cols-2">
-          {(isYearsPage
-            ? [{
+      </header>
+
+      <section
+        aria-label={isYearsPage ? "Academic year summary" : "Class summary"}
+        className={`grid gap-3 sm:grid-cols-2 ${
+          isYearsPage ? "xl:grid-cols-2" : "xl:grid-cols-4"
+        }`}
+      >
+        {(isYearsPage
+          ? [
+              {
                 label: "Academic years",
-                count: years.length,
-                detail: years.find((year) => year.isCurrent)?.name || "No current year",
+                value: years.length,
+                detail: "Configured enrollment periods",
                 icon: CalendarDays,
-              }]
-            : [{
+              },
+              {
+                label: "Current year",
+                value: years.find((year) => year.isCurrent)?.name || "—",
+                detail: "Selected for enrollment",
+                icon: GraduationCap,
+              },
+            ]
+          : [
+              {
                 label: "Class levels",
-                count: classes.length,
-                detail: `${classes.reduce(
+                value: classes.length,
+                detail: "Configured learning levels",
+                icon: School,
+              },
+              {
+                label: "Streams",
+                value: classes.reduce(
                   (sum, classLevel) => sum + (classLevel.streams?.length || 0),
                   0,
-                )} class streams`,
-                icon: School,
-              }]
-          ).map(({ label, count, detail, icon: Icon }) => (
-            <div key={label} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-mint-strong">
-                <Icon className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/65">{label}</p>
-                <p className="mt-0.5 truncate text-sm font-semibold">{count} <span className="font-normal text-white/65">· {detail}</span></p>
-              </div>
+                ),
+                detail: "Placement groups across classes",
+                icon: BookOpen,
+              },
+              {
+                  label: "Academic years",
+                  value: years.length,
+                  detail: "Configured enrollment periods",
+                  icon: CalendarDays,
+              },
+              {
+                  label: "Current year",
+                  value: years.find((year) => year.isCurrent)?.name || "—",
+                  detail: "Selected for enrollment",
+                  icon: GraduationCap,
+              },
+            ]
+        ).map(({ label, value, detail, icon: Icon }) => (
+          <article
+            key={label}
+            className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)]"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-forest">
+              <Icon aria-hidden="true" className="size-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-muted">{label}</p>
+              <p className="mt-0.5 truncate text-xl font-semibold tracking-tight text-deep">
+                {yearsQuery.isPending || classesQuery.isPending ? "—" : value}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-muted">{detail}</p>
             </div>
-          ))}
-        </div>
-      </header>
+          </article>
+        ))}
+      </section>
 
       {isYearsPage ? (
       <section className="space-y-5 rounded-[1.75rem] border border-line bg-surface p-4 shadow-[0_18px_48px_-38px_rgba(13,47,34,0.48)] sm:p-6">

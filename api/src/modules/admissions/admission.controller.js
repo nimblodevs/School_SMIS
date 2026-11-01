@@ -82,6 +82,15 @@ function auditContext(req) {
 }
 
 export class AdmissionController {
+  static async summary(req, res, next) {
+    try {
+      const result = await AdmissionService.summary(req.selectedSchoolId);
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async list(req, res, next) {
     try {
       const validation = listAdmissionsSchema.safeParse(req.query);

@@ -17,6 +17,7 @@ export const InputField = forwardRef(function InputField(
     id,
     name,
     className = '',
+    floatingLabel = false,
     success = false,
     disabled = false,
     registration,
@@ -92,10 +93,15 @@ export const InputField = forwardRef(function InputField(
         <label
           htmlFor={inputId}
           className={cn(
-            'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 bg-white px-1 text-sm text-muted transition-all',
+            floatingLabel
+              ? 'pointer-events-none absolute top-0 z-10 -translate-y-1/2 bg-white px-1 text-[11px] font-semibold text-muted'
+              : 'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 bg-white px-1 text-sm text-muted transition-all',
+            floatingLabel ? 'left-3' : '',
             InputIcon ? 'left-11' : '',
-            'peer-focus:top-0 peer-focus:text-xs peer-focus:font-semibold peer-focus:text-forest',
-            'peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:font-semibold',
+            !floatingLabel &&
+              'peer-focus:top-0 peer-focus:text-xs peer-focus:font-semibold peer-focus:text-forest',
+            !floatingLabel &&
+              'peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:font-semibold',
             error && 'peer-focus:text-error peer-[:not(:placeholder-shown)]:text-error',
             success &&
               'peer-[:not(:placeholder-shown)]:text-success peer-focus:text-success',
