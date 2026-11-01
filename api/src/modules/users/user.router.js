@@ -11,6 +11,27 @@ const router = Router();
 
 router.use(authenticate);
 router.get(
+  "/parents",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:read"),
+  UserController.listParents,
+);
+router.get(
+  "/parents/:parentId",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:read"),
+  UserController.getParent,
+);
+router.patch(
+  "/parents/:parentId",
+  resolveSchoolContext,
+  authorizeRoles("ADMIN", "SUPER_ADMIN"),
+  requirePermission("users:update"),
+  UserController.updateParent,
+);
+router.get(
   "/:userId",
   resolveSchoolContext,
   authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),

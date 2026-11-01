@@ -143,6 +143,12 @@ export const academicsApi = {
       headers: schoolHeaders(schoolId),
     });
   },
+  deleteYear(academicYearId, schoolId) {
+    return request(`/academic-years/${encodeURIComponent(academicYearId)}`, {
+      method: "DELETE",
+      headers: schoolHeaders(schoolId),
+    });
+  },
   listClasses(schoolId, { signal } = {}) {
     return request("/classes", {
       headers: schoolHeaders(schoolId),
@@ -163,6 +169,12 @@ export const academicsApi = {
       headers: schoolHeaders(schoolId),
     });
   },
+  deleteClass(classLevelId, schoolId) {
+    return request(`/classes/${encodeURIComponent(classLevelId)}`, {
+      method: "DELETE",
+      headers: schoolHeaders(schoolId),
+    });
+  },
   createStream(body, schoolId) {
     return request("/streams", {
       method: "POST",
@@ -174,6 +186,12 @@ export const academicsApi = {
     return request(`/streams/${encodeURIComponent(streamId)}`, {
       method: "PATCH",
       body,
+      headers: schoolHeaders(schoolId),
+    });
+  },
+  deleteStream(streamId, schoolId) {
+    return request(`/streams/${encodeURIComponent(streamId)}`, {
+      method: "DELETE",
       headers: schoolHeaders(schoolId),
     });
   },

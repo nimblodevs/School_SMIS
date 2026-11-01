@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { createApp, logger } from './app.js';
 import { closeDatabase, getDatabase } from './db/client.js';
 import * as objectStorage from './shared/object-storage.js';
+import { verifyEmailConnection } from './shared/email.js';
 
 const port = Number(process.env.PORT || 3000);
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -86,6 +87,8 @@ async function bootstrap() {
       .catch((error) =>
         logger.error({ err: error, nodeEnv }, 'Neon Object Storage bucket connection failed'),
       );
+
+    void verifyEmailConnection();
   } catch (error) {
     logger.fatal({ err: error, nodeEnv }, 'Failed to start API server');
     await shutdown('startup failure', error);

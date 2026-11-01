@@ -4,6 +4,7 @@ import { AdmissionService } from "./admission.service.js";
 import {
   academicYearIdSchema,
   academicYearSchema,
+  academicYearUpdateSchema,
   admissionDocumentIdSchema,
   admissionIdSchema,
   classLevelIdSchema,
@@ -218,13 +219,32 @@ export class AdmissionController {
         req.params,
         "Invalid academic year identifier.",
       );
-      const validation = academicYearSchema.safeParse(req.body);
+      const validation = academicYearUpdateSchema.safeParse(req.body);
       if (!validation.success)
         throw new BadRequestError("Validation error", validation.error.format());
       const item = await AdmissionService.updateYear(
         req.selectedSchoolId,
         academicYearId,
         validation.data,
+        req.user,
+        auditContext(req),
+      );
+      return res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async deleteYear(req, res, next) {
+    try {
+      const { academicYearId } = validateId(
+        academicYearIdSchema,
+        req.params,
+        "Invalid academic year identifier.",
+      );
+      const item = await AdmissionService.deleteYear(
+        req.selectedSchoolId,
+        academicYearId,
         req.user,
         auditContext(req),
       );
@@ -283,6 +303,25 @@ export class AdmissionController {
     }
   }
 
+  static async deleteClassLevel(req, res, next) {
+    try {
+      const { classLevelId } = validateId(
+        classLevelIdSchema,
+        req.params,
+        "Invalid class identifier.",
+      );
+      const item = await AdmissionService.deleteClassLevel(
+        req.selectedSchoolId,
+        classLevelId,
+        req.user,
+        auditContext(req),
+      );
+      return res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async createStream(req, res, next) {
     try {
       const validation = streamSchema.safeParse(req.body);
@@ -314,6 +353,25 @@ export class AdmissionController {
         req.selectedSchoolId,
         streamId,
         validation.data,
+        req.user,
+        auditContext(req),
+      );
+      return res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async deleteStream(req, res, next) {
+    try {
+      const { streamId } = validateId(
+        streamIdSchema,
+        req.params,
+        "Invalid stream identifier.",
+      );
+      const item = await AdmissionService.deleteStream(
+        req.selectedSchoolId,
+        streamId,
         req.user,
         auditContext(req),
       );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BadgeCheck,
@@ -35,12 +35,6 @@ export function ProfileMenu({ signedIn }) {
       ? cachedSchool.school?.logoUrl || ""
       : "");
   const visibleSchoolLogo = schoolLogo === failedLogoUrl ? "" : schoolLogo;
-
-  useEffect(() => {
-    if (schoolQuery.error) {
-      notifyError(schoolQuery.error, { id: "profile-menu-school-logo" });
-    }
-  }, [schoolQuery.error]);
 
   if (!signedIn) return null;
 

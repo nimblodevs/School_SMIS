@@ -27,6 +27,8 @@ import {
   students,
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
+import { nextStudentAdmissionNo } from "../../shared/sequences.js";
+import { unwrapDatabaseError } from "../../shared/school-contact-email.js";
 import {
   BadRequestError,
   ConflictError,
@@ -140,12 +142,37 @@ export class AdmissionService {
     if (status) filters.push(eq(admissionApplications.status, status));
     if (search) {
       const term = `%${search}%`;
+      const fullName = sql`btrim(concat_ws(' ', ${admissionApplications.firstName}, ${admissionApplications.middleName}, ${admissionApplications.lastName}))`;
+      const tokens = search.split(/\s+/).filter(Boolean);
+      // Multi-word queries ("Brian Otieno", any order) must match the joined
+      // full name per token; single words keep substring behavior.
+      const nameMatch =
+        tokens.length > 1
+          ? and(...tokens.map((token) => ilike(fullName, `%${token}%`)))
+          : ilike(fullName, term);
+      // Phone-style queries: compare digits only, so "0722 123 456",
+      // "0722123456" and "+254722123456" all find each other.
+      const phoneMatch = /^[\d\s+()-]+$/.test(search)
+        ? (() => {
+            const digits = search.replace(/\D/g, "");
+            const needle =
+              digits.length > 9 && digits.startsWith("0")
+                ? digits.slice(-9)
+                : digits;
+            const digitsOnly = sql`translate(${admissionApplications.guardianPhone}, ' ()+-', '')`;
+            return ilike(digitsOnly, `%${needle}%`);
+          })()
+        : undefined;
       filters.push(
         or(
+          nameMatch,
           ilike(admissionApplications.firstName, term),
           ilike(admissionApplications.middleName, term),
           ilike(admissionApplications.lastName, term),
           ilike(admissionApplications.applicationNo, term),
+          ilike(admissionApplications.birthCertificateNumber, term),
+          ilike(admissionApplications.guardianPhone, term),
+          phoneMatch,
         ),
       );
     }
@@ -167,6 +194,7 @@ export class AdmissionService {
           classLevelId: classLevels.id,
           classLevelName: classLevels.name,
         },
+        studentAdmissionNo: students.admissionNo,
       })
       .from(admissionApplications)
       .innerJoin(
@@ -188,6 +216,13 @@ export class AdmissionService {
         and(
           eq(streams.classLevelId, classLevels.id),
           eq(streams.schoolId, classLevels.schoolId),
+        ),
+      )
+      .leftJoin(
+        students,
+        and(
+          eq(admissionApplications.convertedStudentId, students.id),
+          eq(admissionApplications.schoolId, students.schoolId),
         ),
       )
       .where(where)
@@ -213,8 +248,9 @@ export class AdmissionService {
 
     return {
       applications: rows.map(
-        ({ application, academicYear, requestedStream }) => ({
+        ({ application, academicYear, requestedStream, studentAdmissionNo }) => ({
           ...application,
+          studentAdmissionNo,
           academicYear,
           requestedStream: {
             id: requestedStream.id,
@@ -469,30 +505,7 @@ export class AdmissionService {
       if (application.status !== "ACCEPTED") {
         throw new BadRequestError("Only accepted applicants can be enrolled.");
       }
-      const [school] = await tx
-        .select({
-          name: schools.schoolName,
-          nextStudentSequence: schools.nextStudentSequence,
-        })
-        .from(schools)
-        .where(eq(schools.id, schoolId))
-        .limit(1);
-      if (!school) throw new NotFoundError("School not found");
-      const [sequence] = await tx
-        .update(schools)
-        .set({
-          nextStudentSequence: sql`${schools.nextStudentSequence} + 1`,
-        })
-        .where(eq(schools.id, schoolId))
-        .returning({ value: schools.nextStudentSequence });
-      const initials =
-        school.name
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((word) => word[0])
-          .join("")
-          .toUpperCase()
-          .slice(0, 6) || "STU";
+      const admissionNo = await nextStudentAdmissionNo(tx, schoolId);
       const [createdStudent] = await tx
         .insert(students)
         .values({
@@ -505,7 +518,7 @@ export class AdmissionService {
           nationalIdNumber: application.nationalIdNumber,
           passportNumber: application.passportNumber,
           birthCertificateNumber: application.birthCertificateNumber,
-          admissionNo: `${initials}${String(sequence.value).padStart(4, "0")}`,
+          admissionNo,
           dateOfBirth: application.dateOfBirth,
           gender: application.gender,
           admissionDate: new Date().toISOString().slice(0, 10),
@@ -699,6 +712,38 @@ export class AdmissionService {
     }
   }
 
+  static async deleteYear(schoolId, academicYearId, actor, auditContext = {}) {
+    try {
+      const [deleted] = await getDatabase()
+        .delete(academicYears)
+        .where(
+          and(
+            eq(academicYears.id, academicYearId),
+            eq(academicYears.schoolId, schoolId),
+          ),
+        )
+        .returning({ id: academicYears.id });
+      if (!deleted) throw new NotFoundError("Academic year not found");
+
+      await recordAudit({
+        action: "DELETE",
+        actorId: actor.id,
+        schoolId,
+        entityType: "AcademicYear",
+        entityId: academicYearId,
+        ...auditContext,
+      });
+      return deleted;
+    } catch (error) {
+      if (unwrapDatabaseError(error)?.code === "23503") {
+        throw new ConflictError(
+          "This academic year cannot be deleted because it is still used by enrollments, applications, terms, or billing records.",
+        );
+      }
+      throw error;
+    }
+  }
+
   static async listClasses(schoolId) {
     const database = getDatabase();
     const levels = await database
@@ -779,6 +824,43 @@ export class AdmissionService {
     }
   }
 
+  static async deleteClassLevel(
+    schoolId,
+    classLevelId,
+    actor,
+    auditContext = {},
+  ) {
+    try {
+      const [deleted] = await getDatabase()
+        .delete(classLevels)
+        .where(
+          and(
+            eq(classLevels.id, classLevelId),
+            eq(classLevels.schoolId, schoolId),
+          ),
+        )
+        .returning({ id: classLevels.id });
+      if (!deleted) throw new NotFoundError("Class level not found");
+
+      await recordAudit({
+        action: "DELETE",
+        actorId: actor.id,
+        schoolId,
+        entityType: "ClassLevel",
+        entityId: classLevelId,
+        ...auditContext,
+      });
+      return deleted;
+    } catch (error) {
+      if (unwrapDatabaseError(error)?.code === "23503") {
+        throw new ConflictError(
+          "This class cannot be deleted because it still has streams or other records attached.",
+        );
+      }
+      throw error;
+    }
+  }
+
   static async createStream(schoolId, input, actor, auditContext = {}) {
     const [level] = await getDatabase()
       .select({ id: classLevels.id })
@@ -844,6 +926,33 @@ export class AdmissionService {
         throw new ConflictError(
           "A stream with that name already exists in this class.",
         );
+      throw error;
+    }
+  }
+
+  static async deleteStream(schoolId, streamId, actor, auditContext = {}) {
+    try {
+      const [deleted] = await getDatabase()
+        .delete(streams)
+        .where(and(eq(streams.id, streamId), eq(streams.schoolId, schoolId)))
+        .returning({ id: streams.id });
+      if (!deleted) throw new NotFoundError("Class stream not found");
+
+      await recordAudit({
+        action: "DELETE",
+        actorId: actor.id,
+        schoolId,
+        entityType: "ClassStream",
+        entityId: streamId,
+        ...auditContext,
+      });
+      return deleted;
+    } catch (error) {
+      if (unwrapDatabaseError(error)?.code === "23503") {
+        throw new ConflictError(
+          "This stream cannot be deleted because it is used by enrollments, applications, or other records.",
+        );
+      }
       throw error;
     }
   }

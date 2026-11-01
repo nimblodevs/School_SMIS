@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -210,10 +211,9 @@ export function SchoolProfilePage() {
   const { fields: ownerships } = useFieldArray({ control, name: "ownerships" });
 
   useEffect(() => {
-    if (schoolQuery.error) notifyError(schoolQuery.error);
     if (!schoolQuery.data) return;
     saveMockSchoolAccount(account);
-  }, [account, schoolQuery.data, schoolQuery.error]);
+  }, [account, schoolQuery.data]);
 
   useEffect(() => {
     if (account?.school) reset(getProfileValues(account));
@@ -371,7 +371,7 @@ export function SchoolProfilePage() {
   const hasUnsavedChanges = isDirty || logoChanged;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <PageContainer width="default" className="space-y-6">
       <section className="sticky top-[4.5rem] z-20 relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
         <div
           aria-hidden="true"
@@ -1020,6 +1020,6 @@ export function SchoolProfilePage() {
           </div>
         </form>
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -75,7 +75,8 @@ export const createStudentSchema = z
     firstName: z.string().trim().min(1).max(100),
     middleName: z.string().trim().max(100).optional(),
     lastName: z.string().trim().min(1).max(100),
-    birthCertificateNumber: z.string().trim().min(5).max(30).optional(),
+    // Birth certificate numbers are mandatory for every student record.
+    birthCertificateNumber: z.string().trim().min(5).max(30),
     dateOfBirth: z.coerce.date().optional(),
     gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
     admissionDate: z.coerce.date().optional(),
@@ -141,6 +142,8 @@ export const updateUserSchema = z
       .enum(["HEAD_TEACHER", "PRINCIPAL", "BRANCH_ADMIN"])
       .nullable()
       .optional(),
+    relation: z.enum(["MOTHER", "FATHER", "GUARDIAN"]).optional(),
+    studentIds: z.array(z.string().uuid()).max(20).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "Provide at least one field to update",
@@ -155,8 +158,63 @@ export const updateUserSchema = z
       message: "First and last names must be updated together",
       path: ["firstName"],
     },
+  )
+  .refine(
+    (value) =>
+      value.studentIds === undefined ||
+      new Set(value.studentIds).size === value.studentIds.length,
+    {
+      message: "A student can only be linked once",
+      path: ["studentIds"],
+    },
   );
 
 export const updateUserStatusSchema = z.object({
   isActive: z.boolean(),
 });
+
+export const listParentsSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().min(1).max(100).optional(),
+  relation: z.enum(["MOTHER", "FATHER", "GUARDIAN"]).optional(),
+  isActive: z.enum(["all", "true", "false", "none"]).default("all"),
+  branchId: z.union([z.string().uuid(), z.literal("unassigned")]).optional(),
+});
+
+export const parentIdSchema = z.object({ parentId: z.string().uuid() });
+
+export const updateParentSchema = z
+  .object({
+    firstName: z.string().trim().min(1).max(100).optional(),
+    middleName: z.string().trim().max(100).nullable().optional(),
+    lastName: z.string().trim().min(1).max(100).optional(),
+    email: z.string().trim().toLowerCase().email().nullable().optional(),
+    phone: z.string().trim().min(7).max(30).nullable().optional(),
+    relation: z.enum(["MOTHER", "FATHER", "GUARDIAN"]).optional(),
+    branchId: z.string().uuid().nullable().optional(),
+    studentIds: z.array(z.string().uuid()).max(20).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "Provide at least one field to update",
+  })
+  .refine(
+    (value) =>
+      (value.firstName === undefined &&
+        value.middleName === undefined &&
+        value.lastName === undefined) ||
+      (value.firstName !== undefined && value.lastName !== undefined),
+    {
+      message: "First and last names must be updated together",
+      path: ["firstName"],
+    },
+  )
+  .refine(
+    (value) =>
+      value.studentIds === undefined ||
+      new Set(value.studentIds).size === value.studentIds.length,
+    {
+      message: "A student can only be linked once",
+      path: ["studentIds"],
+    },
+  );

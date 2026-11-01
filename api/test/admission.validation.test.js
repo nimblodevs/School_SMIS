@@ -17,7 +17,23 @@ const validApplication = {
   birthCertificateNumber: "BC-123456",
   dateOfBirth: "2015-05-12",
   gender: "FEMALE",
+  guardian: {
+    firstName: "James",
+    lastName: "Otieno",
+    phone: "+254700000000",
+    email: "james@example.com",
+    relation: "GUARDIAN",
+    nationalIdNumber: "12345678",
+  },
 };
+
+function dateForAge(age) {
+  const today = new Date();
+  const year = today.getFullYear() - age;
+  const month = today.getMonth();
+  const day = Math.min(today.getDate(), new Date(year, month + 1, 0).getDate());
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 describe("admission validation", () => {
   it("accepts a valid school application", () => {
@@ -60,6 +76,53 @@ describe("admission validation", () => {
       requestedStreamId: "not-a-uuid",
     });
     expect(result.success).toBe(false);
+  });
+
+  it("requires an applicant national ID from age 19 and a guardian email and national ID", () => {
+    expect(createAdmissionSchema.safeParse(validApplication).success).toBe(true);
+
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        dateOfBirth: dateForAge(18),
+        nationalIdNumber: undefined,
+      }).success,
+    ).toBe(true);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        dateOfBirth: dateForAge(19),
+        nationalIdNumber: undefined,
+      }).success,
+    ).toBe(false);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        dateOfBirth: dateForAge(19),
+        nationalIdNumber: "87654321",
+      }).success,
+    ).toBe(true);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        guardian: { ...validApplication.guardian, email: undefined },
+      }).success,
+    ).toBe(false);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        guardian: {
+          ...validApplication.guardian,
+          nationalIdNumber: undefined,
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      createAdmissionSchema.safeParse({
+        ...validApplication,
+        guardian: undefined,
+      }).success,
+    ).toBe(false);
   });
 
   it("limits list pagination and validates status filters", () => {
@@ -112,27 +175,54 @@ describe("admission validation", () => {
   });
 
   it("requires valid academic year dates and date ranges", () => {
+    const currentYear = new Date().getFullYear();
+    const currentStart = `${currentYear}-01-01`;
+    const currentEnd = `${currentYear}-12-31`;
     expect(
       academicYearSchema.safeParse({
-        name: "2027",
-        startDate: "2027-01-01",
-        endDate: "2027-12-31",
+        name: String(currentYear),
+        startDate: currentStart,
+        endDate: currentEnd,
         isCurrent: true,
       }).success,
     ).toBe(true);
     expect(
       academicYearSchema.safeParse({
-        name: "2027",
-        startDate: "2027-12-31",
-        endDate: "2027-01-01",
+        name: String(currentYear),
+        startDate: currentEnd,
+        endDate: currentStart,
         isCurrent: false,
       }).success,
     ).toBe(false);
     expect(
       academicYearSchema.safeParse({
-        name: "2027",
-        startDate: "2027-02-29",
-        endDate: "2027-12-31",
+        name: String(currentYear),
+        startDate: `${currentYear}-02-29`,
+        endDate: currentEnd,
+        isCurrent: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      academicYearSchema.safeParse({
+        name: String(currentYear - 1),
+        startDate: `${currentYear - 1}-01-01`,
+        endDate: `${currentYear - 1}-12-31`,
+        isCurrent: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      academicYearSchema.safeParse({
+        name: String(currentYear + 1),
+        startDate: `${currentYear + 1}-01-01`,
+        endDate: `${currentYear + 1}-12-31`,
+        isCurrent: false,
+      }).success,
+    ).toBe(true);
+    expect(
+      academicYearSchema.safeParse({
+        name: String(currentYear + 2),
+        startDate: `${currentYear + 2}-01-01`,
+        endDate: `${currentYear + 2}-12-31`,
         isCurrent: false,
       }).success,
     ).toBe(false);

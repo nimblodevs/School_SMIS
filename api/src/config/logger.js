@@ -45,7 +45,7 @@ export const requestLogger = pinoHttp({
         req: (req) => ({
             id: req.id,
             method: req.method,
-            url: req.path,
+            url: req.url,
             remoteAddress: req.ip,
         }),
         res: (res) => ({

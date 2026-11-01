@@ -7,8 +7,10 @@ export function ConfirmationDialog({
   description,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
+  confirmDisabled = false,
   isPending = false,
   isDestructive = false,
+  children,
   onConfirm,
   onCancel,
 }) {
@@ -37,7 +39,7 @@ export function ConfirmationDialog({
 
       if (event.key !== "Tab") return;
       const focusableElements = dialogRef.current?.querySelectorAll(
-        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
       );
       if (!focusableElements?.length) return;
 
@@ -94,6 +96,7 @@ export function ConfirmationDialog({
             </p>
           </div>
         </div>
+        {children ? <div className="mt-5">{children}</div> : null}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             ref={cancelButtonRef}
@@ -107,7 +110,7 @@ export function ConfirmationDialog({
           <Button
             type="button"
             onClick={onConfirm}
-            disabled={isPending}
+            disabled={isPending || confirmDisabled}
             className={
               isDestructive
                 ? "bg-error text-white hover:bg-error/90 focus-visible:ring-error"

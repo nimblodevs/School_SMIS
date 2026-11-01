@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ArrowDown,
+  Baby,
   ClipboardList,
   FileClock,
   LayoutGrid,
@@ -65,7 +66,8 @@ const navigationGroups = [
         icon: UsersRound,
         children: [
           { label: "User directory", to: "/users", icon: UsersRound },
-          { label: "Parents", to: "/parents", icon: UsersRound },
+          { label: "Students", to: "/students", icon: Baby, exact: true },
+          { label: "Parents", to: "/parents", icon: UsersRound, exact: true },
         ],
       },
       { label: "Audit logs", to: "/audit-logs", icon: FileClock },
@@ -73,11 +75,22 @@ const navigationGroups = [
   },
 ];
 
-function SidebarLink({ label, to, icon: Icon, disabled = false }) {
+function SidebarLink({
+  label,
+  to,
+  icon: Icon,
+  disabled = false,
+  exact = false,
+  match,
+}) {
+  const { pathname } = useLocation();
+  // `match` highlights a link by path prefix (eg. the details entry stays
+  // active while a record is open) instead of NavLink's own matching.
+  const prefixActive = match ? pathname.startsWith(match) : undefined;
   const className = ({ isActive = false } = {}) =>
     cn(
       "group relative flex min-h-10 min-w-fit items-center gap-3 border-l-2 px-3 py-2 text-left text-[13px] font-semibold transition-colors duration-150 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none md:min-w-0",
-      isActive
+      (prefixActive ?? isActive)
         ? "border-mint-strong bg-white/[0.1] text-white"
         : "border-transparent text-white/65 hover:bg-white/[0.06] hover:text-white",
     );
@@ -102,7 +115,7 @@ function SidebarLink({ label, to, icon: Icon, disabled = false }) {
   return (
     <NavLink
       to={to}
-      end={to === "/" || to === "/admissions"}
+      end={exact || to === "/" || to === "/admissions"}
       className={className}
     >
       {({ isActive }) => (
@@ -111,7 +124,7 @@ function SidebarLink({ label, to, icon: Icon, disabled = false }) {
             aria-hidden="true"
             className={cn(
               "size-[17px] shrink-0 transition-colors",
-              isActive
+              (prefixActive ?? isActive)
                 ? "text-mint-strong"
                 : "text-mint-strong/70 group-hover:text-mint-strong",
             )}
@@ -131,13 +144,14 @@ function SidebarSubmenu({
   canViewDirectory,
   canUpdateSchool,
   canManageUsers,
+  canManageStudents,
   hasDevelopmentPageAccess,
 }) {
   const [expanded, setExpanded] = useState(false);
   const { pathname } = useLocation();
   const isUsersMenu = item.label === "Users";
   const isOnMenuPath = isUsersMenu
-    ? ["/users", "/parents"].some(
+    ? ["/users", "/parents", "/students"].some(
         (path) => pathname === path || pathname.startsWith(`${path}/`),
       )
     : pathname === "/onboarding" || pathname.startsWith("/school/");
@@ -185,6 +199,7 @@ function SidebarSubmenu({
           {item.children
             .filter((child) => {
               if (isUsersMenu) {
+                if (child.label === "Students") return canManageStudents;
                 if (child.label === "Parents") {
                   return (
                     canManageUsers &&
@@ -258,6 +273,12 @@ export function Sidebar({ onboardingOnly = false }) {
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
     (user?.role === "STAFF" &&
       user?.modulePermissions?.includes("STUDENTS"));
+  const canManageStudents =
+    hasDevelopmentPageAccess ||
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
   const isSchoolProfile = pathname === "/school/profile";
 
   return (
@@ -321,6 +342,7 @@ export function Sidebar({ onboardingOnly = false }) {
                         canViewDirectory={canViewDirectory}
                         canUpdateSchool={canUpdateSchool}
                         canManageUsers={canManageUsers}
+                        canManageStudents={canManageStudents}
                         hasDevelopmentPageAccess={hasDevelopmentPageAccess}
                       />
                     ) : (

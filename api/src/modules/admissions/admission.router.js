@@ -70,6 +70,11 @@ router.patch(
   requirePermission("students:update"),
   AdmissionController.updateYear,
 );
+router.delete(
+  "/academic-years/:academicYearId",
+  requirePermission("students:update"),
+  AdmissionController.deleteYear,
+);
 router.get(
   "/classes",
   requirePermission("students:read"),
@@ -85,6 +90,11 @@ router.patch(
   requirePermission("students:update"),
   AdmissionController.updateClassLevel,
 );
+router.delete(
+  "/classes/:classLevelId",
+  requirePermission("students:update"),
+  AdmissionController.deleteClassLevel,
+);
 router.post(
   "/streams",
   requirePermission("students:create"),
@@ -94,6 +104,11 @@ router.patch(
   "/streams/:streamId",
   requirePermission("students:update"),
   AdmissionController.updateStream,
+);
+router.delete(
+  "/streams/:streamId",
+  requirePermission("students:update"),
+  AdmissionController.deleteStream,
 );
 
 export default router;

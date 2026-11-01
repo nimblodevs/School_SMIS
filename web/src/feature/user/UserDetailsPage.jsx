@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { RetryState } from "../../components/ui/RetryState.jsx";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { getUserDetails } from "../../lib/userApi.js";
 
 const roleLabels = {
@@ -97,22 +99,17 @@ export function UserDetailsPage({ schoolId }) {
   if (userQuery.isPending) {
     return <LoadingState label="Loading user profile…" />;
   }
-  if (userQuery.error) {
+  if (userQuery.isError) {
     return (
-      <section className="mx-auto max-w-3xl rounded-3xl border border-error-border bg-error-soft p-6">
+      <section className="mx-auto max-w-3xl rounded-3xl border border-line/80 bg-white p-6 shadow-sm">
         <h1 className="text-lg font-semibold text-deep">
           Could not load this user
         </h1>
-        <p role="alert" className="mt-2 text-sm text-error">
-          {userQuery.error.message}
-        </p>
-        <button
-          type="button"
-          onClick={() => userQuery.refetch()}
-          className="mt-4 rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-on-forest"
-        >
-          Try again
-        </button>
+        <RetryState
+          hint={null}
+          className="py-6"
+          onRetry={() => userQuery.refetch()}
+        />
       </section>
     );
   }
@@ -160,7 +157,7 @@ export function UserDetailsPage({ schoolId }) {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 sm:space-y-6">
+    <PageContainer width="default" className="space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/users"
@@ -398,6 +395,11 @@ export function UserDetailsPage({ schoolId }) {
                               <span className="mt-0.5 block truncate text-[10px] text-muted">
                                 {child.admissionNo || "Student account"}
                               </span>
+                              {child.isSuspended ? (
+                                <span className="mt-1 inline-flex rounded-full bg-error-soft px-2 py-0.5 text-[10px] font-bold text-error">
+                                  Suspended
+                                </span>
+                              ) : null}
                             </span>
                           </div>
                         </li>
@@ -541,6 +543,6 @@ export function UserDetailsPage({ schoolId }) {
           </section>
         </aside>
       </div>
-    </div>
+    </PageContainer>
   );
 }

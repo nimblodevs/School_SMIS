@@ -37,6 +37,7 @@ export function DatePicker({
   label,
   name,
   required = false,
+  showRequiredIndicator = true,
   value,
   defaultValue = '',
   onChange,
@@ -151,7 +152,7 @@ export function DatePicker({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <span className="mb-2 block text-xs font-bold text-ink">
-        {label}{required && <span aria-hidden="true" className="ml-1 text-error">*</span>}
+        {label}{required && showRequiredIndicator && <span aria-hidden="true" className="ml-1 text-error">*</span>}
       </span>
       <input
         className="pointer-events-none absolute h-px w-px opacity-0"

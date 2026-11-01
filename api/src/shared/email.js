@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 import {
     loginOtpEmailTemplate,
     emailVerificationEmailTemplate,
@@ -70,6 +71,31 @@ export function assertAuthenticationEmailConfigured() {
         );
         error.code = 'AUTH_EMAIL_NOT_CONFIGURED';
         throw error;
+    }
+}
+
+export async function verifyEmailConnection() {
+    const { host, port, user } = getAuthenticationEmailConfig();
+    try {
+        assertAuthenticationEmailConfigured();
+    } catch (error) {
+        logger.warn(
+            { host, port, user, code: error.code },
+            'Email connection skipped: not configured',
+        );
+        return false;
+    }
+
+    try {
+        const info = await getAuthenticationTransporter().verify();
+        logger.info(
+            { host, port, authenticated: info.authenticated },
+            'Email connection established',
+        );
+        return true;
+    } catch (error) {
+        logger.error({ err: error, host, port, user }, 'Email connection failed');
+        return false;
     }
 }
 

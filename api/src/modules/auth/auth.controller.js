@@ -374,6 +374,9 @@ export class AuthController {
         role: req.query.role,
         search: req.query.search,
         branchId: req.selectedBranchId,
+        relation: ["MOTHER", "FATHER", "GUARDIAN"].includes(req.query.relation)
+          ? req.query.relation
+          : undefined,
         isActive:
           req.query.isActive === undefined
             ? undefined

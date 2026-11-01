@@ -829,6 +829,12 @@ export const students = pgTable(
     bloodGroup: bloodGroupEnum("blood_group"),
     admissionDate: date("admission_date").notNull().defaultNow(),
     isActive: boolean("is_active").notNull().default(true),
+    isSuspended: boolean("is_suspended").notNull().default(false),
+    suspensionReason: text("suspension_reason"),
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    suspendedBy: uuid("suspended_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { getCurrentSchool, getSchool } from "../../lib/schoolApi.js";
-import { notifyError } from "../../lib/notifications.js";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
 import { useAuth } from "../../lib/useAuth.js";
@@ -73,22 +72,19 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
     enabled: Boolean(schoolId),
   });
 
-  useEffect(() => {
-    if (loadError) notifyError(loadError);
-  }, [loadError]);
-
   if (isLoading) return null;
 
   if (loadError || !school) {
     return (
-      <section className="mx-auto max-w-3xl rounded-3xl border border-error-border bg-error-soft p-6">
+      <section className="mx-auto max-w-3xl rounded-3xl border border-line/80 bg-white p-6 text-center shadow-sm">
         <h1 className="text-xl font-semibold text-deep">
           School profile unavailable
         </h1>
-        <p role="alert" className="mt-2 text-sm text-error">
-          {loadError?.message ||
-            "No school profile is assigned to this account."}
-        </p>
+        {!loadError ? (
+          <p className="mt-2 text-sm text-muted">
+            No school profile is assigned to this account.
+          </p>
+        ) : null}
       </section>
     );
   }
@@ -123,7 +119,7 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
     .join("");
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <PageContainer width="default" className="space-y-6">
       <section className="relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
         <div
           aria-hidden="true"
@@ -641,6 +637,6 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
           </p>
         )}
       </Section>
-    </div>
+    </PageContainer>
   );
 }

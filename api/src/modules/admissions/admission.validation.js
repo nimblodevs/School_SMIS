@@ -14,7 +14,7 @@ const date = z
     );
   }, "Enter a valid calendar date.");
 
-export const academicYearSchema = z
+const academicYearDetailsSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
     startDate: date,
@@ -25,6 +25,20 @@ export const academicYearSchema = z
     message: "End date must be on or after start date.",
     path: ["endDate"],
   });
+
+export const academicYearSchema = academicYearDetailsSchema.refine(
+  (value) => {
+    const currentYear = new Date().getFullYear();
+    const startYear = Number(value.startDate.slice(0, 4));
+    return startYear === currentYear || startYear === currentYear + 1;
+  },
+  {
+    message: `Start date must be in the current or next calendar year (${new Date().getFullYear()} or ${new Date().getFullYear() + 1}).`,
+    path: ["startDate"],
+  },
+);
+
+export const academicYearUpdateSchema = academicYearDetailsSchema;
 
 export const classLevelSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -59,7 +73,29 @@ export const listAdmissionsSchema = z.object({
   search: z.string().trim().max(100).optional(),
 });
 
-export const createAdmissionSchema = z.object({
+const guardianSchema = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  middleName: z.string().trim().max(100).optional(),
+  lastName: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(7).max(30),
+  email: z.string().trim().email().max(255),
+  relation,
+  nationalIdNumber: z.string().trim().min(5).max(30),
+  passportNumber: z.string().trim().max(30).optional(),
+});
+
+const resubmitGuardianSchema = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  middleName: z.string().trim().max(100).optional(),
+  lastName: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(7).max(30),
+  email: z.string().trim().email().max(255).optional(),
+  relation,
+  nationalIdNumber: z.string().trim().min(5).max(30).optional(),
+  passportNumber: z.string().trim().max(30).optional(),
+});
+
+const admissionDetailsSchema = z.object({
   academicYearId: uuid,
   requestedStreamId: uuid,
   firstName: z.string().trim().min(1).max(100),
@@ -72,20 +108,32 @@ export const createAdmissionSchema = z.object({
   passportNumber: z.string().trim().min(5).max(30).optional(),
   dateOfBirth: z.coerce.date(),
   gender,
-  guardian: z
-    .object({
-      firstName: z.string().trim().min(1).max(100),
-      middleName: z.string().trim().max(100).optional(),
-      lastName: z.string().trim().min(1).max(100),
-      phone: z.string().trim().min(7).max(30),
-      email: z.string().trim().email().max(255).optional(),
-      relation,
-      nationalIdNumber: z.string().trim().min(5).max(30).optional(),
-      passportNumber: z.string().trim().min(5).max(30).optional(),
-    })
-    .optional(),
+  guardian: guardianSchema,
   notes: z.string().trim().max(4000).optional(),
 });
+
+export const createAdmissionSchema = admissionDetailsSchema.superRefine(
+  (value, context) => {
+    const birthDate = value.dateOfBirth;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getUTCFullYear();
+    if (
+      today.getMonth() + 1 < birthDate.getUTCMonth() + 1 ||
+      (today.getMonth() + 1 === birthDate.getUTCMonth() + 1 &&
+        today.getDate() < birthDate.getUTCDate())
+    ) {
+      age -= 1;
+    }
+
+    if (age >= 19 && !value.nationalIdNumber) {
+      context.addIssue({
+        code: "custom",
+        message: "National ID number is required for applicants aged 19 or older.",
+        path: ["nationalIdNumber"],
+      });
+    }
+  },
+);
 
 export const reviewAdmissionSchema = z
   .object({
@@ -109,13 +157,13 @@ export const reviewAdmissionSchema = z
     },
   );
 
-export const resubmitAdmissionSchema = createAdmissionSchema
+export const resubmitAdmissionSchema = admissionDetailsSchema
   .omit({
     academicYearId: true,
     requestedStreamId: true,
   })
   .extend({
-    guardian: createAdmissionSchema.shape.guardian.nullable().optional(),
+    guardian: resubmitGuardianSchema.nullable().optional(),
   });
 
 export const admissionIdSchema = z.object({ applicationId: uuid });

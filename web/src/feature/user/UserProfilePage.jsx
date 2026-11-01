@@ -8,13 +8,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { authApi } from "../../lib/authApi.js";
 import { useAuth } from "../../lib/useAuth.js";
-
-const inputClass =
-  "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-deep outline-none transition placeholder:text-muted/60 focus:border-forest focus:ring-2 focus:ring-mint";
-const labelClass = "grid gap-2 text-xs font-semibold text-deep";
 
 export function UserProfilePage() {
   const user = useAuth((state) => state.user);
@@ -76,7 +74,7 @@ export function UserProfilePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <PageContainer width="narrow" className="space-y-6">
       <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-9">
         <div
           aria-hidden="true"
@@ -142,58 +140,49 @@ export function UserProfilePage() {
 
           {profile ? (
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
-              <label className={labelClass}>
-                First name
-                <input
-                  className={inputClass}
-                  value={values.firstName}
-                  onChange={setField("firstName")}
-                  required
-                  maxLength={100}
-                />
-              </label>
-              <label className={labelClass}>
-                Middle name
-                <input
-                  className={inputClass}
-                  value={values.middleName}
-                  onChange={setField("middleName")}
-                  maxLength={100}
-                />
-              </label>
-              <label className={labelClass}>
-                Last name
-                <input
-                  className={inputClass}
-                  value={values.lastName}
-                  onChange={setField("lastName")}
-                  required
-                  maxLength={100}
-                />
-              </label>
+              <InputField
+                label="First name"
+                value={values.firstName}
+                onChange={setField("firstName")}
+                required
+                maxLength={100}
+              />
+              <InputField
+                label="Middle name"
+                value={values.middleName}
+                onChange={setField("middleName")}
+                maxLength={100}
+              />
+              <InputField
+                label="Last name"
+                value={values.lastName}
+                onChange={setField("lastName")}
+                required
+                maxLength={100}
+              />
             </div>
           ) : null}
 
           <div className={`mt-4 grid gap-4 ${profile ? "sm:grid-cols-2" : ""}`}>
-            <label className={labelClass}>
-              Email address
-              <input className={inputClass} value={user.email || ""} disabled />
-              <span className="font-normal text-muted">
-                Contact a school administrator to change your email.
-              </span>
-            </label>
-            <label className={labelClass}>
-              Phone number
-              <input
-                className={inputClass}
-                type="tel"
-                minLength={7}
-                maxLength={30}
-                value={values.phone}
-                onChange={setField("phone")}
-                placeholder="Add a contact number"
+            <div>
+              <InputField
+                label="Email address"
+                value={user.email || ""}
+                disabled
               />
-            </label>
+              <p className="mt-1.5 px-1 text-xs text-muted">
+                Contact a school administrator to change your email.
+              </p>
+            </div>
+            <InputField
+              label="Phone number"
+              type="tel"
+              minLength={7}
+              maxLength={30}
+              value={values.phone}
+              onChange={setField("phone")}
+              hint="Add a contact number"
+            />
           </div>
 
           <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -248,6 +237,6 @@ export function UserProfilePage() {
           </section>
         </aside>
       </div>
-    </div>
+    </PageContainer>
   );
 }

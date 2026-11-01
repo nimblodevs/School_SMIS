@@ -13,11 +13,19 @@ const studentInput = {
   email: "student@example.test",
   firstName: "Amina",
   lastName: "Learner",
+  birthCertificateNumber: "BC-998877",
 };
 
 describe("user page API validation", () => {
   it("accepts a student account with generated admission number", () => {
     expect(createStudentSchema.safeParse(studentInput).success).toBe(true);
+  });
+
+  it("requires a birth certificate number for student accounts", () => {
+    const { birthCertificateNumber, ...withoutBirthCertificate } = studentInput;
+    expect(
+      createStudentSchema.safeParse(withoutBirthCertificate).success,
+    ).toBe(false);
   });
 
   it("rejects students with multiple identity documents", () => {

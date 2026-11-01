@@ -5,6 +5,7 @@ import { getDatabase, setDatabaseRlsContext } from "../db/client.js";
 import { staffModuleAccess, schools, users } from "../db/schema.js";
 import { UnauthorizedError } from "../shared/errors/AppError.js";
 import { recordAudit } from "../shared/audit.js";
+import { assertNoSuspendedStudentAccess } from "../shared/student-access.js";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const PASSWORD_EXEMPT_PATHS = [
@@ -76,6 +77,7 @@ export const authenticate = async (req, _res, next) => {
     if (!user || !user.isActive) {
       throw new UnauthorizedError("User account is invalid or deactivated");
     }
+    await assertNoSuspendedStudentAccess(db, user);
 
     let school = null;
     if (user.schoolId) {

@@ -1,15 +1,19 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import App from './App.jsx';
 import { AuthToastListener } from './components/Auth/AuthToastListener.jsx';
 import './index.css';
 import { AuthBootstrap } from './lib/AuthBootstrap.jsx';
+import { announceQueryError } from './lib/queryErrorToast.js';
 import { ThemeProvider } from './lib/ThemeProvider.jsx';
 
 const queryClient = new QueryClient({
+  // Load failures are reported only as toasts, so pages can drop inline
+  // error banners that would repeat the same message.
+  queryCache: new QueryCache({ onError: announceQueryError }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

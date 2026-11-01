@@ -120,6 +120,21 @@ const AuditLogsPage = lazy(() =>
     default: module.AuditLogsPage,
   })),
 );
+const StudentsPage = lazy(() =>
+  import("./feature/student/StudentsPage.jsx").then((module) => ({
+    default: module.StudentsPage,
+  })),
+);
+const StudentDetailsPage = lazy(() =>
+  import("./feature/student/StudentDetailsPage.jsx").then((module) => ({
+    default: module.StudentDetailsPage,
+  })),
+);
+const ParentDetailsPage = lazy(() =>
+  import("./feature/user/ParentDetailsPage.jsx").then((module) => ({
+    default: module.ParentDetailsPage,
+  })),
+);
 
 function OnboardingShell() {
   return (
@@ -282,6 +297,20 @@ function PeopleDirectoryRoute({ type }) {
   );
 }
 
+function ParentDetailsRoute() {
+  const user = useAuth((state) => state.user);
+  const canViewParents =
+    canAccessAllPagesInDevelopment(user) ||
+    (user?.role === "ADMIN" && Boolean(user.schoolId)) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated);
+
+  return canViewParents ? (
+    <ParentDetailsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
 function AuditLogsRoute() {
   const user = useAuth((state) => state.user);
   const canReadAuditLogs =
@@ -321,6 +350,38 @@ function AcademicsRoute({ section }) {
     <AcademicsPage section={section} />
   ) : (
     <Navigate to="/admissions" replace />
+  );
+}
+
+function StudentsRoute() {
+  const user = useAuth((state) => state.user);
+  const canManageStudents =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
+
+  return canManageStudents ? (
+    <StudentsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function StudentDetailsRoute() {
+  const user = useAuth((state) => state.user);
+  const canManageStudents =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "SUPER_ADMIN" && !user.isImpersonated) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENTS"));
+
+  return canManageStudents ? (
+    <StudentDetailsPage />
+  ) : (
+    <Navigate to="/students" replace />
   );
 }
 
@@ -374,6 +435,23 @@ function App() {
           <Route
             path="/parents"
             element={<PeopleDirectoryRoute type="PARENT" />}
+          />
+          <Route
+            path="/parents/details"
+            element={<Navigate to="/parents" replace />}
+          />
+          <Route
+            path="/parents/:parentId"
+            element={<ParentDetailsRoute />}
+          />
+          <Route path="/students" element={<StudentsRoute />} />
+          <Route
+            path="/students/details"
+            element={<Navigate to="/students" replace />}
+          />
+          <Route
+            path="/students/:studentId"
+            element={<StudentDetailsRoute />}
           />
           <Route path="/admissions" element={<AdmissionsRoute />} />
           <Route path="/admissions/new" element={<AdmissionsRoute />} />

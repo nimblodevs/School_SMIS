@@ -6,6 +6,9 @@ import {
   createStudentSchema,
   createStaffSchema,
   createTeacherSchema,
+  listParentsSchema,
+  parentIdSchema,
+  updateParentSchema,
   updateUserSchema,
   updateUserStatusSchema,
 } from "./user.validation.js";
@@ -186,6 +189,65 @@ export class UserController {
       const data = await UserService.setAccountStatus(
         req.params.userId,
         validation.data.isActive,
+        req.user,
+        { ipAddress: req.ip, userAgent: req.headers["user-agent"] },
+      );
+      return res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async listParents(req, res, next) {
+    try {
+      const validation = listParentsSchema.safeParse(req.query);
+      if (!validation.success)
+        throw new BadRequestError(
+          "Validation error",
+          validation.error.format(),
+        );
+      const data = await UserService.listParents(req.user, validation.data);
+      return res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getParent(req, res, next) {
+    try {
+      const idValidation = parentIdSchema.safeParse(req.params);
+      if (!idValidation.success)
+        throw new BadRequestError(
+          "Validation error",
+          idValidation.error.format(),
+        );
+      const data = await UserService.getParent(
+        idValidation.data.parentId,
+        req.user,
+      );
+      return res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateParent(req, res, next) {
+    try {
+      const idValidation = parentIdSchema.safeParse(req.params);
+      if (!idValidation.success)
+        throw new BadRequestError(
+          "Validation error",
+          idValidation.error.format(),
+        );
+      const validation = updateParentSchema.safeParse(req.body);
+      if (!validation.success)
+        throw new BadRequestError(
+          "Validation error",
+          validation.error.format(),
+        );
+      const data = await UserService.updateParent(
+        idValidation.data.parentId,
+        validation.data,
         req.user,
         { ipAddress: req.ip, userAgent: req.headers["user-agent"] },
       );

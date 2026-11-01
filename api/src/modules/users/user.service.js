@@ -1,9 +1,10 @@
 import argon2 from "argon2";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
 import { getDatabase } from "../../db/client.js";
 import {
   employeeNumbers,
+  parentStudents,
   parents,
   refreshSessions,
   schoolBranches,
@@ -108,6 +109,7 @@ export class UserService {
           middleName: students.middleName,
           lastName: students.lastName,
           admissionNo: students.admissionNo,
+          isSuspended: students.isSuspended,
           dateOfBirth: students.dateOfBirth,
           gender: students.gender,
           admissionDate: students.admissionDate,
@@ -256,6 +258,7 @@ export class UserService {
       );
     }
     let profileType = "ADMINISTRATION";
+    let parentProfileId = null;
     {
       const [teacherProfile, staffProfile, studentProfile, parentProfile] =
         await Promise.all([
@@ -312,8 +315,21 @@ export class UserService {
         );
       }
       profileType = profileTypes[0] || "ADMINISTRATION";
+      parentProfileId = parentProfile[0]?.id || null;
     }
-    const hasPersonProfile = ["EMPLOYEE", "STUDENT"].includes(profileType);
+    const hasPersonProfile = [
+      "EMPLOYEE",
+      "STUDENT",
+      "PARENT",
+    ].includes(profileType);
+    if (
+      (input.relation !== undefined || input.studentIds !== undefined) &&
+      !parentProfileId
+    ) {
+      throw new BadRequestError(
+        "Relation and linked students can only be updated for parent accounts",
+      );
+    }
     if (hasPersonProfile && input.fullName !== undefined) {
       throw new BadRequestError(
         "Update employee names using firstName and lastName fields",
@@ -321,7 +337,7 @@ export class UserService {
     }
     if (!hasPersonProfile && input.firstName !== undefined) {
       throw new BadRequestError(
-        "First and last name fields are only available for employee and student accounts",
+        "First and last name fields are only available for employee, student, and parent accounts",
       );
     }
     if (
@@ -441,7 +457,7 @@ export class UserService {
           }
         }
         if (input.firstName !== undefined) {
-          for (const profile of [teachers, staff, students]) {
+          for (const profile of [teachers, staff, students, parents]) {
             await tx
               .update(profile)
               .set({
@@ -455,6 +471,74 @@ export class UserService {
                   eq(profile.schoolId, actor.schoolId),
                 ),
               );
+          }
+        }
+        if (
+          parentProfileId &&
+          (input.email !== undefined ||
+            input.phone !== undefined ||
+            input.relation !== undefined)
+        ) {
+          await tx
+            .update(parents)
+            .set({
+              ...(input.email !== undefined ? { email: input.email } : {}),
+              ...(input.phone !== undefined ? { phone: input.phone } : {}),
+              ...(input.relation !== undefined
+                ? { relation: input.relation }
+                : {}),
+            })
+            .where(
+              and(
+                eq(parents.id, parentProfileId),
+                eq(parents.schoolId, actor.schoolId),
+              ),
+            );
+        }
+        if (parentProfileId && input.studentIds !== undefined) {
+          let linkedStudents = [];
+          if (input.studentIds.length) {
+            linkedStudents = await tx
+              .select({ id: students.id, branchId: students.branchId })
+              .from(students)
+              .where(
+                and(
+                  eq(students.schoolId, actor.schoolId),
+                  or(
+                    inArray(students.id, input.studentIds),
+                    inArray(students.userId, input.studentIds),
+                  ),
+                ),
+              );
+            if (linkedStudents.length !== new Set(input.studentIds).size) {
+              throw new BadRequestError(
+                "Every linked student must belong to this school",
+              );
+            }
+            if (
+              actor.role === "BRANCH_ADMIN" &&
+              linkedStudents.some(
+                ({ branchId: studentBranchId }) =>
+                  studentBranchId !== actor.branchId,
+              )
+            ) {
+              throw new ForbiddenError(
+                "Branch administrators can only link students in their assigned branch",
+              );
+            }
+          }
+          await tx
+            .delete(parentStudents)
+            .where(eq(parentStudents.parentId, parentProfileId));
+          if (linkedStudents.length) {
+            await tx.insert(parentStudents).values(
+              linkedStudents.map((student, index) => ({
+                parentId: parentProfileId,
+                studentId: student.id,
+                isPrimaryContact: index === 0,
+                isFinanciallyResponsible: index === 0,
+              })),
+            );
           }
         }
         return user;
@@ -934,7 +1018,10 @@ export class UserService {
             .where(
               and(
                 eq(students.schoolId, schoolId),
-                inArray(students.id, input.studentIds),
+                or(
+                  inArray(students.id, input.studentIds),
+                  inArray(students.userId, input.studentIds),
+                ),
               ),
             );
           if (linkedStudents.length !== new Set(input.studentIds).size) {
@@ -1171,5 +1258,307 @@ export class UserService {
       mustChangePassword: true,
       ...(env.NODE_ENV !== "production" ? { temporaryPassword } : {}),
     };
+  }
+
+  // Filters shared by the parents directory list and the single-parent lookup.
+  static #parentDirectoryFilters(actor, { search, relation, isActive, branchId, parentId }) {
+    const parentFullName = sql`btrim(concat_ws(' ', ${parents.firstName}, ${parents.middleName}, ${parents.lastName}))`;
+    // Parents created at enrolment have no login account, so fall back to the
+    // branch of their first linked student for scope display and filtering.
+    const branchExpr = sql`coalesce(${users.branchId}, (
+      select linked_student.branch_id
+      from "student_parents" guardian_link
+      inner join "students" linked_student on linked_student.id = guardian_link.student_id
+      where guardian_link.parent_id = ${parents.id}
+        and linked_student.branch_id is not null
+      limit 1
+    ))`;
+    const filters = [eq(parents.schoolId, actor.schoolId)];
+    if (parentId) filters.push(eq(parents.id, parentId));
+    if (relation) filters.push(eq(parents.relation, relation));
+    if (isActive === "true") filters.push(isNotNull(users.id), eq(users.isActive, true));
+    if (isActive === "false") filters.push(isNotNull(users.id), eq(users.isActive, false));
+    if (isActive === "none") filters.push(isNull(users.id));
+    if (branchId === "unassigned") {
+      filters.push(sql`${branchExpr} is null`);
+    } else if (branchId) {
+      filters.push(sql`${branchExpr} = ${branchId}`);
+    }
+    if (search) {
+      const term = `%${search}%`;
+      const tokens = search.split(/\s+/).filter(Boolean);
+      const nameMatch =
+        tokens.length > 1
+          ? and(...tokens.map((token) => ilike(parentFullName, `%${token}%`)))
+          : ilike(parentFullName, term);
+      // Phone-style queries match on digits only, mirroring the admissions register.
+      const phoneMatch = /^[\d\s+()-]+$/.test(search)
+        ? (() => {
+            const digits = search.replace(/\D/g, "");
+            const needle =
+              digits.length > 9 && digits.startsWith("0")
+                ? digits.slice(-9)
+                : digits;
+            return ilike(sql`translate(${parents.phone}, ' ()+-', '')`, `%${needle}%`);
+          })()
+        : undefined;
+      const childMatch = sql`exists (
+        select 1
+        from "student_parents" guardian_link
+        inner join "students" linked_student on linked_student.id = guardian_link.student_id
+        where guardian_link.parent_id = ${parents.id}
+          and (
+            btrim(concat_ws(' ', linked_student.first_name, linked_student.middle_name, linked_student.last_name)) ilike ${term}
+            or linked_student.admission_no ilike ${term}
+          )
+      )`;
+      filters.push(
+        or(
+          nameMatch,
+          ilike(parents.firstName, term),
+          ilike(parents.lastName, term),
+          ilike(parents.email, term),
+          ilike(parents.phone, term),
+          phoneMatch,
+          childMatch,
+        ),
+      );
+    }
+    return and(...filters);
+  }
+
+  static #parentSelectExpressions() {
+    const parentFullName = sql`btrim(concat_ws(' ', ${parents.firstName}, ${parents.middleName}, ${parents.lastName}))`;
+    // Parents created at enrolment have no login account, so fall back to the
+    // branch of their first linked student for scope display.
+    const branchExpr = sql`coalesce(${users.branchId}, (
+      select linked_student.branch_id
+      from "student_parents" guardian_link
+      inner join "students" linked_student on linked_student.id = guardian_link.student_id
+      where guardian_link.parent_id = ${parents.id}
+        and linked_student.branch_id is not null
+      limit 1
+    ))`;
+    const linkedStudentsExpr = sql`coalesce((
+      select json_agg(json_build_object(
+        'id', linked_student.id,
+        'name', btrim(concat_ws(' ', linked_student.first_name, linked_student.middle_name, linked_student.last_name)),
+        'admissionNo', linked_student.admission_no,
+        'isSuspended', linked_student.is_suspended
+      ) order by linked_student.admission_no)
+      from "student_parents" guardian_link
+      inner join "students" linked_student on linked_student.id = guardian_link.student_id
+      where guardian_link.parent_id = ${parents.id}
+    ), '[]'::json)`;
+    return { parentFullName, branchExpr, linkedStudentsExpr };
+  }
+
+  static async listParents(actor, { page, pageSize, search, relation, isActive, branchId }) {
+    const database = getDatabase();
+    const { parentFullName, branchExpr, linkedStudentsExpr } =
+      UserService.#parentSelectExpressions();
+    const where = UserService.#parentDirectoryFilters(actor, {
+      search,
+      relation,
+      isActive,
+      branchId,
+    });
+    const [rows, [totalRow]] = await Promise.all([
+      database
+        .select({
+          id: parents.id,
+          firstName: parents.firstName,
+          middleName: parents.middleName,
+          lastName: parents.lastName,
+          fullName: parentFullName,
+          email: parents.email,
+          phone: parents.phone,
+          relation: parents.relation,
+          nationalIdNumber: parents.nationalIdNumber,
+          passportNumber: parents.passportNumber,
+          createdAt: parents.createdAt,
+          userId: users.id,
+          username: users.username,
+          accountActive: users.isActive,
+          branchId: branchExpr,
+          linkedStudents: linkedStudentsExpr,
+        })
+        .from(parents)
+        .leftJoin(users, eq(users.id, parents.userId))
+        .where(where)
+        .orderBy(asc(parents.lastName), asc(parents.firstName))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      database
+        .select({ total: count() })
+        .from(parents)
+        .leftJoin(users, eq(users.id, parents.userId))
+        .where(where),
+    ]);
+    const total = Number(totalRow.total);
+    return {
+      parents: rows.map((row) => ({
+        ...row,
+        branchId: row.branchId || null,
+        hasAccount: Boolean(row.userId),
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+  static async getParent(parentId, actor) {
+    const database = getDatabase();
+    const { parentFullName, branchExpr, linkedStudentsExpr } =
+      UserService.#parentSelectExpressions();
+    const where = UserService.#parentDirectoryFilters(actor, { parentId });
+    const [row] = await database
+      .select({
+        id: parents.id,
+        firstName: parents.firstName,
+        middleName: parents.middleName,
+        lastName: parents.lastName,
+        fullName: parentFullName,
+        email: parents.email,
+        phone: parents.phone,
+        relation: parents.relation,
+        nationalIdNumber: parents.nationalIdNumber,
+        passportNumber: parents.passportNumber,
+        createdAt: parents.createdAt,
+        userId: users.id,
+        username: users.username,
+        accountActive: users.isActive,
+        branchId: branchExpr,
+        linkedStudents: linkedStudentsExpr,
+      })
+      .from(parents)
+      .leftJoin(users, eq(users.id, parents.userId))
+      .where(where)
+      .limit(1);
+    if (!row) throw new NotFoundError("Parent not found");
+    return { ...row, branchId: row.branchId || null, hasAccount: Boolean(row.userId) };
+  }
+
+  static async updateParent(parentId, input, actor, { ipAddress, userAgent } = {}) {
+    const database = getDatabase();
+    try {
+      const parent = await database.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(parents)
+          .where(
+            and(eq(parents.id, parentId), eq(parents.schoolId, actor.schoolId)),
+          )
+          .limit(1);
+        if (!existing) throw new NotFoundError("Parent not found");
+
+        const patch = {};
+        if (input.firstName !== undefined) patch.firstName = input.firstName;
+        if (input.middleName !== undefined) patch.middleName = input.middleName || null;
+        if (input.lastName !== undefined) patch.lastName = input.lastName;
+        if (input.email !== undefined) patch.email = input.email || null;
+        if (input.phone !== undefined) patch.phone = input.phone || null;
+        if (input.relation !== undefined) patch.relation = input.relation;
+        if (existing.userId && patch.email === null) {
+          throw new BadRequestError(
+            "Parent accounts with sign-in access require an email address",
+          );
+        }
+
+        let updated = existing;
+        if (Object.keys(patch).length) {
+          [updated] = await tx
+            .update(parents)
+            .set(patch)
+            .where(
+              and(
+                eq(parents.id, parentId),
+                eq(parents.schoolId, actor.schoolId),
+              ),
+            )
+            .returning();
+        }
+
+        if (existing.userId) {
+          const namesAreChanging =
+            input.firstName !== undefined ||
+            input.middleName !== undefined ||
+            input.lastName !== undefined;
+          const userPatch = {};
+          if (namesAreChanging) {
+            userPatch.fullName = [
+              patch.firstName ?? existing.firstName,
+              patch.middleName !== undefined ? patch.middleName : existing.middleName,
+              patch.lastName ?? existing.lastName,
+            ]
+              .filter(Boolean)
+              .join(" ");
+          }
+          if (patch.email !== undefined) userPatch.email = patch.email;
+          if (patch.phone !== undefined) userPatch.phone = patch.phone;
+          if (input.branchId !== undefined) userPatch.branchId = input.branchId;
+          if (Object.keys(userPatch).length) {
+            await tx
+              .update(users)
+              .set(userPatch)
+              .where(eq(users.id, existing.userId));
+          }
+        }
+
+        if (input.studentIds !== undefined) {
+          let linkedStudents = [];
+          if (input.studentIds.length) {
+            linkedStudents = await tx
+              .select({ id: students.id })
+              .from(students)
+              .where(
+                and(
+                  eq(students.schoolId, actor.schoolId),
+                  inArray(students.id, input.studentIds),
+                ),
+              );
+            if (linkedStudents.length !== new Set(input.studentIds).size) {
+              throw new BadRequestError(
+                "Every linked student must belong to this school",
+              );
+            }
+          }
+          await tx
+            .delete(parentStudents)
+            .where(eq(parentStudents.parentId, parentId));
+          if (linkedStudents.length) {
+            await tx.insert(parentStudents).values(
+              linkedStudents.map((student, index) => ({
+                parentId,
+                studentId: student.id,
+                isPrimaryContact: index === 0,
+                isFinanciallyResponsible: index === 0,
+              })),
+            );
+          }
+        }
+        return updated;
+      });
+      await recordAudit({
+        action: "UPDATE",
+        actorId: actor.id,
+        schoolId: actor.schoolId,
+        entityType: "Parent",
+        entityId: parentId,
+        ipAddress,
+        userAgent,
+        metadata: { updatedFields: Object.keys(input) },
+      });
+      return parent;
+    } catch (error) {
+      if (unwrapDatabaseError(error)?.code === "23505") {
+        throw new ConflictError(
+          "A parent with this email, phone, or identity document already exists",
+        );
+      }
+      throw error;
+    }
   }
 }

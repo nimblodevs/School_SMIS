@@ -41,6 +41,7 @@ import {
 } from "../../db/schema.js";
 import { env } from "../../config/env.js";
 import { recordAudit } from "../../shared/audit.js";
+import { assertNoSuspendedStudentAccess } from "../../shared/student-access.js";
 import {
   assertAuthenticationEmailConfigured,
   sendAuthenticationCode,
@@ -350,6 +351,7 @@ export class AuthService {
     } = {},
     client = db(),
   ) {
+    await assertNoSuspendedStudentAccess(client, user);
     const sessionId = randomUUID();
     if (!isImpersonated) {
       await client
@@ -452,6 +454,8 @@ export class AuthService {
       });
       throw new UnauthorizedError("Invalid email or password");
     }
+
+    await assertNoSuspendedStudentAccess(db(), user);
 
     if (!user.emailVerifiedAt) {
       assertAuthenticationEmailConfigured();
@@ -578,6 +582,7 @@ export class AuthService {
           "Your account has been deactivated. Contact your administrator.",
         );
       }
+      await assertNoSuspendedStudentAccess(tx, user);
       if (!(await activeSchool(tx, user.schoolId))) {
         throw new UnauthorizedError(
           "The school account associated with your user profile is inactive.",
@@ -945,6 +950,7 @@ export class AuthService {
       } else if (!(await activeSchool(tx, actor.schoolId))) {
         return { invalid: true };
       }
+      await assertNoSuspendedStudentAccess(tx, tokenUser);
       const [claim] = await tx
         .update(refreshSessions)
         .set({ revokedAt: now, replacedById: nextTokenHash, updatedAt: now })
@@ -1198,12 +1204,14 @@ export class AuthService {
     search,
     branchId,
     isActive,
+    relation,
     page = 1,
     pageSize = 50,
   }) {
     const filters = [];
     if (schoolId) filters.push(eq(users.schoolId, schoolId));
     if (role) filters.push(eq(users.role, role));
+    if (relation) filters.push(eq(parents.relation, relation));
     if (typeof isActive === "boolean")
       filters.push(eq(users.isActive, isActive));
     if (branchId === "unassigned") {
@@ -1270,10 +1278,23 @@ export class AuthService {
             when ${parents.id} is not null then 'PARENT'
             else 'ADMINISTRATION'
           end`,
+          relation: parents.relation,
+          linkedStudents: sql`coalesce((
+            select json_agg(json_build_object(
+              'id', linked_student.id,
+              'name', btrim(concat_ws(' ', linked_student.first_name, linked_student.middle_name, linked_student.last_name)),
+              'admissionNo', linked_student.admission_no
+            ) order by linked_student.admission_no)
+            from "student_parents" guardian_link
+            inner join "students" linked_student on linked_student.id = guardian_link.student_id
+            where guardian_link.parent_id = ${parents.id}
+          ), '[]'::json)`,
           username: users.username,
           email: users.email,
           phone: users.phone,
           role: users.role,
+          studentProfileId: students.id,
+          parentProfileId: parents.id,
           schoolId: users.schoolId,
           branchId: users.branchId,
           branchAdminTitle: users.branchAdminTitle,

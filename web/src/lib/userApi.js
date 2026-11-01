@@ -45,6 +45,7 @@ export function listUsers(
     schoolId,
     branchId,
     role,
+    relation,
     isActive = "all",
     search,
     page = 1,
@@ -58,6 +59,7 @@ export function listUsers(
   });
   if (branchId) params.set("branchId", branchId);
   if (role && role !== "all") params.set("role", role);
+  if (relation) params.set("relation", relation);
   if (isActive !== "all") params.set("isActive", isActive);
   if (search?.trim()) params.set("search", search.trim());
   return request(`/auth/users?${params}`, {
@@ -89,6 +91,47 @@ export function createStudent(body) {
 
 export function createParent(body) {
   return request("/users/parents", { method: "POST", body });
+}
+
+export function listParents(
+  {
+    schoolId,
+    search,
+    relation,
+    isActive = "all",
+    branchId,
+    page = 1,
+    pageSize = 25,
+  },
+  { signal } = {},
+) {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (search?.trim()) params.set("search", search.trim());
+  if (relation) params.set("relation", relation);
+  if (isActive !== "all") params.set("isActive", isActive);
+  if (branchId) params.set("branchId", branchId);
+  return request(`/users/parents?${params}`, {
+    headers: schoolId ? { "x-school-id": schoolId } : {},
+    signal,
+  });
+}
+
+export function getParent(parentId, schoolId, { signal } = {}) {
+  return request(`/users/parents/${encodeURIComponent(parentId)}`, {
+    headers: schoolId ? { "x-school-id": schoolId } : {},
+    signal,
+  });
+}
+
+export function updateParent(parentId, body, schoolId) {
+  return request(`/users/parents/${encodeURIComponent(parentId)}`, {
+    method: "PATCH",
+    body,
+    headers: schoolId ? { "x-school-id": schoolId } : {},
+  });
 }
 
 export function updateUser(userId, body, schoolId) {

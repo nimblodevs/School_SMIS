@@ -24,6 +24,12 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function calendarParts(date, useUtc) {
+  return useUtc
+    ? { year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate() }
+    : { year: date.getFullYear(), month: date.getMonth(), day: date.getDate() };
+}
+
 export function formatDate(value) {
   const date = parseDate(value);
   if (!date) return '—';
@@ -49,4 +55,28 @@ export function formatDateTime(value) {
     minute: '2-digit',
   }).format(date);
   return `${dateText} ${timeText}`;
+}
+
+export function ageInYears(value) {
+  const birthDate = parseDate(value);
+  if (!birthDate) return null;
+
+  // Date-only values are parsed as UTC, so compare them in UTC to avoid
+  // shifting the birthday by a day in non-UTC time zones.
+  const useUtc = isDateOnly(value);
+  const birth = calendarParts(birthDate, useUtc);
+  const today = calendarParts(new Date(), useUtc);
+
+  let age = today.year - birth.year;
+  const beforeBirthdayThisYear =
+    today.month < birth.month ||
+    (today.month === birth.month && today.day < birth.day);
+  if (beforeBirthdayThisYear) age -= 1;
+  return age >= 0 ? age : null;
+}
+
+export function formatAge(value) {
+  const age = ageInYears(value);
+  if (age === null) return '—';
+  return `${age} ${age === 1 ? 'year' : 'years'}`;
 }

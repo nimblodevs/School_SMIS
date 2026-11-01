@@ -15,6 +15,7 @@ import {
   saveMockSchoolAccount,
 } from "../lib/mockSchoolAccount.js";
 import { AddBranchForm } from "../components/dashboard/AddBranchForm.jsx";
+import { PageContainer } from "../components/layout/PageContainer.jsx";
 import {
   addSchoolBranch,
   getCurrentSchoolOverview,
@@ -112,10 +113,6 @@ export function DashboardOverviewPage() {
       );
   }, []);
 
-  useEffect(() => {
-    if (schoolQuery.error) notifyError(schoolQuery.error);
-  }, [schoolQuery.error]);
-
   const schoolName = formatSchoolName(school?.schoolName) || "Your school";
   const branches =
     school?.schoolType === "multi-branch"
@@ -190,7 +187,7 @@ export function DashboardOverviewPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
+    <PageContainer width="wide" className="space-y-8">
       <section className="relative overflow-hidden rounded-3xl bg-sidebar p-6 text-white shadow-[0_20px_55px_-35px_rgba(13,47,34,0.75)] sm:p-8">
         <div
           aria-hidden="true"
@@ -498,6 +495,6 @@ export function DashboardOverviewPage() {
       <p className="text-center text-xs text-muted">
         Dashboard metrics are placeholders until live school data is connected.
       </p>
-    </div>
+    </PageContainer>
   );
 }

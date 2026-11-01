@@ -10,10 +10,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { listAuditLogs } from "../../lib/auditApi.js";
 import { listSchools } from "../../lib/schoolApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { RetryState } from "../../components/ui/RetryState.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
 
 const actions = [
   "CREATE",
@@ -93,7 +96,7 @@ export function AuditLogsPage() {
   const logs = data?.logs || [];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <PageContainer width="wide" className="space-y-6">
       <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
         <div
           aria-hidden="true"
@@ -150,22 +153,17 @@ export function AuditLogsPage() {
 
       <section className="overflow-hidden rounded-3xl border border-line/80 bg-white shadow-sm">
         <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_12rem_12rem_12rem] sm:p-5">
-          <label className="relative">
-            <span className="sr-only">Search audit logs</span>
-            <Search
-              aria-hidden="true"
-              className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-            />
-            <input
-              className={`${inputClass} pl-9`}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Search actor or record"
-            />
-          </label>
+          <InputField
+            label="Search audit logs"
+            type="search"
+            icon={Search}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            hint="Search actor or record"
+          />
           <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-muted">
             Activity
             <select
@@ -218,17 +216,11 @@ export function AuditLogsPage() {
           </p>
         ) : logsQuery.isPending ? (
           <LoadingState label="Loading audit activity…" />
-        ) : logsQuery.error ? (
-          <div className="m-4 rounded-2xl border border-error-border bg-error-soft p-5 text-sm text-error">
-            <p role="alert">{logsQuery.error.message}</p>
-            <button
-              type="button"
-              onClick={() => logsQuery.refetch()}
-              className="mt-3 font-bold"
-            >
-              Try again
-            </button>
-          </div>
+        ) : logsQuery.isError ? (
+          <RetryState
+            label="Audit trail unavailable"
+            onRetry={() => logsQuery.refetch()}
+          />
         ) : logs.length === 0 ? (
           <div className="px-5 py-14 text-center">
             <CalendarDays
@@ -309,6 +301,6 @@ export function AuditLogsPage() {
           </div>
         ) : null}
       </section>
-    </div>
+    </PageContainer>
   );
 }

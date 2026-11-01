@@ -37,7 +37,13 @@ describe("application configuration", () => {
   });
 
   it("mounts academic setup endpoints under the admissions API", async () => {
-    const [yearsResponse, createYearResponse] = await Promise.all([
+    const [
+      yearsResponse,
+      createYearResponse,
+      deleteYearResponse,
+      deleteClassResponse,
+      deleteStreamResponse,
+    ] = await Promise.all([
       request(createApp()).get("/api/v1/admissions/academic-years"),
       request(createApp())
         .post("/api/v1/admissions/academic-years")
@@ -46,12 +52,27 @@ describe("application configuration", () => {
           startDate: "2027-01-01",
           endDate: "2027-12-31",
         }),
+      request(createApp()).delete(
+        "/api/v1/admissions/academic-years/00000000-0000-4000-8000-000000000001",
+      ),
+      request(createApp()).delete(
+        "/api/v1/admissions/classes/00000000-0000-4000-8000-000000000001",
+      ),
+      request(createApp()).delete(
+        "/api/v1/admissions/streams/00000000-0000-4000-8000-000000000001",
+      ),
     ]);
 
     expect(yearsResponse.status).toBe(401);
     expect(yearsResponse.body.error.code).toBe("UNAUTHORIZED");
     expect(createYearResponse.status).toBe(401);
     expect(createYearResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(deleteYearResponse.status).toBe(401);
+    expect(deleteYearResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(deleteClassResponse.status).toBe(401);
+    expect(deleteClassResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(deleteStreamResponse.status).toBe(401);
+    expect(deleteStreamResponse.body.error.code).toBe("UNAUTHORIZED");
   });
 
   it("allows cross-origin school profile PATCH requests", async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownUp,
@@ -28,7 +29,9 @@ import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { AddBranchForm } from "../../components/dashboard/AddBranchForm.jsx";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { RetryState } from "../../components/ui/RetryState.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
@@ -202,10 +205,6 @@ export function SchoolDirectoryPage() {
     return () => window.clearTimeout(timeout);
   }, [search]);
 
-  useEffect(() => {
-    if (query.error) notifyError(query.error);
-  }, [query.error]);
-
   const profileTarget =
     user?.schoolId ||
     window.sessionStorage.getItem("schoolSmisSupportSchoolId") ||
@@ -221,10 +220,6 @@ export function SchoolDirectoryPage() {
     branchSchoolQuery.data?.schoolName ||
     schools.find(({ id }) => id === activeBranchTargetId)?.schoolName ||
     account?.school?.schoolName;
-
-  useEffect(() => {
-    if (branchSchoolQuery.error) notifyError(branchSchoolQuery.error);
-  }, [branchSchoolQuery.error]);
 
   const updateSearch = (value) => {
     setSearch(value);
@@ -295,7 +290,7 @@ export function SchoolDirectoryPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-7">
+    <PageContainer width="wide" className="space-y-7">
       <header className="relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
         <div
           aria-hidden="true"
@@ -383,21 +378,15 @@ export function SchoolDirectoryPage() {
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1fr)_auto_auto] xl:min-w-[42rem]">
-              <label className="relative block">
-                <span className="sr-only">Search school directory</span>
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted"
-                />
-                <input
-                  id="school-directory-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => updateSearch(event.target.value)}
-                  placeholder="Search schools..."
-                  className="h-11 w-full rounded-xl border border-line bg-page/50 pr-4 pl-10 text-sm text-ink outline-none transition placeholder:text-muted/80 focus:border-forest focus:bg-white focus:ring-4 focus:ring-mint"
-                />
-              </label>
+              <InputField
+                id="school-directory-search"
+                label="Search school directory"
+                type="search"
+                icon={Search}
+                className="h-11 bg-page/50"
+                value={search}
+                onChange={(event) => updateSearch(event.target.value)}
+              />
               <label className="relative">
                 <span className="sr-only">Filter school type</span>
                 <SlidersHorizontal
@@ -439,24 +428,10 @@ export function SchoolDirectoryPage() {
         {loading ? (
           <LoadingState label="Loading schools…" />
         ) : loadError ? (
-          <div className="px-5 py-14 text-center">
-            <h3 className="text-base font-semibold text-deep">
-              School directory unavailable
-            </h3>
-            <p
-              role="alert"
-              className="mx-auto mt-2 max-w-lg text-sm leading-6 text-error"
-            >
-              {loadError.message}
-            </p>
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="mt-4 inline-flex h-9 items-center rounded-xl border border-line px-3 text-xs font-semibold text-forest hover:bg-mint focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
-            >
-              Retry
-            </button>
-          </div>
+          <RetryState
+            label="School directory unavailable"
+            onRetry={() => void refetch()}
+          />
         ) : pageSchools.length ? (
           <>
             <div className="hidden overflow-x-auto md:block">
@@ -911,6 +886,6 @@ export function SchoolDirectoryPage() {
           onCancel={() => setSchoolToConfirmStatus(null)}
         />
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

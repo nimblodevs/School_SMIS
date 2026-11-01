@@ -45,6 +45,7 @@ const pageTitles = {
   "/school/view": "School profile",
   "/school/directory": "School directory",
   "/users": "User directory",
+  "/students": "Students",
   "/parents": "Parents",
   "/admissions": "Admissions",
   "/admissions/new": "New application",
@@ -76,7 +77,6 @@ export function Navbar() {
   const [selectedBranchId, setSelectedBranchId] = useState(
     () => window.sessionStorage.getItem(scopeStorageKeys.branch) || "all",
   );
-  const [manualScopeError, setScopeError] = useState("");
   const [hasFocusedSchoolSelector, setHasFocusedSchoolSelector] =
     useState(false);
   const [hasFocusedBranchSelector, setHasFocusedBranchSelector] =
@@ -118,22 +118,6 @@ export function Navbar() {
   const isLoadingSchools = schoolsQuery.isPending;
   const isLoadingBranches = branchesQuery.isPending;
   const [isSwitching, setIsSwitching] = useState(false);
-  const scopeError =
-    schoolsQuery.error?.message ||
-    branchesQuery.error?.message ||
-    manualScopeError;
-
-  useEffect(() => {
-    if (schoolsQuery.error) {
-      notifyError(schoolsQuery.error, { id: "support-schools-load" });
-    }
-  }, [schoolsQuery.error]);
-
-  useEffect(() => {
-    if (branchesQuery.error) {
-      notifyError(branchesQuery.error, { id: "support-branches-load" });
-    }
-  }, [branchesQuery.error]);
 
   useEffect(() => {
     if (isSupportContext && schoolId) {
@@ -160,7 +144,6 @@ export function Navbar() {
       });
     }
     if (isSuperAdmin && nextSchoolId) {
-      setScopeError("");
       setIsSwitching(true);
       try {
         const selectedSchool = schools.find(({ id }) => id === nextSchoolId);
@@ -195,7 +178,6 @@ export function Navbar() {
         notifySuccess("You are now viewing the school admin's workspace.");
         navigate("/overview", { replace: true });
       } catch (error) {
-        setScopeError(error.message);
         notifyError(error);
       } finally {
         setIsSwitching(false);
@@ -232,14 +214,12 @@ export function Navbar() {
   };
 
   const endImpersonation = async () => {
-    setScopeError("");
     setIsSwitching(true);
     try {
       await stopImpersonation();
       notifySuccess("Returned to your platform administrator account.");
       navigate("/overview", { replace: true });
     } catch (error) {
-      setScopeError(error.message);
       notifyError(error);
     } finally {
       setIsSwitching(false);
@@ -248,7 +228,13 @@ export function Navbar() {
 
   const title =
     pageTitles[pathname] ||
-    (pathname.startsWith("/users/") ? "User details" : "Page not found");
+    (pathname.startsWith("/users/")
+      ? "User details"
+      : pathname.startsWith("/students/")
+        ? "Student details"
+        : pathname.startsWith("/parents/")
+          ? "Parent details"
+          : "Page not found");
   const account = getMockSchoolAccount();
   const signedIn = user
     ? {
@@ -493,14 +479,6 @@ export function Navbar() {
           </div>
         </div>
       </div>
-      {scopeError ? (
-        <p
-          role="alert"
-          className="px-4 pb-2 text-right text-xs text-error sm:px-6 lg:px-8"
-        >
-          {scopeError}
-        </p>
-      ) : null}
     </header>
   );
 }

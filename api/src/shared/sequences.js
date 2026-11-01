@@ -1,3 +1,7 @@
+import { eq, sql } from "drizzle-orm";
+import { schools } from "../db/schema.js";
+import { NotFoundError } from "./errors/AppError.js";
+
 export async function nextInvoiceNo(tx, schoolId) {
     const year = new Date().getUTCFullYear();
     const [row] = await tx.$queryRaw`
@@ -50,6 +54,22 @@ export async function nextAdmissionNo(tx, schoolId, schoolName) {
         select: { nextStudentSequence: true },
     });
     return `${schoolInitials(schoolName)}${String(school.nextStudentSequence).padStart(4, '0')}`;
+}
+
+export async function nextStudentAdmissionNo(tx, schoolId) {
+    const [school] = await tx
+        .select({ name: schools.schoolName })
+        .from(schools)
+        .where(eq(schools.id, schoolId))
+        .limit(1);
+    if (!school) throw new NotFoundError("School not found");
+    const [sequence] = await tx
+        .update(schools)
+        .set({ nextStudentSequence: sql`${schools.nextStudentSequence} + 1` })
+        .where(eq(schools.id, schoolId))
+        .returning({ value: schools.nextStudentSequence });
+    const initials = schoolInitials(school.name).slice(0, 6) || "STU";
+    return `${initials}${String(sequence.value).padStart(4, '0')}`;
 }
 
 export async function nextAdmissionApplicationNo(tx, schoolId, schoolName, year) {

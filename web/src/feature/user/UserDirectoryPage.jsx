@@ -18,7 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
 import { SchoolContextNotice } from "../../components/ui/SchoolContextNotice.jsx";
 import {
   getCurrentSchool,
@@ -29,6 +31,7 @@ import {
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
+import { RetryState } from "../../components/ui/RetryState.jsx";
 import { useAuth } from "../../lib/useAuth.js";
 import {
   createUser,
@@ -107,7 +110,6 @@ function Modal({ title, children, onClose, schoolContext }) {
           <SchoolContextNotice
             school={schoolContext.school}
             isLoading={schoolContext.isLoading}
-            error={schoolContext.error}
           />
         ) : null}
         {children}
@@ -278,93 +280,69 @@ function AccountForm({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         {!isEditing ? (
-          <label className={labelClass}>
-            Username
-            <input
-              className={inputClass}
-              required
-              minLength={3}
-              maxLength={100}
-              pattern="[A-Za-z0-9._-]+"
-              value={values.username}
-              onChange={setField("username")}
-            />
-          </label>
-        ) : !editsEmployeeName ? (
-          <label className={labelClass}>
-            Full name
-            <input
-              className={inputClass}
-              required
-              minLength={2}
-              value={values.fullName}
-              onChange={setField("fullName")}
-            />
-          </label>
-        ) : null}
-        <label className={labelClass}>
-          Email
-          <input
-            className={inputClass}
-            type="email"
+          <InputField
+            label="Username"
             required
-            value={values.email}
-            onChange={setField("email")}
+            minLength={3}
+            maxLength={100}
+            pattern="[A-Za-z0-9._-]+"
+            value={values.username}
+            onChange={setField("username")}
           />
-        </label>
-        <label className={labelClass}>
-          Phone
-          <input
-            className={inputClass}
-            type="tel"
-            minLength={7}
-            value={values.phone}
-            onChange={setField("phone")}
+        ) : !editsEmployeeName ? (
+          <InputField
+            label="Full name"
+            required
+            minLength={2}
+            value={values.fullName}
+            onChange={setField("fullName")}
           />
-        </label>
+        ) : null}
+        <InputField
+          label="Email"
+          type="email"
+          required
+          value={values.email}
+          onChange={setField("email")}
+        />
+        <InputField
+          label="Phone"
+          type="tel"
+          minLength={7}
+          value={values.phone}
+          onChange={setField("phone")}
+        />
       </div>
       {editsEmployeeName ? (
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className={labelClass}>
-            First name
-            <input
-              className={inputClass}
-              required
-              value={values.firstName}
-              onChange={setField("firstName")}
-            />
-          </label>
-          <label className={labelClass}>
-            Middle name
-            <input
-              className={inputClass}
-              value={values.middleName}
-              onChange={setField("middleName")}
-            />
-          </label>
-          <label className={labelClass}>
-            Last name
-            <input
-              className={inputClass}
-              required
-              value={values.lastName}
-              onChange={setField("lastName")}
-            />
-          </label>
+          <InputField
+            label="First name"
+            required
+            value={values.firstName}
+            onChange={setField("firstName")}
+          />
+          <InputField
+            label="Middle name"
+            value={values.middleName}
+            onChange={setField("middleName")}
+          />
+          <InputField
+            label="Last name"
+            required
+            value={values.lastName}
+            onChange={setField("lastName")}
+          />
         </div>
       ) : null}
       {isBranchAdmin && !isEditing ? (
         <>
-          <label className={labelClass}>
-            Full name
-            <input
-              className={inputClass}
-              required
-              minLength={2}
-              value={values.fullName}
-              onChange={setField("fullName")}
-            />
-          </label>
+          <InputField
+            label="Full name"
+            required
+            minLength={2}
+            value={values.fullName}
+            onChange={setField("fullName")}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={labelClass}>
               Branch
@@ -401,32 +379,23 @@ function AccountForm({
       {!isEditing && isEmployee ? (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className={labelClass}>
-              First name
-              <input
-                className={inputClass}
-                required
-                value={values.firstName}
-                onChange={setField("firstName")}
-              />
-            </label>
-            <label className={labelClass}>
-              Middle name
-              <input
-                className={inputClass}
-                value={values.middleName}
-                onChange={setField("middleName")}
-              />
-            </label>
-            <label className={labelClass}>
-              Last name
-              <input
-                className={inputClass}
-                required
-                value={values.lastName}
-                onChange={setField("lastName")}
-              />
-            </label>
+            <InputField
+              label="First name"
+              required
+              value={values.firstName}
+              onChange={setField("firstName")}
+            />
+            <InputField
+              label="Middle name"
+              value={values.middleName}
+              onChange={setField("middleName")}
+            />
+            <InputField
+              label="Last name"
+              required
+              value={values.lastName}
+              onChange={setField("lastName")}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={labelClass}>
@@ -457,38 +426,31 @@ function AccountForm({
               </select>
             </label>
           </div>
-          <label className={labelClass}>
-            {values.identityType === "nationalIdNumber"
-              ? "National ID number"
-              : "Passport number"}
-            <input
-              className={inputClass}
-              required
-              minLength={5}
-              value={values.identityNumber}
-              onChange={setField("identityNumber")}
-            />
-          </label>
+          <InputField
+            label={
+              values.identityType === "nationalIdNumber"
+                ? "National ID number"
+                : "Passport number"
+            }
+            required
+            minLength={5}
+            value={values.identityNumber}
+            onChange={setField("identityNumber")}
+          />
           {role === "STAFF" ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className={labelClass}>
-                Department
-                <input
-                  className={inputClass}
-                  required
-                  value={values.department}
-                  onChange={setField("department")}
-                />
-              </label>
-              <label className={labelClass}>
-                Job title
-                <input
-                  className={inputClass}
-                  required
-                  value={values.jobTitle}
-                  onChange={setField("jobTitle")}
-                />
-              </label>
+              <InputField
+                label="Department"
+                required
+                value={values.department}
+                onChange={setField("department")}
+              />
+              <InputField
+                label="Job title"
+                required
+                value={values.jobTitle}
+                onChange={setField("jobTitle")}
+              />
             </div>
           ) : null}
           <label className={labelClass}>
@@ -649,12 +611,6 @@ export function UserDirectoryPage() {
   }, [search]);
 
   useEffect(() => {
-    if (schoolsQuery.error) notifyError(schoolsQuery.error);
-  }, [schoolsQuery.error]);
-  useEffect(() => {
-    if (selectedSchoolQuery.error) notifyError(selectedSchoolQuery.error);
-  }, [selectedSchoolQuery.error]);
-  useEffect(() => {
     if (isPlatformAdmin && selectedSchoolId) {
       window.sessionStorage.setItem(
         "schoolSmisSupportSchoolId",
@@ -662,9 +618,6 @@ export function UserDirectoryPage() {
       );
     }
   }, [isPlatformAdmin, selectedSchoolId]);
-  useEffect(() => {
-    if (branchesQuery.error) notifyError(branchesQuery.error);
-  }, [branchesQuery.error]);
 
   const activeBranchId = isBranchAdmin ? actor?.branchId : branchId;
   const filters = {
@@ -764,7 +717,7 @@ export function UserDirectoryPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-7">
+    <PageContainer width="wide" className="space-y-7">
       <header className="relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
         <div
           aria-hidden="true"
@@ -855,15 +808,13 @@ export function UserDirectoryPage() {
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-[minmax(12rem,0.8fr)_minmax(16rem,1.2fr)]">
-            <label className={labelClass}>
-              Find a school
-              <input
-                className={inputClass}
-                value={schoolSearch}
-                onChange={(event) => setSchoolSearch(event.target.value)}
-                placeholder="Search school name or code"
-              />
-            </label>
+            <InputField
+              label="Find a school"
+              type="search"
+              value={schoolSearch}
+              onChange={(event) => setSchoolSearch(event.target.value)}
+              hint="Search school name or code"
+            />
             <label className={labelClass}>
               Selected school
               <select
@@ -939,20 +890,18 @@ export function UserDirectoryPage() {
                   : "xl:grid-cols-[minmax(15rem,1fr)_auto_auto]"
               }`}
             >
-              <label className="relative min-w-0">
-                <span className="sr-only">Search users</span>
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
-                />
-                <input
-                  className={`${inputClass} h-11 bg-page/50 !py-0 !pr-10 !pl-10 focus:bg-white`}
+              <div className="relative min-w-0">
+                <InputField
+                  label="Search users"
+                  type="search"
+                  icon={Search}
+                  className="h-11 bg-page/50"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Search by name, email, or phone"
+                  hint="Search by name, email, or phone"
                   disabled={!selectedSchoolId}
                 />
                 {search ? (
@@ -969,7 +918,7 @@ export function UserDirectoryPage() {
                     <X aria-hidden="true" className="size-4" />
                   </button>
                 ) : null}
-              </label>
+              </div>
               {!isBranchAdmin ? (
                 <label className="relative">
                   <span className="sr-only">Filter by branch</span>
@@ -1092,18 +1041,11 @@ export function UserDirectoryPage() {
           </div>
         ) : usersQuery.isPending ? (
           <LoadingState label="Loading school users…" />
-        ) : usersQuery.error ? (
-          <div className="rounded-2xl border border-error-border bg-error-soft p-5 text-sm text-error">
-            <p>{usersQuery.error.message}</p>
-            <button
-              type="button"
-              onClick={() => usersQuery.refetch()}
-              className="mt-3 inline-flex items-center gap-2 font-bold"
-            >
-              <RefreshCw aria-hidden="true" className="size-3.5" />
-              Try again
-            </button>
-          </div>
+        ) : usersQuery.isError ? (
+          <RetryState
+            label="User directory unavailable"
+            onRetry={() => usersQuery.refetch()}
+          />
         ) : users.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-page/60 px-5 py-12 text-center">
             <UsersRound
@@ -1479,6 +1421,6 @@ export function UserDirectoryPage() {
           />
         </Modal>
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

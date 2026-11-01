@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ClipboardList, Download, Eye, FileText, GraduationCap, Plus, Search, Sparkles, Upload, UserPlus, X } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ClipboardList, Download, Eye, FileText, Filter, GraduationCap, Plus, Search, Sparkles, Upload, UserPlus, X } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
+import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
 import { DatePicker } from "../../components/ui/DatePicker.jsx";
+import { InputField } from "../../components/ui/InputField.jsx";
 import { useAuth } from "../../lib/useAuth.js";
 import { academicsApi, admissionsApi, storageApi } from "../../lib/admissionsApi.js";
 import { notifyError, notifySuccess, notifyWarning } from "../../lib/notifications.js";
@@ -56,7 +58,7 @@ function calculateAge(dateValue) {
 function formatAge(dateValue) {
   const age = calculateAge(dateValue);
   if (age === null) return "Age unavailable";
-  return `${age} ${age === 1 ? "year" : "years"} old`;
+  return `${age} ${age === 1 ? "year" : "years"}`;
 }
 
 function needsPreviousSchoolDetails(className) {
@@ -97,17 +99,9 @@ function statusClass(status) {
   return "admission-status admission-status-pending";
 }
 
-function isUnderNineteen(dateValue) {
+function isNineteenOrOlder(dateValue) {
   const age = calculateAge(dateValue);
-  return age !== null && age < 19;
-}
-
-function ErrorMessage({ error }) {
-  return error ? (
-    <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-      {error.message}
-    </p>
-  ) : null;
+  return age !== null && age >= 19;
 }
 
 function Pagination({ page, pageCount, isFetching, onPageChange }) {
@@ -163,17 +157,15 @@ function Pagination({ page, pageCount, isFetching, onPageChange }) {
 
 function TextField({ label, name, required = false, defaultValue, type = "text", minLength, maxLength }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold text-muted">
-        {label}
-        {required ? (
-          <span className="ml-1 text-error" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-      </span>
-      <input className={inputClass} name={name} type={type} required={required} minLength={minLength} maxLength={maxLength} defaultValue={defaultValue} />
-    </label>
+    <InputField
+      label={label}
+      name={name}
+      type={type}
+      required={required}
+      minLength={minLength}
+      maxLength={maxLength}
+      defaultValue={defaultValue}
+    />
   );
 }
 
@@ -200,10 +192,8 @@ export function AdmissionsPage() {
   const [reviewNoteError, setReviewNoteError] = useState("");
   const [documentFiles, setDocumentFiles] = useState([]);
   const [resubmitDocumentFiles, setResubmitDocumentFiles] = useState([]);
-  const [resubmitDocumentError, setResubmitDocumentError] = useState("");
   const [resubmittedApplicationId, setResubmittedApplicationId] = useState("");
   const [pendingDocumentFiles, setPendingDocumentFiles] = useState([]);
-  const [documentError, setDocumentError] = useState("");
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [isDocumentDragActive, setIsDocumentDragActive] = useState(false);
   const [previewDocument, setPreviewDocument] = useState(null);
@@ -287,30 +277,6 @@ export function AdmissionsPage() {
     enabled: Boolean(schoolId && viewTarget?.id),
   });
 
-  useEffect(() => {
-    if (applicationsQuery.error) {
-      notifyError(applicationsQuery.error, {
-        description: "Applications could not be loaded. Check your connection and try again.",
-      });
-    }
-  }, [applicationsQuery.error]);
-
-  useEffect(() => {
-    if (yearsQuery.error || classesQuery.error) {
-      notifyError(yearsQuery.error || classesQuery.error, {
-        description: "Academic setup could not be loaded. Review academic years and class streams, then try again.",
-      });
-    }
-  }, [yearsQuery.error, classesQuery.error]);
-
-  useEffect(() => {
-    if (documentsQuery.error) {
-      notifyError(documentsQuery.error, {
-        description: "Supporting documents could not be loaded. Close and reopen the application to retry.",
-      });
-    }
-  }, [documentsQuery.error]);
-
   async function invalidateAdmissions() {
     await queryClient.invalidateQueries({
       queryKey: ["tenant", schoolId, "admission-applications"],
@@ -346,7 +312,6 @@ export function AdmissionsPage() {
       await invalidateAdmissions();
       if (purpose === "resubmit") {
         setResubmitDocumentFiles([]);
-        setResubmitDocumentError("");
         setResubmittedApplicationId("");
         setEditTarget(null);
         notifySuccess("Corrections and documents submitted.", {
@@ -355,7 +320,6 @@ export function AdmissionsPage() {
         return;
       }
       setDocumentFiles([]);
-      setDocumentError("");
       setCreatedApplicationId("");
       notifySuccess("Application submitted.", {
         description: "The application and supporting documents were saved.",
@@ -363,9 +327,6 @@ export function AdmissionsPage() {
       navigate("/admissions");
     },
     onError: (error, { purpose }) => {
-      if (purpose === "resubmit") {
-        setResubmitDocumentError("The corrections were submitted, but the documents were not uploaded. Retry the upload before closing this dialog.");
-      }
       notifyError(error, {
         description: purpose === "resubmit"
           ? "The corrections were submitted, but supporting documents could not be uploaded. Retry the upload."
@@ -378,13 +339,13 @@ export function AdmissionsPage() {
   const reviewMutation = useMutation({
     mutationFn: ({ applicationId, nextStatus, note }) => admissionsApi.review(applicationId, { status: nextStatus, ...(note ? { note } : {}) }, schoolId),
     onSuccess: async (_result, { nextStatus }) => {
-      await invalidateAdmissions();
       setViewTarget(null);
       setReviewNote("");
       setReviewNoteError("");
       notifySuccess("Application status updated.", {
         description: `The application is now ${displayStatus(nextStatus)}.`,
       });
+      await invalidateAdmissions();
     },
     onError: (error) =>
       notifyError(error, {
@@ -421,7 +382,8 @@ export function AdmissionsPage() {
       setViewTarget(null);
       setEnrollConfirmationTarget(null);
       notifySuccess("Applicant enrolled.", {
-        description: "A student record has been created.",
+        description:
+          "A student record has been created and is available on the Students page.",
       });
     },
     onError: (error) =>
@@ -475,13 +437,11 @@ export function AdmissionsPage() {
     if (!selected.length) return false;
     const message = validateDocumentFiles(selected);
     if (message) {
-      setDocumentError(message);
       notifyWarning(message, {
         description: "Each supporting file must be an allowed type and no larger than 10 MB.",
       });
       return false;
     }
-    setDocumentError("");
     setPendingDocumentFiles((current) => [
       ...current,
       ...createDocumentItems(selected),
@@ -494,13 +454,11 @@ export function AdmissionsPage() {
     if (!selected.length) return;
     const message = validateDocumentFiles(selected);
     if (message) {
-      setResubmitDocumentError(message);
       notifyWarning(message, {
         description: "Each supporting file must be an allowed type and no larger than 10 MB.",
       });
       return;
     }
-    setResubmitDocumentError("");
     setResubmitDocumentFiles((current) => [...current, ...createDocumentItems(selected)]);
   }
 
@@ -541,7 +499,6 @@ export function AdmissionsPage() {
 
   function openResubmitModal(application) {
     setResubmitDocumentFiles([]);
-    setResubmitDocumentError("");
     setResubmittedApplicationId("");
     setEditTarget(application);
   }
@@ -551,7 +508,6 @@ export function AdmissionsPage() {
     if (resubmittedApplicationId === editTarget?.id && resubmitDocumentFiles.length) return;
     setEditTarget(null);
     setResubmitDocumentFiles([]);
-    setResubmitDocumentError("");
     setResubmittedApplicationId("");
   }
 
@@ -566,7 +522,14 @@ export function AdmissionsPage() {
     }
     const form = event.currentTarget;
     if (!form.checkValidity()) {
-      const guardianFields = ["guardianFirstName", "guardianLastName", "guardianPhone", "guardianRelation"];
+      const guardianFields = [
+        "guardianFirstName",
+        "guardianLastName",
+        "guardianPhone",
+        "guardianEmail",
+        "guardianRelation",
+        "guardianNationalIdNumber",
+      ];
       const invalidGuardianField = guardianFields.some((name) => !form.elements.namedItem(name)?.validity.valid);
       if (invalidGuardianField && !guardianSectionOpen) {
         setGuardianSectionOpen(true);
@@ -577,7 +540,6 @@ export function AdmissionsPage() {
       return;
     }
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    setDocumentError("");
     createMutation.mutate({
       academicYearId: values.academicYearId,
       requestedStreamId: values.requestedStreamId,
@@ -693,7 +655,7 @@ export function AdmissionsPage() {
   if (isNewPage && !canManage) return <Navigate to="/admissions" replace />;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 pb-8">
+    <PageContainer width="wide" className="space-y-5 pb-8">
       {isNewPage ? (
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_50px_-36px_rgba(13,47,34,0.45)]">
           <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-6 text-white sm:px-7">
@@ -785,17 +747,24 @@ export function AdmissionsPage() {
                 <TextField label="Middle name" name="middleName" />
                 <TextField label="Last name" name="lastName" required />
                 <TextField label="Birth certificate number" name="birthCertificateNumber" required />
-                {!isUnderNineteen(applicantDateOfBirth) ? (
-                  <TextField label={applicantDateOfBirth ? "National ID number" : "National ID number (required for applicants 19+)"} name="nationalIdNumber" required={Boolean(applicantDateOfBirth)} minLength={5} maxLength={30} />
-                ) : (
-                  <p className="self-center text-xs leading-5 text-muted">National ID is not required for applicants under 19.</p>
-                )}
-                <TextField label="Passport number" name="passportNumber" />
+                {isNineteenOrOlder(applicantDateOfBirth) ? (
+                  <div className="sm:pt-[25px]">
+                    <TextField label="National ID number" name="nationalIdNumber" required minLength={5} maxLength={30} />
+                  </div>
+                ) : null}
+                <div className="sm:pt-[22px]">
+                  <TextField label="Passport number" name="passportNumber" />
+                </div>
                 <div>
-                  <DatePicker label="Date of birth" name="dateOfBirth" required value={applicantDateOfBirth} onChange={setApplicantDateOfBirth} maxDate={new Date().toISOString().slice(0, 10)} />
-                  <p aria-live="polite" className="mt-1.5 text-xs text-muted">
-                    Age: {calculateAge(applicantDateOfBirth) === null ? "Calculated when date of birth is entered" : formatAge(applicantDateOfBirth)}
-                  </p>
+                  <DatePicker label="Date of birth" name="dateOfBirth" required showRequiredIndicator={false} value={applicantDateOfBirth} onChange={setApplicantDateOfBirth} maxDate={new Date().toISOString().slice(0, 10)} />
+                </div>
+                <div className="sm:pt-[25px]">
+                  <InputField
+                    label="Age"
+                    name="applicantAge"
+                    value={calculateAge(applicantDateOfBirth) ?? ""}
+                    readOnly
+                  />
                 </div>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-muted">Gender</span>
@@ -813,11 +782,8 @@ export function AdmissionsPage() {
                 <span>
                   <span className="block text-sm font-bold text-deep">
                     02 · Parent or guardian
-                    <span className="ml-1 text-error" aria-hidden="true">
-                      *
-                    </span>
                   </span>
-                  <span className="mt-1 block text-xs font-normal text-muted">First name, last name, phone, and relationship are required.</span>
+                  <span className="mt-1 block text-xs font-normal text-muted">Name, phone, email, national ID, and relationship are required.</span>
                 </span>
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
               </summary>
@@ -826,13 +792,12 @@ export function AdmissionsPage() {
                 <TextField label="Middle name" name="guardianMiddleName" />
                 <TextField label="Last name" name="guardianLastName" required maxLength={100} />
                 <TextField label="Phone number" name="guardianPhone" type="tel" required minLength={7} maxLength={30} />
-                <TextField label="Email" name="guardianEmail" type="email" />
+                <div className="sm:pt-[22px]">
+                  <TextField label="Email" name="guardianEmail" type="email" required maxLength={255} />
+                </div>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-muted">
                     Relationship
-                    <span className="ml-1 text-error" aria-hidden="true">
-                      *
-                    </span>
                   </span>
                   <select className={inputClass} name="guardianRelation" required defaultValue="">
                     <option value="">Select relationship</option>
@@ -841,7 +806,7 @@ export function AdmissionsPage() {
                     <option value="GUARDIAN">Guardian</option>
                   </select>
                 </label>
-                <TextField label="National ID number" name="guardianNationalIdNumber" />
+                <TextField label="National ID number" name="guardianNationalIdNumber" required minLength={5} maxLength={30} />
                 <TextField label="Passport number" name="guardianPassportNumber" />
               </fieldset>
             </details>
@@ -860,7 +825,6 @@ export function AdmissionsPage() {
                   variant="outline"
                   disabled={Boolean(createdApplicationId)}
                   onClick={() => {
-                    setDocumentError("");
                     setPendingDocumentFiles([]);
                     setIsDocumentModalOpen(true);
                   }}
@@ -894,7 +858,6 @@ export function AdmissionsPage() {
               ) : (
                 <p className="rounded-lg border border-dashed border-forest/20 bg-white/70 px-4 py-5 text-center text-sm text-muted">No supporting documents added.</p>
               )}
-              <ErrorMessage error={documentError ? { message: documentError } : null} />
             </div>
             <div className="flex flex-wrap justify-end gap-3">
               {createdApplicationId ? (
@@ -951,18 +914,19 @@ export function AdmissionsPage() {
                         {pendingDocumentFiles.map((document) => (
                           <li key={document.key} className="flex items-center gap-3 bg-white p-3">
                             <FileText aria-hidden="true" className="size-4 shrink-0 text-forest" />
-                            <label className="min-w-0 flex-1 text-xs font-medium text-muted">
-                              <span className="mb-1 block truncate">{document.file.name}</span>
-                              <input
-                                type="text"
+                            <div className="min-w-0 flex-1">
+                              <p className="mb-1 block truncate text-xs font-medium text-muted">
+                                {document.file.name}
+                              </p>
+                              <InputField
+                                label="Document name"
                                 maxLength={120}
                                 aria-label={`Optional name for ${document.file.name}`}
                                 value={document.name}
-                                placeholder="Use original filename"
+                                hint="Use original filename"
                                 onChange={(event) => setPendingDocumentFiles((current) => current.map((item) => (item.key === document.key ? { ...item, name: event.target.value } : item)))}
-                                className={`${inputClass} py-2`}
                               />
-                            </label>
+                            </div>
                             <button
                               type="button"
                               aria-label={`Remove ${document.file.name}`}
@@ -1016,11 +980,6 @@ export function AdmissionsPage() {
                       Browse files
                     </Button>
                   </div>
-                  {documentError ? (
-                    <div className="mt-3">
-                      <ErrorMessage error={{ message: documentError }} />
-                    </div>
-                  ) : null}
                   <div className="mt-5 flex justify-end">
                     <Button type="button" disabled={!pendingDocumentFiles.length} onClick={confirmDocumentUpload}>
                       <Upload aria-hidden="true" className="size-4" />
@@ -1029,52 +988,6 @@ export function AdmissionsPage() {
                   </div>
                 </section>
               </div>
-            </div>
-          ) : null}
-          {previewDocument && previewUrl ? (
-            <div
-              className="fixed inset-0 z-[60] grid place-items-center overflow-hidden bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) {
-                  closeDocumentPreview();
-                }
-              }}
-            >
-              <section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="admission-document-preview-title"
-                className="flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)]"
-              >
-                <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 sm:px-6">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Supporting document</p>
-                    <h2 id="admission-document-preview-title" className="mt-1 truncate text-base font-semibold text-deep">
-                      {previewDocument.name}
-                    </h2>
-                    <p className="truncate text-xs text-muted">{previewDocument.file.name}</p>
-                    {applicantDateOfBirth ? <p className="text-xs text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <a href={previewUrl} download={previewDocument.file.name} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
-                      <Download aria-hidden="true" className="size-4" />
-                      <span className="hidden sm:inline">Download</span>
-                    </a>
-                    <button type="button" aria-label="Close document preview" onClick={closeDocumentPreview} className="grid size-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-page">
-                      <X aria-hidden="true" className="size-4" />
-                    </button>
-                  </div>
-                </header>
-                <div className="min-h-0 flex-1 bg-page p-2 sm:p-4">
-                  {previewDocument.file.type === "application/pdf" ? (
-                    <iframe title={`Preview of ${previewDocument.name}`} src={previewUrl} className="h-full min-h-0 w-full rounded-lg bg-white" />
-                  ) : (
-                    <div className="grid h-full place-items-center overflow-auto rounded-lg bg-page p-2">
-                      <img src={previewUrl} alt={previewDocument.name} className="max-h-full max-w-full object-contain" />
-                    </div>
-                  )}
-                </div>
-              </section>
             </div>
           ) : null}
         </section>
@@ -1089,7 +1002,7 @@ export function AdmissionsPage() {
                   <Sparkles aria-hidden="true" className="size-3.5" />
                   Admissions workspace
                 </p>
-                <h1 className="max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl lg:text-[2.15rem]">Admissions, moving every application forward.</h1>
+                <h1 className="max-w-2xl text-xl font-bold tracking-tight sm:text-2xl lg:text-[1.7rem]">Admissions, moving every application forward.</h1>
                 <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">Review student applications, make informed decisions, and guide accepted learners toward enrollment.</p>
                 {canManage ? (
                   <div className="mt-5 flex flex-wrap gap-2.5">
@@ -1108,41 +1021,90 @@ export function AdmissionsPage() {
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-            <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-4 sm:px-5">
-              <label className="relative min-w-56 flex-1">
-                <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                <input
-                  className={`${inputClass} h-[46px] rounded-md border-[#cbd6ce] pl-9 shadow-sm`}
-                  aria-label="Search applications"
-                  placeholder="Search applicant or number"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                />
-              </label>
-              <label className="min-w-[13rem] sm:w-[13.75rem]">
-                <select
-                  className={`${inputClass} h-[46px] rounded-md border-[#cbd6ce] shadow-sm`}
-                  aria-label="Filter by status"
-                  value={status}
-                  onChange={(event) => {
-                    setStatus(event.target.value);
-                    setPage(1);
-                  }}
+            <div className="border-b border-line bg-soft/70 px-4 py-5 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-forest">
+                    <ClipboardList aria-hidden="true" className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold tracking-tight text-deep sm:text-lg">
+                      Application register
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted sm:text-sm">
+                      Search, review, and manage student applications.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  aria-live="polite"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-deep shadow-sm"
                 >
-                  <option value="">All statuses</option>
-                  {statuses.map((item) => (
-                    <option key={item} value={item}>
-                      {displayStatus(item)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <span className="shrink-0 text-xs text-muted" aria-live="polite">
-                {applicationsQuery.isPending ? "Loading applications…" : `${total} ${total === 1 ? "application" : "applications"}`}
-              </span>
+                  <span className="size-1.5 rounded-full bg-forest" />
+                  {applicationsQuery.isPending
+                    ? "Loading applications…"
+                    : `${total} ${total === 1 ? "application" : "applications"}`}
+                </span>
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem_auto] sm:items-center">
+                <div className="min-w-0">
+                  <InputField
+                    label="Search applications"
+                    type="search"
+                    icon={Search}
+                    className="h-12 rounded-xl"
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+                <label className="relative block">
+                  <span className="sr-only">Filter by status</span>
+                  <Filter
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted"
+                  />
+                  <select
+                    className={`${inputClass} h-12 appearance-none rounded-xl bg-surface py-0 pl-10 pr-10`}
+                    aria-label="Filter by status"
+                    value={status}
+                    onChange={(event) => {
+                      setStatus(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All statuses</option>
+                    {statuses.map((item) => (
+                      <option key={item} value={item}>
+                        {displayStatus(item)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                  />
+                </label>
+                {search || status ? (
+                  <Button
+                    variant="ghost"
+                    className="h-12 justify-center px-3 text-xs sm:justify-self-end"
+                    onClick={() => {
+                      setSearch("");
+                      setStatus("");
+                      setPage(1);
+                    }}
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                    Clear filters
+                  </Button>
+                ) : null}
+              </div>
+              <p className="mt-3 text-xs text-muted">
+                Search by applicant name, application number, birth certificate, or phone.
+              </p>
             </div>
             {applicationsQuery.isPending ? (
               <div role="status" aria-label="Loading applications" className="grid min-h-[360px] place-items-center text-sm text-muted">
@@ -1153,7 +1115,7 @@ export function AdmissionsPage() {
                 <div className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[1160px] border-collapse text-left">
                     <thead>
-                      <tr className="bg-page/60">
+                      <tr className="border-b border-line bg-page/70">
                         <th scope="col" className="px-6 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
                           Applicant
                         </th>
@@ -1161,7 +1123,7 @@ export function AdmissionsPage() {
                           Previous school / mean grade
                         </th>
                         <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
-                          Application
+                          Application No.
                         </th>
                         <th scope="col" className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
                           Requested class
@@ -1428,6 +1390,16 @@ export function AdmissionsPage() {
                       <span className="text-xs text-muted">Applied {formatApplicationDate(viewTarget.createdAt)}</span>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
+                      {viewTarget.status === "ENROLLED" ? (
+                        <div className="rounded-2xl border border-success/25 bg-success/5 p-3">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                            Admission number
+                          </p>
+                          <p className="mt-1 text-sm font-bold text-deep">
+                            {viewTarget.studentAdmissionNo || "Not available"}
+                          </p>
+                        </div>
+                      ) : null}
                       <div className="rounded-2xl border border-line bg-page/60 p-3">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Requested placement</p>
                         <p className="mt-1 text-sm font-semibold text-deep">{viewTarget.requestedStream?.classLevel?.name || "—"}</p>
@@ -1754,6 +1726,9 @@ export function AdmissionsPage() {
                               <span className="block truncate text-xs font-semibold text-deep">{document.file.name}</span>
                               <span className="text-[10px] text-muted">{(document.file.size / 1024 / 1024).toFixed(2)} MB</span>
                             </span>
+                            <button type="button" onClick={() => openDocumentPreview(document)} className="rounded px-2 py-1 text-xs font-semibold text-forest hover:bg-mint/40">
+                              Preview
+                            </button>
                             <button
                               type="button"
                               aria-label={`Remove ${document.file.name}`}
@@ -1771,7 +1746,6 @@ export function AdmissionsPage() {
                         No additional documents selected.
                       </p>
                     )}
-                    {resubmitDocumentError ? <p role="alert" className="text-xs text-error">{resubmitDocumentError}</p> : null}
                   </section>
                 </div>
 
@@ -1794,6 +1768,52 @@ export function AdmissionsPage() {
           ) : null}
         </>
       )}
-    </div>
+      {previewDocument && previewUrl ? (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center overflow-hidden bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeDocumentPreview();
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admission-document-preview-title"
+            className="flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)]"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 sm:px-6">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Supporting document</p>
+                <h2 id="admission-document-preview-title" className="mt-1 truncate text-base font-semibold text-deep">
+                  {previewDocument.name || previewDocument.file.name}
+                </h2>
+                <p className="truncate text-xs text-muted">{previewDocument.file.name}</p>
+                {applicantDateOfBirth ? <p className="text-xs text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a href={previewUrl} download={previewDocument.file.name} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
+                  <Download aria-hidden="true" className="size-4" />
+                  <span className="hidden sm:inline">Download</span>
+                </a>
+                <button type="button" aria-label="Close document preview" onClick={closeDocumentPreview} className="grid size-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-page">
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </div>
+            </header>
+            <div className="min-h-0 flex-1 bg-page p-2 sm:p-4">
+              {previewDocument.file.type === "application/pdf" ? (
+                <iframe title={`Preview of ${previewDocument.name || previewDocument.file.name}`} src={previewUrl} className="h-full min-h-0 w-full rounded-lg bg-white" />
+              ) : (
+                <div className="grid h-full place-items-center overflow-auto rounded-lg bg-page p-2">
+                  <img src={previewUrl} alt={previewDocument.name || previewDocument.file.name} className="max-h-full max-w-full object-contain" />
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </PageContainer>
   );
 }

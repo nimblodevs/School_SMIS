@@ -1,7 +1,7 @@
 import { Building2 } from "lucide-react";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 
-export function SchoolContextNotice({ school, isLoading = false, error }) {
+export function SchoolContextNotice({ school, isLoading = false }) {
   const schoolName = school?.schoolName
     ? formatSchoolName(school.schoolName)
     : null;
@@ -29,12 +29,8 @@ export function SchoolContextNotice({ school, isLoading = false, error }) {
           </p>
         ) : isLoading ? (
           <p className="mt-0.5 text-sm text-muted">Loading school details…</p>
-        ) : error ? (
-          <p role="alert" className="mt-0.5 text-sm text-error">
-            Could not load the school name: {error.message}
-          </p>
         ) : (
-          <p className="mt-0.5 text-sm text-error">
+          <p className="mt-0.5 text-sm text-muted">
             School details are unavailable.
           </p>
         )}
