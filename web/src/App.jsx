@@ -1,5 +1,11 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell.jsx";
 import { Footer } from "./components/layout/footer.jsx";
@@ -66,9 +72,19 @@ const DashboardOverviewPage = lazy(() =>
     default: module.DashboardOverviewPage,
   })),
 );
+const SystemUserDashboardPage = lazy(() =>
+  import("./pages/SystemUserDashboardPages.jsx").then((module) => ({
+    default: module.SystemUserDashboardPage,
+  })),
+);
 const DocumentPreviewPage = lazy(() =>
   import("./pages/DocumentPreviewPage.jsx").then((module) => ({
     default: module.DocumentPreviewPage,
+  })),
+);
+const FeesPaymentsPage = lazy(() =>
+  import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
+    default: module.FeesPaymentsPage,
   })),
 );
 const SchoolProfilePage = lazy(() =>
@@ -192,6 +208,29 @@ function OnboardingRoute() {
   }
 
   return <OnboardingShell />;
+}
+
+function RoleDashboardRoute() {
+  const { role } = useParams();
+  const user = useAuth((state) => state.user);
+  const normalizedRole = String(role || user?.role || "ADMIN").toUpperCase();
+  const supportedRoles = [
+    "SUPER_ADMIN",
+    "ADMIN",
+    "BRANCH_ADMIN",
+    "MANAGER",
+    "TEACHER",
+    "STAFF",
+    "BURSAR",
+    "PARENT",
+    "STUDENT",
+  ];
+
+  return supportedRoles.includes(normalizedRole) ? (
+    <SystemUserDashboardPage role={normalizedRole} />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
 }
 
 function SchoolDirectoryRoute() {
@@ -377,6 +416,16 @@ function StudentsRoute() {
   );
 }
 
+function FeesRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessFees =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("FEES"));
+
+  return canAccessFees ? <FeesPaymentsPage /> : <Navigate to="/overview" replace />;
+}
+
 function StudentDetailsRoute() {
   const user = useAuth((state) => state.user);
   const canManageStudents =
@@ -460,7 +509,9 @@ function App() {
           }
         >
           <Route path="/overview" element={<DashboardOverviewPage />} />
+          <Route path="/dashboard/:role" element={<RoleDashboardRoute />} />
           <Route path="/documents/preview" element={<DocumentPreviewPage />} />
+          <Route path="/fees" element={<FeesRoute />} />
           <Route path="/school/view" element={<SchoolProfileViewRoute />} />
           <Route path="/school/profile" element={<SchoolUpdateRoute />} />
           <Route path="/school/directory" element={<SchoolDirectoryRoute />} />

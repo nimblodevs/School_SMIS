@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowDown,
   Baby,
+  Banknote,
   BusFront,
   ClipboardList,
   FileClock,
@@ -81,6 +82,7 @@ const navigationGroups = [
           { label: "Parents", to: "/parents", icon: UsersRound, exact: true },
         ],
       },
+      { label: "Fees & payments", to: "/fees", icon: Banknote },
       { label: "Audit logs", to: "/audit-logs", icon: FileClock },
     ],
   },
@@ -264,6 +266,10 @@ export function Sidebar({ onboardingOnly = false }) {
     hasDevelopmentPageAccess ||
     ((user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") &&
       !user?.isImpersonated);
+  const canAccessFees =
+    hasDevelopmentPageAccess ||
+    ["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("FEES"));
   const canReadApplications =
     hasDevelopmentPageAccess ||
     ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(
@@ -335,6 +341,10 @@ export function Sidebar({ onboardingOnly = false }) {
                       ) : null
                     ) : item.label === "Audit logs" ? (
                       canReadAuditLogs ? (
+                        <SidebarLink key={item.label} {...item} />
+                      ) : null
+                    ) : item.label === "Fees & payments" ? (
+                      canAccessFees ? (
                         <SidebarLink key={item.label} {...item} />
                       ) : null
                     ) : item.label === "Transport" ? (
