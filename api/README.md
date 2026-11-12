@@ -12,6 +12,16 @@ Express API for school onboarding, tenant administration, authentication, academ
 
 To seed a development platform super-admin, set `SUPER_ADMIN_SEED_EMAIL` and either `SUPER_ADMIN_SEED_PASSWORD` or the existing `AUTH_SEED_PASSWORD`, then run `npm run db:seed:super-admin`. The password must be at least 12 characters. The command refuses to run in production, does not overwrite an existing account, and requires the email to be a real inbox for login OTP delivery.
 
+To seed fees UI data for one school, set `FEES_SEED_SCHOOL_ID` to that school's UUID and run `npm run db:seed:fees`. The seed creates eight demo students, invoices covering unpaid, partially paid, paid, and overdue states, and completed payments with allocations. It is idempotent and refuses to run in production.
+
+`POST /api/v1/fees/payments` records a confirmed cash, bank-transfer, or manually verified M-Pesa payment against an invoice and updates its balance and allocation in one transaction. Send an `Idempotency-Key` header and a decimal-string `amount`; bank transfers and manually recorded M-Pesa payments require a transaction reference. Reusing the same key and payload within 24 hours replays the original result, while reusing it for different details or after expiry is rejected.
+
+Online M-Pesa STK Push uses `POST /api/v1/fees/mpesa/stk-push` with `invoiceId`, whole-KES `amount`, and a Kenyan `phoneNumber`, plus an `Idempotency-Key` header. Poll `GET /api/v1/fees/mpesa/requests/:requestId` for the persisted request status; provider status checks run asynchronously so polling does not wait on Daraja. `GET /api/v1/fees/mpesa/invoices/:invoiceId/active-request` recovers an in-progress request if the browser loses its response. The invoice is updated only after an authenticated Daraja callback confirms the receipt and matching phone and amount; callbacks that cannot be allocated are marked for reconciliation.
+
+An authorized fees reader can query an already-confirmed receipt with `POST /api/v1/fees/mpesa/transaction-status` and `{ "transactionID": "QAB123XYZ" }`. Results arrive asynchronously; repeating the request within five minutes returns the stored query result instead of submitting another provider request. These callbacks update only the status-query record, never payment allocation or invoice balances. Configure `MPESA_INITIATOR_NAME`, `MPESA_INITIATOR_PASSWORD`, `MPESA_CERTIFICATE_PATH`, and public HTTPS `MPESA_TRANSACTION_STATUS_RESULT_URL` and `MPESA_TRANSACTION_STATUS_TIMEOUT_URL` base URLs ending in `/api/v1/fees/mpesa/transaction-status/callback`. Provide the matching Safaricom certificate out of band; no certificate is bundled.
+
+Both callback types use per-request, unguessable callback tokens and tenant-scoped URLs. In production they also enforce `MPESA_CALLBACK_ALLOWED_IPS` using Express's `req.ip`; configure `TRUST_PROXY` only for the actual trusted proxy hops so forwarded addresses cannot be spoofed. Sandbox is the default. Keep Daraja credentials and certificates in environment secrets and never expose them to the web app. STK initiation and status responses and structured logs include trace IDs, correlated by the internal request ID.
+
 The web app proxies `/api` to `http://localhost:3000` by default. The API exposes `GET /api/health`, `GET /api/openapi.json`, and the Swagger UI at `/api/docs`.
 
 ## Database and migrations

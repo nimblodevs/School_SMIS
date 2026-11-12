@@ -95,6 +95,25 @@ const envSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   GOOGLE_CLIENT_ID: z.string().optional(),
+  MPESA_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
+  MPESA_CONSUMER_KEY: z.string().min(1).optional(),
+  MPESA_CONSUMER_SECRET: z.string().min(1).optional(),
+  MPESA_SHORTCODE: z.string().regex(/^\d{5,7}$/).optional(),
+  MPESA_PASSKEY: z.string().min(1).optional(),
+  MPESA_CALLBACK_URL: z.string().url().optional(),
+  MPESA_INITIATOR_NAME: z.string().min(1).optional(),
+  MPESA_INITIATOR_PASSWORD: z.string().min(1).optional(),
+  MPESA_CERTIFICATE_PATH: z.string().min(1).optional(),
+  MPESA_TRANSACTION_STATUS_RESULT_URL: z.string().url().optional(),
+  MPESA_TRANSACTION_STATUS_TIMEOUT_URL: z.string().url().optional(),
+  MPESA_CALLBACK_ALLOWED_IPS: z
+    .string()
+    .default(
+      "196.201.214.200,196.201.214.206,196.201.213.114,196.201.214.207,196.201.214.208,196.201.214.209",
+    ),
+  MPESA_TRANSACTION_TYPE: z
+    .enum(["CustomerPayBillOnline", "CustomerBuyGoodsOnline"])
+    .default("CustomerPayBillOnline"),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),
   SMTP_USER: z.string().optional(),

@@ -78,6 +78,14 @@ export function createApp(options = {}) {
     .map((origin) => origin.trim())
     .filter(Boolean);
   const requestLogger = options.logger || logger;
+  const sanitizeRequestPath = (path = "") =>
+    path.replace(
+      /(\/api\/v1\/fees\/mpesa\/callback\/)[^/?]+\/[^/?]+\/[^/?]+/i,
+      "$1[REDACTED]",
+    ).replace(
+      /(\/api\/v1\/fees\/mpesa\/transaction-status\/callback\/)[^/?]+\/[^/?]+\/[^/?]+/i,
+      "$1[REDACTED]",
+    );
 
   app.disable("x-powered-by");
   const trustedProxySetting = getTrustedProxySetting();
@@ -97,6 +105,7 @@ export function createApp(options = {}) {
       allowedHeaders: [
         "Content-Type",
         "Authorization",
+        "Idempotency-Key",
         "x-school-id",
         "x-branch-id",
       ],
@@ -115,7 +124,7 @@ export function createApp(options = {}) {
         req: (request) => ({
           id: request.id,
           method: request.method,
-          url: request.url,
+          url: sanitizeRequestPath(request.url),
           remoteAddress: request.ip,
         }),
         res: (response) => ({
@@ -174,7 +183,7 @@ export function createApp(options = {}) {
     const logDetails = {
       err: error,
       method: request.method,
-      path: request.path,
+      path: sanitizeRequestPath(request.path),
     };
     if (error instanceof AppError && error.statusCode < 500) {
       requestLogger.warn(logDetails, "API request rejected");

@@ -7,10 +7,12 @@ import {
   ClipboardList,
   FileClock,
   LayoutGrid,
+  ReceiptText,
   School,
   Sparkles,
   UserPlus,
   UsersRound,
+  WalletCards,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "../../lib/cn.js";
@@ -82,7 +84,14 @@ const navigationGroups = [
           { label: "Parents", to: "/parents", icon: UsersRound, exact: true },
         ],
       },
-      { label: "Fees & payments", to: "/fees", icon: Banknote },
+      {
+        label: "Fees",
+        icon: Banknote,
+        children: [
+          { label: "Invoices", to: "/fees", icon: ReceiptText, exact: true },
+          { label: "Payments", to: "/fees/payments", icon: WalletCards },
+        ],
+      },
       { label: "Audit logs", to: "/audit-logs", icon: FileClock },
     ],
   },
@@ -163,10 +172,13 @@ function SidebarSubmenu({
   const [expanded, setExpanded] = useState(false);
   const { pathname } = useLocation();
   const isUsersMenu = item.label === "Users";
+  const isFeesMenu = item.label === "Fees";
   const isOnMenuPath = isUsersMenu
     ? ["/users", "/parents", "/students"].some(
         (path) => pathname === path || pathname.startsWith(`${path}/`),
       )
+    : isFeesMenu
+      ? pathname === "/fees" || pathname.startsWith("/fees/")
     : pathname === "/onboarding" || pathname.startsWith("/school/");
   const isOpen = expanded || isOnMenuPath;
   const submenuId = `${item.label.toLowerCase()}-subnavigation`;
@@ -219,6 +231,7 @@ function SidebarSubmenu({
                 }
                 return canManageUsers;
               }
+              if (isFeesMenu) return true;
               if (child.label === "School directory") return canViewDirectory;
               return canUpdateSchool;
             })
@@ -343,9 +356,19 @@ export function Sidebar({ onboardingOnly = false }) {
                       canReadAuditLogs ? (
                         <SidebarLink key={item.label} {...item} />
                       ) : null
-                    ) : item.label === "Fees & payments" ? (
+                    ) : item.label === "Fees" ? (
                       canAccessFees ? (
-                        <SidebarLink key={item.label} {...item} />
+                        <SidebarSubmenu
+                          key={item.label}
+                          item={item}
+                          user={user}
+                          isPlatformAdmin={isPlatformAdmin}
+                          canViewDirectory={canViewDirectory}
+                          canUpdateSchool={canUpdateSchool}
+                          canManageUsers={canManageUsers}
+                          canManageStudents={canManageStudents}
+                          hasDevelopmentPageAccess={hasDevelopmentPageAccess}
+                        />
                       ) : null
                     ) : item.label === "Transport" ? (
                       canManageStudents ? (

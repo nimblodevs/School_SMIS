@@ -1,7 +1,21 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDatabase } from "../../db/client.js";
-import { invoices, payments, students } from "../../db/schema.js";
-import { ForbiddenError } from "../../shared/errors/AppError.js";
+import {
+  idempotencyKeys,
+  invoices,
+  paymentAllocations,
+  payments,
+  students,
+} from "../../db/schema.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../shared/errors/AppError.js";
+
+const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function toNumber(value) {
   if (value === null || value === undefined || value === "") return 0;
@@ -19,14 +33,150 @@ function studentFullName(student) {
   );
 }
 
+export function decimalToCents(value) {
+  const [whole, fraction = ""] = String(value).split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+function centsToDecimal(cents) {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+function paymentRequestHash(input, amountCents) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        invoiceId: input.invoiceId,
+        amountCents,
+        method: input.method,
+        reference: input.reference || null,
+      }),
+    )
+    .digest("hex");
+}
+
+export function assertFeesAccess(
+  actor,
+  message = "You do not have access to the fees module",
+) {
+  if (
+    !["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(actor?.role) &&
+    !(actor?.role === "STAFF" && actor.modulePermissions?.includes("FEES"))
+  ) {
+    throw new ForbiddenError(message);
+  }
+}
+
+export async function createAllocatedPayment(tx, schoolId, input, now) {
+  const amountCents = decimalToCents(input.amount);
+  const [invoice] = await tx
+    .select()
+    .from(invoices)
+    .where(
+      and(eq(invoices.id, input.invoiceId), eq(invoices.schoolId, schoolId)),
+    )
+    .limit(1)
+    .for("update");
+  if (!invoice) throw new NotFoundError("Invoice not found.");
+
+  const [student] = await tx
+    .select({
+      id: students.id,
+      firstName: students.firstName,
+      middleName: students.middleName,
+      lastName: students.lastName,
+    })
+    .from(students)
+    .where(
+      and(eq(students.id, invoice.studentId), eq(students.schoolId, schoolId)),
+    )
+    .limit(1);
+  if (!student) throw new NotFoundError("Invoice student not found.");
+
+  const invoiceAmountCents = decimalToCents(invoice.amount);
+  const amountPaidCents = decimalToCents(invoice.amountPaid);
+  const balanceCents = decimalToCents(invoice.balance);
+  if (amountPaidCents + balanceCents !== invoiceAmountCents) {
+    throw new ConflictError(
+      "The invoice balance needs reconciliation before a payment can be recorded.",
+    );
+  }
+  if (amountCents > balanceCents) {
+    throw new ConflictError(
+      "The payment amount exceeds the invoice's current balance.",
+    );
+  }
+
+  const paymentId = randomUUID();
+  const [createdPayment] = await tx
+    .insert(payments)
+    .values({
+      id: paymentId,
+      schoolId,
+      studentId: invoice.studentId,
+      recordedById: input.recordedById || null,
+      amount: centsToDecimal(amountCents),
+      method: input.method,
+      status: "COMPLETED",
+      reference: input.reference || null,
+      transactionDate: now,
+    })
+    .onConflictDoNothing({
+      target: [payments.schoolId, payments.reference],
+    })
+    .returning({ id: payments.id });
+  if (!createdPayment) {
+    throw new ConflictError(
+      "That transaction reference has already been recorded for this school.",
+    );
+  }
+
+  const nextBalanceCents = balanceCents - amountCents;
+  const nextAmountPaidCents = amountPaidCents + amountCents;
+  const isOverdue =
+    nextBalanceCents > 0 &&
+    invoice.dueDate &&
+    invoice.dueDate < now.toISOString().slice(0, 10);
+  const nextStatus =
+    nextBalanceCents === 0 ? "PAID" : isOverdue ? "OVERDUE" : "PARTIALLY_PAID";
+
+  await tx.insert(paymentAllocations).values({
+    id: randomUUID(),
+    schoolId,
+    paymentId,
+    invoiceId: invoice.id,
+    amount: centsToDecimal(amountCents),
+    status: "ACTIVE",
+    allocatedAt: now,
+  });
+
+  await tx
+    .update(invoices)
+    .set({
+      amountPaid: centsToDecimal(nextAmountPaidCents),
+      balance: centsToDecimal(nextBalanceCents),
+      status: nextStatus,
+    })
+    .where(and(eq(invoices.id, invoice.id), eq(invoices.schoolId, schoolId)));
+
+  return {
+    id: paymentId,
+    invoiceId: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    studentName: studentFullName(student),
+    amount: centsToDecimal(amountCents),
+    amountPaid: centsToDecimal(nextAmountPaidCents),
+    balance: centsToDecimal(nextBalanceCents),
+    method: input.method,
+    status: "COMPLETED",
+    reference: input.reference || null,
+    transactionDate: now.toISOString(),
+  };
+}
+
 export class FeesService {
   static async summary(schoolId, actor) {
-    if (
-      !["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(actor.role) &&
-      !(actor.role === "STAFF" && actor.modulePermissions?.includes("FEES"))
-    ) {
-      throw new ForbiddenError("You do not have access to the fees module");
-    }
+    assertFeesAccess(actor);
 
     const database = getDatabase();
     const [invoiceSummary] = await database
@@ -118,15 +268,12 @@ export class FeesService {
   }
 
   static async listInvoices(schoolId, actor, { page = 1, pageSize = 10 } = {}) {
-    if (
-      !["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(actor.role) &&
-      !(actor.role === "STAFF" && actor.modulePermissions?.includes("FEES"))
-    ) {
-      throw new ForbiddenError("You do not have access to the fees module");
-    }
+    assertFeesAccess(actor);
 
     const normalizedPage = Number.isFinite(Number(page)) ? Number(page) : 1;
-    const normalizedPageSize = Number.isFinite(Number(pageSize)) ? Number(pageSize) : 10;
+    const normalizedPageSize = Number.isFinite(Number(pageSize))
+      ? Number(pageSize)
+      : 10;
     const safePage = Math.max(1, normalizedPage);
     const safePageSize = Math.min(100, Math.max(1, normalizedPageSize));
 
@@ -170,20 +317,20 @@ export class FeesService {
       total: Number(countRow?.total ?? 0),
       page: safePage,
       pageSize: safePageSize,
-      totalPages: Math.max(1, Math.ceil((Number(countRow?.total ?? 0) || 0) / safePageSize)),
+      totalPages: Math.max(
+        1,
+        Math.ceil((Number(countRow?.total ?? 0) || 0) / safePageSize),
+      ),
     };
   }
 
   static async listPayments(schoolId, actor, { page = 1, pageSize = 10 } = {}) {
-    if (
-      !["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(actor.role) &&
-      !(actor.role === "STAFF" && actor.modulePermissions?.includes("FEES"))
-    ) {
-      throw new ForbiddenError("You do not have access to the fees module");
-    }
+    assertFeesAccess(actor);
 
     const normalizedPage = Number.isFinite(Number(page)) ? Number(page) : 1;
-    const normalizedPageSize = Number.isFinite(Number(pageSize)) ? Number(pageSize) : 10;
+    const normalizedPageSize = Number.isFinite(Number(pageSize))
+      ? Number(pageSize)
+      : 10;
     const safePage = Math.max(1, normalizedPage);
     const safePageSize = Math.min(100, Math.max(1, normalizedPageSize));
 
@@ -223,7 +370,98 @@ export class FeesService {
       total: Number(countRow?.total ?? 0),
       page: safePage,
       pageSize: safePageSize,
-      totalPages: Math.max(1, Math.ceil((Number(countRow?.total ?? 0) || 0) / safePageSize)),
+      totalPages: Math.max(
+        1,
+        Math.ceil((Number(countRow?.total ?? 0) || 0) / safePageSize),
+      ),
     };
+  }
+
+  static async recordPayment(
+    schoolId,
+    input,
+    actor,
+    idempotencyKey,
+    now = new Date(),
+  ) {
+    assertFeesAccess(actor, "You do not have access to record fees payments");
+    if (!idempotencyKey) {
+      throw new BadRequestError("An Idempotency-Key header is required.");
+    }
+
+    const amountCents = decimalToCents(input.amount);
+    const requestHash = paymentRequestHash(input, amountCents);
+    const database = getDatabase();
+
+    return database.transaction(async (tx) => {
+      const [reservation] = await tx
+        .insert(idempotencyKeys)
+        .values({
+          id: randomUUID(),
+          schoolId,
+          key: idempotencyKey,
+          requestHash,
+          response: null,
+          expiresAt: new Date(now.getTime() + IDEMPOTENCY_WINDOW_MS),
+        })
+        .onConflictDoNothing({
+          target: [idempotencyKeys.schoolId, idempotencyKeys.key],
+        })
+        .returning({ id: idempotencyKeys.id });
+
+      if (!reservation) {
+        const [existingKey] = await tx
+          .select()
+          .from(idempotencyKeys)
+          .where(
+            and(
+              eq(idempotencyKeys.schoolId, schoolId),
+              eq(idempotencyKeys.key, idempotencyKey),
+            ),
+          )
+          .for("update")
+          .limit(1);
+
+        if (!existingKey) {
+          throw new ConflictError(
+            "The payment request could not be reserved. Retry with the same idempotency key.",
+          );
+        }
+        if (existingKey.expiresAt <= now) {
+          throw new ConflictError(
+            "This idempotency key has expired. Reconcile the payment before starting a new request.",
+          );
+        }
+        if (existingKey.requestHash !== requestHash) {
+          throw new ConflictError(
+            "This idempotency key was already used with different payment details.",
+          );
+        }
+        if (!existingKey.response) {
+          throw new ConflictError(
+            "A request with this idempotency key is still being processed.",
+          );
+        }
+        return { payment: existingKey.response, replayed: true };
+      }
+
+      const paymentResponse = await createAllocatedPayment(
+        tx,
+        schoolId,
+        { ...input, recordedById: actor.id },
+        now,
+      );
+
+      const [savedReservation] = await tx
+        .update(idempotencyKeys)
+        .set({ response: paymentResponse })
+        .where(eq(idempotencyKeys.id, reservation.id))
+        .returning({ id: idempotencyKeys.id });
+      if (!savedReservation) {
+        throw new ConflictError("Could not finalize the payment request.");
+      }
+
+      return { payment: paymentResponse, replayed: false };
+    });
   }
 }

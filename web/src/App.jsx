@@ -87,6 +87,11 @@ const FeesPaymentsPage = lazy(() =>
     default: module.FeesPaymentsPage,
   })),
 );
+const FeesPaymentsHistoryPage = lazy(() =>
+  import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
+    default: module.FeesPaymentsHistoryPage,
+  })),
+);
 const SchoolProfilePage = lazy(() =>
   import("./feature/school/SchoolProfilePage.jsx").then((module) => ({
     default: module.SchoolProfilePage,
@@ -416,14 +421,15 @@ function StudentsRoute() {
   );
 }
 
-function FeesRoute() {
+function FeesRoute({ payments = false }) {
   const user = useAuth((state) => state.user);
   const canAccessFees =
     canAccessAllPagesInDevelopment(user) ||
     ["ADMIN", "SUPER_ADMIN", "MANAGER", "BURSAR"].includes(user?.role) ||
     (user?.role === "STAFF" && user?.modulePermissions?.includes("FEES"));
 
-  return canAccessFees ? <FeesPaymentsPage /> : <Navigate to="/overview" replace />;
+  if (!canAccessFees) return <Navigate to="/overview" replace />;
+  return payments ? <FeesPaymentsHistoryPage /> : <FeesPaymentsPage />;
 }
 
 function StudentDetailsRoute() {
@@ -512,6 +518,7 @@ function App() {
           <Route path="/dashboard/:role" element={<RoleDashboardRoute />} />
           <Route path="/documents/preview" element={<DocumentPreviewPage />} />
           <Route path="/fees" element={<FeesRoute />} />
+          <Route path="/fees/payments" element={<FeesRoute payments />} />
           <Route path="/school/view" element={<SchoolProfileViewRoute />} />
           <Route path="/school/profile" element={<SchoolUpdateRoute />} />
           <Route path="/school/directory" element={<SchoolDirectoryRoute />} />

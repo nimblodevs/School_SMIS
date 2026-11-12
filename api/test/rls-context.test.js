@@ -35,6 +35,38 @@ describe("request database security context", () => {
     });
   });
 
+  it("sets the tenant scope from the M-Pesa callback route", () => {
+    const schoolId = "00000000-0000-4000-8000-000000000001";
+    expect(
+      requestOperations({
+        baseUrl: "/api",
+        path: `/v1/fees/mpesa/callback/${schoolId}/00000000-0000-4000-8000-000000000002/${"a".repeat(64)}`,
+        method: "POST",
+      }),
+    ).toEqual({
+      authOperation: false,
+      onboardingOperation: false,
+      schoolLookup: false,
+      schoolId,
+    });
+  });
+
+  it("sets the tenant scope from the transaction status callback route", () => {
+    const schoolId = "00000000-0000-4000-8000-000000000001";
+    expect(
+      requestOperations({
+        baseUrl: "/api",
+        path: `/v1/fees/mpesa/transaction-status/callback/${schoolId}/TSQ_00000000-0000-4000-8000-000000000002/${"b".repeat(64)}`,
+        method: "POST",
+      }),
+    ).toEqual({
+      authOperation: false,
+      onboardingOperation: false,
+      schoolLookup: false,
+      schoolId,
+    });
+  });
+
   it("uses the request transaction and sets transaction-local tenant context", async () => {
     const transaction = { execute: vi.fn().mockResolvedValue({ rows: [] }) };
     const schoolId = "00000000-0000-4000-8000-000000000001";

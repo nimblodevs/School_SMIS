@@ -2805,6 +2805,106 @@ export const paymentAllocations = pgTable(
   ],
 );
 
+export const mpesaStkRequests = pgTable(
+  "mpesa_stk_requests",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id),
+    invoiceId: uuid("invoice_id").notNull(),
+    createdById: uuid("created_by_id").references(() => users.id),
+    paymentId: uuid("payment_id"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    phoneNumber: text("phone_number").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    callbackTokenHash: text("callback_token_hash").notNull(),
+    merchantRequestId: text("merchant_request_id"),
+    checkoutRequestId: text("checkout_request_id"),
+    receiptNumber: text("receipt_number"),
+    paymentResponse: jsonb("payment_response"),
+    transactionStatusOccasion: text("transaction_status_occasion"),
+    transactionStatusCallbackTokenHash: text(
+      "transaction_status_callback_token_hash",
+    ),
+    transactionStatusQueryStatus: text("transaction_status_query_status"),
+    transactionStatusQueryAt: timestamp("transaction_status_query_at", {
+      withTimezone: true,
+    }),
+    transactionStatusCallbackAt: timestamp("transaction_status_callback_at", {
+      withTimezone: true,
+    }),
+    transactionStatusResultCode: integer("transaction_status_result_code"),
+    transactionStatusDescription: text("transaction_status_description"),
+    transactionStatus: text("transaction_status"),
+    status: text("status").notNull().default("INITIATING"),
+    resultCode: integer("result_code"),
+    resultDescription: text("result_description"),
+    callbackReceivedAt: timestamp("callback_received_at", {
+      withTimezone: true,
+    }),
+    lastStatusCheckedAt: timestamp("last_status_checked_at", {
+      withTimezone: true,
+    }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mpesa_stk_requests_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("mpesa_stk_requests_school_idempotency_unique").on(
+      table.schoolId,
+      table.idempotencyKey,
+    ),
+    uniqueIndex("mpesa_stk_requests_checkout_unique").on(
+      table.checkoutRequestId,
+    ),
+    uniqueIndex("mpesa_stk_requests_school_receipt_unique").on(
+      table.schoolId,
+      table.receiptNumber,
+    ),
+    uniqueIndex("mpesa_stk_requests_status_occasion_unique").on(
+      table.transactionStatusOccasion,
+    ),
+    foreignKey({
+      columns: [table.invoiceId, table.schoolId],
+      foreignColumns: [invoices.id, invoices.schoolId],
+      name: "mpesa_stk_requests_invoice_school_fk",
+    }),
+    foreignKey({
+      columns: [table.paymentId, table.schoolId],
+      foreignColumns: [payments.id, payments.schoolId],
+      name: "mpesa_stk_requests_payment_school_fk",
+    }),
+    check(
+      "mpesa_stk_requests_amount_integer_positive",
+      sql`${table.amount} >= 1 AND ${table.amount} = trunc(${table.amount})`,
+    ),
+    check(
+      "mpesa_stk_requests_status_check",
+      sql`${table.status} in ('INITIATING', 'PENDING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED')`,
+    ),
+    check(
+      "mpesa_stk_requests_transaction_status_query_status_check",
+      sql`${table.transactionStatusQueryStatus} is null OR ${table.transactionStatusQueryStatus} in ('INITIATING', 'PENDING', 'COMPLETED', 'FAILED')`,
+    ),
+    index("mpesa_stk_requests_school_status_created_idx").on(
+      table.schoolId,
+      table.status,
+      table.createdAt,
+    ),
+  ],
+);
+
 export const ledgerEntries = pgTable(
   "ledger_entries",
   {

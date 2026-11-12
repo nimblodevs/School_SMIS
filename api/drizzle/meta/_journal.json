@@ -190,6 +190,27 @@
       "when": 1793553026872,
       "tag": "0026_productive_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794517638949,
+      "tag": "0027_loving_lucky_pierre",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794518128947,
+      "tag": "0028_brave_marauders",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794523630257,
+      "tag": "0029_secret_mindworm",
+      "breakpoints": true
     }
   ]
 }

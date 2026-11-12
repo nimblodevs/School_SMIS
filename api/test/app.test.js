@@ -47,13 +47,11 @@ describe("application configuration", () => {
     ] = await Promise.all([
       request(createApp()).get("/api/v1/admissions/academic-years"),
       request(createApp()).get("/api/v1/admissions/applications/summary"),
-      request(createApp())
-        .post("/api/v1/admissions/academic-years")
-        .send({
-          name: "2027",
-          startDate: "2027-01-01",
-          endDate: "2027-12-31",
-        }),
+      request(createApp()).post("/api/v1/admissions/academic-years").send({
+        name: "2027",
+        startDate: "2027-01-01",
+        endDate: "2027-12-31",
+      }),
       request(createApp()).delete(
         "/api/v1/admissions/academic-years/00000000-0000-4000-8000-000000000001",
       ),
@@ -89,6 +87,19 @@ describe("application configuration", () => {
     expect(response.headers["access-control-allow-methods"]).toContain("PATCH");
   });
 
+  it("allows the payment idempotency header in cross-origin requests", async () => {
+    const response = await request(createApp())
+      .options("/api/v1/fees/payments")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type,idempotency-key");
+
+    expect(response.status).toBe(204);
+    expect(
+      response.headers["access-control-allow-headers"].toLowerCase(),
+    ).toContain("idempotency-key");
+  });
+
   it("does not mount the removed compatibility auth and school routes", async () => {
     const authResponse = await request(createApp())
       .post("/api/auth/login")
@@ -110,6 +121,58 @@ describe("application configuration", () => {
     expect(response.body.error.code).toBe("UNAUTHORIZED");
     expect(submitResponse.status).toBe(401);
     expect(submitResponse.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("requires authentication to record a fee payment", async () => {
+    const response = await request(createApp())
+      .post("/api/v1/fees/payments")
+      .set("Idempotency-Key", "request-123456789")
+      .send({
+        invoiceId: "c6e0288a-1395-5bd4-9dfd-d7c24508f550",
+        amount: "100.00",
+        method: "CASH",
+      });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("requires authentication to start and check M-Pesa STK payments", async () => {
+    const app = createApp();
+    const [startResponse, statusResponse, activeResponse] = await Promise.all([
+      request(app)
+        .post("/api/v1/fees/mpesa/stk-push")
+        .set("Idempotency-Key", "request-123456789")
+        .send({
+          invoiceId: "c6e0288a-1395-5bd4-9dfd-d7c24508f550",
+          amount: "100",
+          phoneNumber: "0712345678",
+        }),
+      request(app).get(
+        "/api/v1/fees/mpesa/requests/00000000-0000-4000-8000-000000000001",
+      ),
+      request(app).get(
+        "/api/v1/fees/mpesa/invoices/00000000-0000-4000-8000-000000000001/active-request",
+      ),
+    ]);
+
+    expect(startResponse.status).toBe(401);
+    expect(startResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(statusResponse.status).toBe(401);
+    expect(statusResponse.body.error.code).toBe("UNAUTHORIZED");
+    expect(activeResponse.status).toBe(401);
+    expect(activeResponse.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("validates public M-Pesa callbacks before handling them", async () => {
+    const response = await request(createApp())
+      .post(
+        "/api/v1/fees/mpesa/callback/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      )
+      .send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 
   it("allows public onboarding validation without a pre-existing account", async () => {

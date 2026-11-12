@@ -2,18 +2,23 @@ import { fetchWithSessionRefresh } from "./apiRequest.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
-async function request(path, { method = "GET", body, signal } = {}) {
+async function request(
+  path,
+  { method = "GET", body, headers: requestHeaders, signal } = {},
+) {
   let response;
   try {
     response = await fetchWithSessionRefresh(`${apiBaseUrl}${path}`, {
       method,
       credentials: "include",
-      headers:
-        body === undefined
-          ? undefined
+      headers: {
+        ...(body === undefined
+          ? {}
           : {
               "Content-Type": "application/json",
-            },
+            }),
+        ...requestHeaders,
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       ...(signal ? { signal } : {}),
     });
@@ -26,11 +31,14 @@ async function request(path, { method = "GET", body, signal } = {}) {
   }
 
   const contentType = response.headers.get("content-type") || "";
-  const result = contentType.includes("application/json") ? await response.json() : null;
+  const result = contentType.includes("application/json")
+    ? await response.json()
+    : null;
 
   if (!response.ok) {
     throw new Error(
-      result?.error?.message || `Fees request failed with status ${response.status}.`,
+      result?.error?.message ||
+        `Fees request failed with status ${response.status}.`,
     );
   }
 
@@ -42,7 +50,11 @@ export async function listFeeSummary({ signal } = {}) {
   return result.data;
 }
 
-export async function listFeeInvoices({ page = 1, pageSize = 10, signal } = {}) {
+export async function listFeeInvoices({
+  page = 1,
+  pageSize = 10,
+  signal,
+} = {}) {
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -51,11 +63,73 @@ export async function listFeeInvoices({ page = 1, pageSize = 10, signal } = {}) 
   return result.data;
 }
 
-export async function listFeePayments({ page = 1, pageSize = 10, signal } = {}) {
+export async function listFeePayments({
+  page = 1,
+  pageSize = 10,
+  signal,
+} = {}) {
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
   });
   const result = await request(`/fees/payments?${params}`, { signal });
+  return result.data;
+}
+
+export async function createFeePayment({
+  invoiceId,
+  amount,
+  method,
+  reference,
+  idempotencyKey,
+  signal,
+}) {
+  const result = await request("/fees/payments", {
+    method: "POST",
+    body: {
+      invoiceId,
+      amount,
+      method,
+      ...(reference ? { reference } : {}),
+    },
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+    },
+    ...(signal ? { signal } : {}),
+  });
+  return result.data;
+}
+
+export async function initiateMpesaStkPush({
+  invoiceId,
+  amount,
+  phoneNumber,
+  idempotencyKey,
+  signal,
+}) {
+  const result = await request("/fees/mpesa/stk-push", {
+    method: "POST",
+    body: { invoiceId, amount, phoneNumber },
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+    },
+    ...(signal ? { signal } : {}),
+  });
+  return result.data;
+}
+
+export async function getMpesaStkStatus({ requestId, signal }) {
+  const result = await request(
+    `/fees/mpesa/requests/${encodeURIComponent(requestId)}`,
+    { signal },
+  );
+  return result.data;
+}
+
+export async function getActiveMpesaStkRequest({ invoiceId, signal }) {
+  const result = await request(
+    `/fees/mpesa/invoices/${encodeURIComponent(invoiceId)}/active-request`,
+    { signal },
+  );
   return result.data;
 }
