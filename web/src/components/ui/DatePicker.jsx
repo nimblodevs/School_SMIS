@@ -208,96 +208,103 @@ export function DatePicker({
       {error && <p id={`${fieldId}-error`} className="mt-1.5 text-xs text-error">{error}</p>}
 
       {open && (
-        <div
-          role="dialog"
-          aria-label={`${label} calendar`}
-          className={`absolute ${calendarAlignment === 'right' ? 'right-0' : 'left-0'} top-full z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-white p-3 shadow-[0_12px_32px_rgba(13,47,34,0.16)]`}
-        >
-          <div className="mb-2 flex items-center justify-between gap-1">
-            <button
-              type="button"
-              aria-label="Previous month"
-              onClick={() => changeMonth(-1)}
-              disabled={visibleMonth <= new Date(firstAllowedMonth.getFullYear(), firstAllowedMonth.getMonth(), 1)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            </button>
-            <div className="flex min-w-0 items-center gap-1.5">
-              <label className="sr-only" htmlFor={`${fieldId}-month`}>Select month</label>
-              <select
-                id={`${fieldId}-month`}
-                aria-label="Select month"
-                value={visibleMonth.getMonth()}
-                onChange={(event) => changeVisibleMonth(event.target.value)}
-                className="min-w-0 rounded-md border border-line-soft bg-white px-2 py-1.5 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint-strong"
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-[85] bg-[#091410]/45 backdrop-blur-[1px] sm:hidden"
+          />
+          <div
+            role="dialog"
+            aria-label={`${label} calendar`}
+            className={`fixed inset-x-3 bottom-3 z-[90] max-h-[85dvh] overflow-y-auto rounded-2xl border border-line bg-white p-3.5 shadow-[0_18px_45px_rgba(13,47,34,0.28)] sm:inset-auto sm:bottom-auto ${calendarAlignment === 'right' ? 'sm:right-0' : 'sm:left-0'} sm:top-full sm:z-30 sm:mt-2 sm:w-[min(19rem,calc(100vw-2rem))] sm:overflow-visible sm:rounded-lg sm:p-3 sm:shadow-[0_12px_32px_rgba(13,47,34,0.16)]`}
+          >
+            <div className="mb-2 flex items-center justify-between gap-1">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => changeMonth(-1)}
+                disabled={visibleMonth <= new Date(firstAllowedMonth.getFullYear(), firstAllowedMonth.getMonth(), 1)}
+                className="grid size-10 shrink-0 place-items-center rounded-md text-muted transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40 sm:size-8"
               >
-                {months.map((month) => (
-                  <option
-                    key={month.value}
-                    value={month.value}
-                    disabled={isMonthOutsideRange(visibleMonth.getFullYear(), month.value)}
-                  >
-                    {month.label}
-                  </option>
-                ))}
-              </select>
-              <label className="sr-only" htmlFor={`${fieldId}-year`}>Select year</label>
-              <select
-                id={`${fieldId}-year`}
-                aria-label="Select year"
-                value={visibleMonth.getFullYear()}
-                onChange={(event) => changeVisibleYear(event.target.value)}
-                className="w-[5.5rem] rounded-md border border-line-soft bg-white px-2 py-1.5 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint-strong"
-              >
-                {years.map((year) => <option key={year} value={year}>{year}</option>)}
-              </select>
-            </div>
-            <button
-              type="button"
-              aria-label="Next month"
-              onClick={() => changeMonth(1)}
-              disabled={currentIsLatestMonth || visibleMonth >= new Date(lastAllowedMonth.getFullYear(), lastAllowedMonth.getMonth(), 1)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight aria-hidden="true" className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 gap-0.5">
-            {weekdays.map((weekday) => (
-              <span key={weekday} className="grid h-6 place-items-center text-[9px] font-semibold text-muted">
-                {weekday}
-              </span>
-            ))}
-            {days.map(({ date, value: dateValue, inMonth }) => {
-              const selected = dateValue === currentValue
-              const isToday = dateValue === todayValue
-              const isOutsideDateRange = isOutsideRange(dateValue)
-              return (
-                <button
-                  key={dateValue}
-                  type="button"
-                  aria-label={date.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                  aria-pressed={selected}
-                  onClick={() => selectDate(dateValue)}
-                  disabled={isOutsideDateRange}
-                  className={`grid h-7 place-items-center rounded-md text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-35 ${selected ? 'bg-forest font-bold text-on-forest hover:bg-forest-dark' : inMonth ? 'text-ink hover:bg-mint' : 'text-muted hover:bg-page'} ${isToday && !selected ? 'ring-1 ring-inset ring-mint-strong' : ''}`}
+                <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+              </button>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <label className="sr-only" htmlFor={`${fieldId}-month`}>Select month</label>
+                <select
+                  id={`${fieldId}-month`}
+                  aria-label="Select month"
+                  value={visibleMonth.getMonth()}
+                  onChange={(event) => changeVisibleMonth(event.target.value)}
+                  className="min-h-10 min-w-0 rounded-md border border-line-soft bg-white px-2 py-1.5 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint-strong sm:min-h-0"
                 >
-                  {date.getDate()}
-                </button>
-              )
-            })}
+                  {months.map((month) => (
+                    <option
+                      key={month.value}
+                      value={month.value}
+                      disabled={isMonthOutsideRange(visibleMonth.getFullYear(), month.value)}
+                    >
+                      {month.label}
+                    </option>
+                  ))}
+                </select>
+                <label className="sr-only" htmlFor={`${fieldId}-year`}>Select year</label>
+                <select
+                  id={`${fieldId}-year`}
+                  aria-label="Select year"
+                  value={visibleMonth.getFullYear()}
+                  onChange={(event) => changeVisibleYear(event.target.value)}
+                  className="min-h-10 w-[5.5rem] rounded-md border border-line-soft bg-white px-2 py-1.5 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint-strong sm:min-h-0"
+                >
+                  {years.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </div>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => changeMonth(1)}
+                disabled={currentIsLatestMonth || visibleMonth >= new Date(lastAllowedMonth.getFullYear(), lastAllowedMonth.getMonth(), 1)}
+                className="grid size-10 shrink-0 place-items-center rounded-md text-muted transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40 sm:size-8"
+              >
+                <ChevronRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-0.5">
+              {weekdays.map((weekday) => (
+                <span key={weekday} className="grid h-7 place-items-center text-[10px] font-semibold text-muted sm:h-6 sm:text-[9px]">
+                  {weekday}
+                </span>
+              ))}
+              {days.map(({ date, value: dateValue, inMonth }) => {
+                const selected = dateValue === currentValue
+                const isToday = dateValue === todayValue
+                const isOutsideDateRange = isOutsideRange(dateValue)
+                return (
+                  <button
+                    key={dateValue}
+                    type="button"
+                    aria-label={date.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                    aria-pressed={selected}
+                    onClick={() => selectDate(dateValue)}
+                    disabled={isOutsideDateRange}
+                    className={`grid h-10 place-items-center rounded-md text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-35 sm:h-7 sm:text-[11px] ${selected ? 'bg-forest font-bold text-on-forest hover:bg-forest-dark' : inMonth ? 'text-ink hover:bg-mint' : 'text-muted hover:bg-page'} ${isToday && !selected ? 'ring-1 ring-inset ring-mint-strong' : ''}`}
+                  >
+                    {date.getDate()}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-2 flex justify-between border-t border-line-soft pt-2">
+              <button type="button" onClick={() => selectDate('')} className="min-h-10 rounded px-3 py-1.5 text-xs font-semibold text-muted hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest sm:min-h-0 sm:px-2 sm:py-1 sm:text-[10px]">
+                Clear date
+              </button>
+              <button type="button" onClick={() => !isOutsideRange(todayValue) && selectDate(todayValue)} disabled={isOutsideRange(todayValue)} className="min-h-10 rounded px-3 py-1.5 text-xs font-semibold text-forest hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:px-2 sm:py-1 sm:text-[10px]">
+                Today
+              </button>
+            </div>
           </div>
-          <div className="mt-2 flex justify-between border-t border-line-soft pt-2">
-            <button type="button" onClick={() => selectDate('')} className="rounded px-2 py-1 text-[10px] font-semibold text-muted hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
-              Clear date
-            </button>
-            <button type="button" onClick={() => !isOutsideRange(todayValue) && selectDate(todayValue)} disabled={isOutsideRange(todayValue)} className="rounded px-2 py-1 text-[10px] font-semibold text-forest hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40">
-              Today
-            </button>
-          </div>
-        </div>
+        </>
       )}
     </div>
   )

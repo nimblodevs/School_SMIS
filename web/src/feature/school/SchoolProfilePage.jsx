@@ -88,7 +88,7 @@ function ProfileSection({ id, title, description, icon: Icon, children }) {
   return (
     <section
       id={id}
-      className="scroll-mt-80 space-y-5 rounded-3xl border border-line/80 bg-white p-5 shadow-[0_18px_50px_-40px_rgba(13,47,34,0.5)] sm:p-7"
+      className="scroll-mt-24 space-y-5 rounded-3xl border border-line/80 bg-white p-5 shadow-[0_18px_50px_-40px_rgba(13,47,34,0.5)] sm:p-7 lg:scroll-mt-80"
     >
       <div className="flex items-start gap-3 border-b border-line/70 pb-5">
         {Icon ? (
@@ -372,7 +372,7 @@ export function SchoolProfilePage() {
 
   return (
     <PageContainer width="default" className="space-y-6">
-      <section className="sticky top-[4.5rem] z-20 relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)]">
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-sidebar text-white shadow-[0_25px_65px_-40px_rgba(13,47,34,0.8)] lg:sticky lg:top-[4.5rem] lg:z-20">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 opacity-80"
@@ -381,7 +381,7 @@ export function SchoolProfilePage() {
               "radial-gradient(circle at 85% 10%, rgba(102,190,137,0.34), transparent 35%), radial-gradient(circle at 12% 110%, rgba(232,244,238,0.12), transparent 40%)",
           }}
         />
-        <div className="flex flex-col gap-7 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-6 p-5 sm:gap-7 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex items-start gap-4 sm:gap-5">
             <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-semibold tracking-tight text-mint-strong shadow-inner sm:size-20 sm:rounded-3xl sm:text-3xl">
               {displayedLogo ? (
@@ -397,15 +397,15 @@ export function SchoolProfilePage() {
             <div className="min-w-0">
               <Link
                 to="/school/directory"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-white/65 transition hover:text-white"
+                className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-white/65 transition hover:text-white"
               >
                 <ArrowLeft aria-hidden="true" className="size-3.5" />
                 School directory
               </Link>
-              <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-mint-strong">
+              <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-mint-strong sm:mt-4">
                 Update school
               </p>
-              <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl lg:truncate">
                 {formatSchoolName(account.school.schoolName)}
               </h1>
               <p className="mt-2 max-w-xl text-sm italic text-white/70">
@@ -431,19 +431,19 @@ export function SchoolProfilePage() {
             {schoolId ? (
               <a
                 href={`/api/schools/${encodeURIComponent(schoolId)}/profile.pdf`}
-                className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.15] focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none lg:self-end"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 self-start rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.15] focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:h-9 sm:w-auto lg:self-end"
               >
                 Export profile PDF
               </a>
             ) : null}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
                   Locations
                 </p>
                 <p className="mt-2 text-2xl font-semibold">{locationsCount}</p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.08] p-4">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
                   School email
                 </p>
@@ -457,50 +457,52 @@ export function SchoolProfilePage() {
       </section>
 
       <div className="grid items-start gap-5 lg:grid-cols-[210px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-[20.125rem]">
+        <aside className="min-w-0 lg:sticky lg:top-[20.125rem]">
           <nav
             aria-label="School profile sections"
             className="rounded-2xl border border-line bg-white p-3 shadow-sm"
           >
-            <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.15em] text-muted">
+            <p className="px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.15em] text-muted lg:px-3">
               Profile details
             </p>
-            <a
-              href="#school-information"
-              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
-            >
-              <School aria-hidden="true" className="size-4 text-forest" />{" "}
-              School information
-            </a>
-            <a
-              href="#school-locations"
-              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
-            >
-              <MapPin aria-hidden="true" className="size-4 text-forest" />{" "}
-              Locations
-            </a>
-            <a
-              href="#school-documents"
-              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
-            >
-              <FileCheck2 aria-hidden="true" className="size-4 text-forest" />{" "}
-              Documents
-            </a>
-            <a
-              href="#school-contact"
-              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
-            >
-              <Phone aria-hidden="true" className="size-4 text-forest" />{" "}
-              Contact
-            </a>
-            <a
-              href="#school-admin"
-              className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent"
-            >
-              <UserRound aria-hidden="true" className="size-4 text-forest" />{" "}
-              Ownership &amp; admin
-            </a>
-            <div className="mt-3 border-t border-line pt-3">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 lg:block lg:space-y-0.5 lg:pb-0">
+              <a
+                href="#school-information"
+                className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent sm:min-h-10 lg:w-full"
+              >
+                <School aria-hidden="true" className="size-4 text-forest" />{" "}
+                School information
+              </a>
+              <a
+                href="#school-locations"
+                className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent sm:min-h-10 lg:w-full"
+              >
+                <MapPin aria-hidden="true" className="size-4 text-forest" />{" "}
+                Locations
+              </a>
+              <a
+                href="#school-documents"
+                className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent sm:min-h-10 lg:w-full"
+              >
+                <FileCheck2 aria-hidden="true" className="size-4 text-forest" />{" "}
+                Documents
+              </a>
+              <a
+                href="#school-contact"
+                className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent sm:min-h-10 lg:w-full"
+              >
+                <Phone aria-hidden="true" className="size-4 text-forest" />{" "}
+                Contact
+              </a>
+              <a
+                href="#school-admin"
+                className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-xs font-semibold text-deep transition hover:bg-mint/60 hover:text-accent sm:min-h-10 lg:w-full"
+              >
+                <UserRound aria-hidden="true" className="size-4 text-forest" />{" "}
+                Ownership &amp; admin
+              </a>
+            </div>
+            <div className="mt-3 hidden border-t border-line pt-3 lg:block">
               <p className="px-3 text-[11px] leading-5 text-muted">
                 Edit details below, then save to update your school workspace.
               </p>
@@ -781,7 +783,7 @@ export function SchoolProfilePage() {
                       <Link
                         to="/documents/preview"
                         state={{ backgroundLocation: location, document }}
-                        className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                        className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:h-9 sm:min-h-0 sm:w-auto"
                       >
                         Preview document
                       </Link>
@@ -996,7 +998,7 @@ export function SchoolProfilePage() {
                   setLogoChanged(false);
                   setLogoError("");
                 }}
-                className="h-10 rounded-xl border-line bg-white px-3 text-xs text-muted hover:border-error-border hover:bg-error-soft hover:text-error disabled:hover:border-line disabled:hover:bg-white disabled:hover:text-muted sm:px-4"
+                className="h-11 rounded-xl border-line bg-white px-3 text-xs text-muted hover:border-error-border hover:bg-error-soft hover:text-error disabled:hover:border-line disabled:hover:bg-white disabled:hover:text-muted sm:h-10 sm:px-4"
               >
                 <RotateCcw aria-hidden="true" className="size-3.5" />
                 Discard
@@ -1004,7 +1006,7 @@ export function SchoolProfilePage() {
               <Button
                 type="submit"
                 disabled={!hasUnsavedChanges || isSubmitting}
-                className="h-10 rounded-xl px-4 text-xs shadow-[0_8px_18px_-10px_rgba(13,47,34,0.7)] sm:min-w-36"
+                className="h-11 rounded-xl px-4 text-xs shadow-[0_8px_18px_-10px_rgba(13,47,34,0.7)] sm:h-10 sm:min-w-36"
               >
                 {isSubmitting ? (
                   <LoaderCircle

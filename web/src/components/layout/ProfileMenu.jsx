@@ -80,9 +80,9 @@ export function ProfileMenu({ signedIn }) {
     >
       <summary
         aria-label="Open profile menu"
-        className="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-line/80 bg-white p-1 pr-2 shadow-[0_5px_18px_-13px_rgba(13,47,34,0.55)] transition hover:border-forest/20 hover:shadow-[0_8px_22px_-13px_rgba(13,47,34,0.5)] focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+        className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-2xl border border-line/80 bg-white p-1 pr-1.5 shadow-[0_5px_18px_-13px_rgba(13,47,34,0.55)] transition hover:border-forest/20 hover:shadow-[0_8px_22px_-13px_rgba(13,47,34,0.5)] focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:pr-2 [&::-webkit-details-marker]:hidden"
       >
-        <span className="relative grid size-9 place-items-center rounded-xl bg-gradient-to-br from-forest via-forest to-[#3d9164] text-xs font-bold text-white shadow-inner">
+        <span className="relative grid size-8 place-items-center rounded-xl bg-gradient-to-br from-forest via-forest to-[#3d9164] text-xs font-bold text-white shadow-inner sm:size-9">
           {initials || <UserRound aria-hidden="true" className="size-4" />}
           <span
             aria-label="Signed in"
@@ -102,7 +102,7 @@ export function ProfileMenu({ signedIn }) {
           className="size-4 text-muted transition-transform group-open:rotate-180"
         />
       </summary>
-      <div className="absolute right-0 z-50 mt-3 w-[min(19rem,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-3xl border border-line/80 bg-white p-2 shadow-[0_24px_65px_-24px_rgba(13,47,34,0.42)] ring-1 ring-black/[0.03]">
+      <div className="absolute right-0 z-50 mt-3 w-[min(19rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl border border-line/80 bg-white p-2 shadow-[0_24px_65px_-24px_rgba(13,47,34,0.42)] ring-1 ring-black/[0.03]">
         <div className="relative overflow-hidden rounded-[1.25rem] bg-sidebar px-4 py-4 text-white">
           <div
             aria-hidden="true"

@@ -273,12 +273,14 @@ export function Navbar({
     selectedBranch?.name ||
     (branchId === "unassigned" ? "Unassigned people" : "");
 
+  const hasSupportBar = isSuperAdmin || isDevelopmentSupportSession || isImpersonating;
+
   return (
     <header className="sticky top-0 z-30 col-span-full border-b-0 bg-page">
-      <div className="flex min-h-[4.5rem] items-stretch">
+      <div className="flex flex-wrap items-stretch lg:min-h-[4.5rem] lg:flex-nowrap">
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1.5 bg-sidebar px-2 text-white transition-[width,padding] duration-200 motion-reduce:transition-none sm:gap-2 sm:px-3.5",
+            "order-1 flex min-h-[3.75rem] shrink-0 items-center gap-1.5 bg-sidebar px-2 text-white transition-[width,padding] duration-200 motion-reduce:transition-none sm:min-h-[4.5rem] sm:gap-2 sm:px-3.5",
             isCollapsed
               ? "w-auto md:w-[4.5rem] md:justify-center md:px-0"
               : "w-auto md:w-[17rem] md:px-5",
@@ -300,15 +302,15 @@ export function Navbar({
             to="/"
             aria-label="School SMIS home"
             className={cn(
-              "flex min-w-0 items-center gap-3 rounded-xl py-1 pr-1 focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none",
+              "flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-1 focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none sm:gap-3",
               isCollapsed && "md:pr-0",
             )}
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-white text-forest shadow-[0_6px_14px_-7px_rgba(0,0,0,0.45)]">
-              <BookOpen aria-hidden="true" className="size-5" />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[13px] bg-white text-forest shadow-[0_6px_14px_-7px_rgba(0,0,0,0.45)] sm:size-10 sm:rounded-[14px]">
+              <BookOpen aria-hidden="true" className="size-4 sm:size-5" />
             </span>
             <span className={cn("min-w-0", isCollapsed && "md:hidden")}>
-              <span className="block text-[15px] font-bold tracking-tight">
+              <span className="block text-[14px] font-bold tracking-tight sm:text-[15px]">
                 School<span className="text-mint-strong">SMIS</span>
               </span>
               <span className="hidden text-[10px] font-medium tracking-wide text-white/50 sm:block">
@@ -318,36 +320,71 @@ export function Navbar({
           </Link>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 sm:px-5 lg:px-8">
-          <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
-            <span className="truncate text-xs font-medium text-muted">
-              {formatSchoolName(schoolName)}
-            </span>
-            {isDevelopmentSupportSession && scopeLabel ? (
-              <>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-line"
-                />
-                <span className="truncate text-xs font-medium text-muted">
-                  {scopeLabel}
-                </span>
-              </>
-            ) : null}
-            <ChevronRight
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-line"
-            />
-            <span className="truncate text-sm font-semibold text-deep">
-              {title}
-            </span>
-          </div>
+        <div className="order-2 hidden min-w-0 flex-1 items-center gap-2 pl-5 pr-3 lg:flex lg:pl-8">
+          <span className="truncate text-xs font-medium text-muted">
+            {formatSchoolName(schoolName)}
+          </span>
+          {isDevelopmentSupportSession && scopeLabel ? (
+            <>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-line"
+              />
+              <span className="truncate text-xs font-medium text-muted">
+                {scopeLabel}
+              </span>
+            </>
+          ) : null}
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-line"
+          />
+          <span className="truncate text-sm font-semibold text-deep">
+            {title}
+          </span>
+        </div>
 
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-sm">
-            <ThemeControl />
+        <div className="order-3 ml-auto flex shrink-0 items-center justify-end gap-1.5 px-3 py-2 text-sm sm:gap-2 sm:px-5 lg:order-4 lg:ml-0 lg:px-0 lg:pr-8">
+          <ThemeControl />
+          {signedIn ? (
+            <ProfileMenu signedIn={signedIn} />
+          ) : pathname.startsWith("/auth") ? (
+            <Link
+              to="/onboarding"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-xs font-semibold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
+            >
+              Create school profile
+            </Link>
+          ) : pathname === "/onboarding" ? (
+            <Link
+              to="/auth/login"
+              className="inline-flex min-h-10 items-center rounded-xl px-2.5 py-2 text-xs font-semibold text-accent transition-colors hover:bg-page hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-3.5 sm:text-sm"
+            >
+              Sign in
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/auth/login"
+                className="inline-flex min-h-10 items-center rounded-xl px-2 py-2 text-xs font-semibold text-accent transition-colors hover:bg-page hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-3.5 sm:text-sm"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/onboarding"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-forest px-2.5 py-2 text-[11px] font-semibold text-on-forest shadow-sm transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
+              >
+                Get started
+              </Link>
+            </>
+          )}
+        </div>
+
+        {hasSupportBar ? (
+          <div className="order-4 flex basis-full flex-wrap items-center justify-end gap-2 border-t border-line/70 bg-page/95 px-3 py-2 text-sm sm:px-5 lg:order-3 lg:ml-auto lg:basis-auto lg:flex-nowrap lg:border-t-0 lg:bg-transparent lg:px-0 lg:pr-2 lg:py-0">
             {isSuperAdmin ? (
-              <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
-                <label className="relative flex max-w-[min(44vw,280px)] items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:flex-nowrap">
+                <label className="relative flex min-h-10 min-w-[10rem] flex-1 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30 sm:max-w-[260px] sm:flex-initial">
                   <School
                     aria-hidden="true"
                     className="size-4 shrink-0 text-muted"
@@ -383,7 +420,7 @@ export function Navbar({
                 <label className="sr-only" htmlFor="role-preview">
                   Preview role for UI
                 </label>
-                <label className="relative flex max-w-[min(38vw,190px)] items-center gap-2 rounded-xl border border-line bg-page px-2.5 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+                <label className="relative flex min-h-10 min-w-[8.5rem] flex-1 items-center gap-2 rounded-xl border border-line bg-page px-2.5 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30 sm:max-w-[190px] sm:flex-initial">
                   <Eye
                     aria-hidden="true"
                     className="size-4 shrink-0 text-muted"
@@ -411,11 +448,11 @@ export function Navbar({
               </div>
             ) : null}
             {isDevelopmentSupportSession ? (
-              <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:flex-nowrap">
                 <label className="sr-only" htmlFor="support-school">
                   School context
                 </label>
-                <label className="relative flex max-w-[min(44vw,280px)] items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30">
+                <label className="relative flex min-h-10 min-w-[10rem] flex-1 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-forest focus-within:ring-4 focus-within:ring-mint/30 sm:max-w-[260px] sm:flex-initial">
                   <School
                     aria-hidden="true"
                     className="size-4 shrink-0 text-muted"
@@ -452,7 +489,7 @@ export function Navbar({
                   value={branchId}
                   onChange={(event) => changeBranch(event.target.value)}
                   disabled={isLoadingBranches || !schoolId || isSwitching}
-                  className="max-w-44 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                  className="min-h-10 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:max-w-44 sm:flex-initial"
                 >
                   <option value="all">All branches</option>
                   <option value="unassigned">Unassigned people</option>
@@ -465,54 +502,22 @@ export function Navbar({
               </div>
             ) : null}
             {isImpersonating ? (
-              <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                <span className="text-xs font-semibold text-amber-950">
+              <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 sm:w-auto sm:justify-start">
+                <span className="min-w-0 truncate text-xs font-semibold text-amber-950">
                   Impersonating {user.fullName || user.email}
                 </span>
                 <button
                   type="button"
                   onClick={() => void endImpersonation()}
                   disabled={isSwitching}
-                  className="rounded-lg bg-amber-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+                  className="min-h-8 shrink-0 rounded-lg bg-amber-900 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
                 >
                   {isSwitching ? "Returning…" : "Stop"}
                 </button>
               </div>
             ) : null}
-            {signedIn ? (
-              <ProfileMenu signedIn={signedIn} />
-            ) : pathname.startsWith("/auth") ? (
-              <Link
-                to="/onboarding"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2.5 text-xs font-semibold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
-              >
-                Create school profile
-              </Link>
-            ) : pathname === "/onboarding" ? (
-              <Link
-                to="/auth/login"
-                className="inline-flex rounded-xl px-2 py-2.5 text-xs font-semibold text-accent transition-colors hover:bg-page hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-3.5 sm:text-sm"
-              >
-                Sign in
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/auth/login"
-                  className="inline-flex rounded-xl px-2 py-2.5 text-xs font-semibold text-accent transition-colors hover:bg-page hover:text-accent-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-3.5 sm:text-sm"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  to="/onboarding"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-on-forest shadow-sm transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
-                >
-                  Get started
-                </Link>
-              </>
-            )}
           </div>
-        </div>
+        ) : null}
       </div>
     </header>
   );

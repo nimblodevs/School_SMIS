@@ -72,19 +72,19 @@ function Pagination({ page, pageCount, onPageChange }) {
   return (
     <nav
       aria-label="School directory pages"
-      className="flex items-center justify-between gap-3"
+      className="flex flex-wrap items-center justify-between gap-2 sm:gap-3"
     >
       <button
         type="button"
         onClick={() => onPageChange(page - 1)}
         disabled={page <= 1}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
         <span className="hidden sm:inline">Previous</span>
       </button>
       <div
-        className="flex items-center gap-1"
+        className="flex flex-wrap items-center gap-1"
         aria-label={`Page ${page} of ${pageCount}`}
       >
         {pages.map((pageNumber) =>
@@ -103,7 +103,7 @@ function Pagination({ page, pageCount, onPageChange }) {
               aria-label={`Go to page ${pageNumber}`}
               aria-current={pageNumber === page ? "page" : undefined}
               onClick={() => onPageChange(pageNumber)}
-              className={`grid size-9 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none ${
+              className={`grid size-10 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:size-9 ${
                 pageNumber === page
                   ? "bg-forest text-on-forest shadow-sm"
                   : "text-muted hover:bg-page hover:text-deep"
@@ -118,7 +118,7 @@ function Pagination({ page, pageCount, onPageChange }) {
         type="button"
         onClick={() => onPageChange(page + 1)}
         disabled={page >= pageCount}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
       >
         <span className="hidden sm:inline">Next</span>
         <ChevronRight aria-hidden="true" className="size-4" />
@@ -317,7 +317,7 @@ export function SchoolDirectoryPage() {
             <button
               type="button"
               onClick={() => openAddBranch(profileTarget)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none lg:self-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none sm:w-auto lg:self-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add branches
@@ -325,7 +325,7 @@ export function SchoolDirectoryPage() {
           ) : (
             <Link
               to="/onboarding"
-              className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none lg:self-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none sm:w-auto lg:self-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add a school
@@ -377,7 +377,7 @@ export function SchoolDirectoryPage() {
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_18px_50px_-38px_rgba(13,47,34,0.45)]">
-        <div className="border-b border-line p-5 sm:p-6">
+        <div className="border-b border-line p-4 sm:p-6">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <h2 className="text-base font-semibold text-deep">All schools</h2>
@@ -385,16 +385,18 @@ export function SchoolDirectoryPage() {
                 Search by school name, code, administrator, or location.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1fr)_auto_auto] xl:min-w-[42rem]">
-              <InputField
-                id="school-directory-search"
-                label="Search school directory"
-                type="search"
-                icon={Search}
-                className="h-11 bg-page/50"
-                value={search}
-                onChange={(event) => updateSearch(event.target.value)}
-              />
+            <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[36rem] xl:grid-cols-[minmax(14rem,1fr)_auto_auto]">
+              <div className="sm:col-span-2 xl:col-span-1">
+                <InputField
+                  id="school-directory-search"
+                  label="Search school directory"
+                  type="search"
+                  icon={Search}
+                  className="h-11 bg-page/50"
+                  value={search}
+                  onChange={(event) => updateSearch(event.target.value)}
+                />
+              </div>
               <label className="relative">
                 <span className="sr-only">Filter school type</span>
                 <SlidersHorizontal
@@ -405,7 +407,7 @@ export function SchoolDirectoryPage() {
                   id="school-type-filter"
                   value={schoolType}
                   onChange={(event) => updateType(event.target.value)}
-                  className="h-11 w-full appearance-none rounded-xl border border-line bg-white py-0 pr-9 pl-9 text-xs font-semibold text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint sm:w-48"
+                  className="h-11 w-full appearance-none rounded-xl border border-line bg-white py-0 pr-9 pl-9 text-xs font-semibold text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint xl:w-44"
                 >
                   <option value="all">All school types</option>
                   <option value="standalone">Standalone</option>
@@ -422,7 +424,7 @@ export function SchoolDirectoryPage() {
                   id="ownership-type-filter"
                   value={ownershipType}
                   onChange={(event) => updateOwnershipType(event.target.value)}
-                  className="h-11 w-full appearance-none rounded-xl border border-line bg-white py-0 pr-9 pl-9 text-xs font-semibold text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint sm:col-span-2 xl:col-span-1 xl:w-40"
+                  className="h-11 w-full appearance-none rounded-xl border border-line bg-white py-0 pr-9 pl-9 text-xs font-semibold text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint xl:w-40"
                 >
                   <option value="all">All ownership</option>
                   <option value="public">Public</option>
@@ -730,7 +732,7 @@ export function SchoolDirectoryPage() {
                           to={`/school/view?schoolId=${encodeURIComponent(school.id)}`}
                           aria-label={`View ${formatSchoolName(school.schoolName)}`}
                           title="View school"
-                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                          className="grid size-11 place-items-center rounded-xl border border-line bg-white text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
                         >
                           <Eye aria-hidden="true" className="size-4" />
                         </Link>
@@ -738,7 +740,7 @@ export function SchoolDirectoryPage() {
                           to={`/school/profile?schoolId=${encodeURIComponent(school.id)}`}
                           aria-label={`Edit ${formatSchoolName(school.schoolName)}`}
                           title="Edit school"
-                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                          className="grid size-11 place-items-center rounded-xl border border-line bg-white text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
                         >
                           <Pencil aria-hidden="true" className="size-4" />
                         </Link>
@@ -752,7 +754,7 @@ export function SchoolDirectoryPage() {
                               ? "Add branch"
                               : "Activate this school before adding a branch."
                           }
-                          className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                          className="grid size-11 place-items-center rounded-xl border border-line bg-white text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Plus aria-hidden="true" className="size-4" />
                         </button>
@@ -769,7 +771,7 @@ export function SchoolDirectoryPage() {
                                   ? "Deactivate school"
                                   : "Activate school"
                             }
-                            className={`grid size-9 place-items-center rounded-lg transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 ${
+                            className={`grid size-11 place-items-center rounded-xl border border-line bg-white transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 ${
                               school.isActive
                                 ? "text-muted hover:bg-error-soft hover:text-error focus-visible:ring-error"
                                 : "text-muted hover:bg-mint/40 hover:text-forest focus-visible:ring-forest"
@@ -834,7 +836,7 @@ export function SchoolDirectoryPage() {
                   setPageSize(Number(event.target.value));
                   setPage(1);
                 }}
-                className="h-8 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint"
+                className="h-11 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint sm:h-8"
               >
                 {PAGE_SIZE_OPTIONS.map((size) => (
                   <option key={size} value={size}>

@@ -4,7 +4,7 @@ import { formatSchoolName } from '../../lib/formatSchoolName.js';
 
 export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
   return (
-    <div className="flex min-h-[520px] flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="flex min-h-[400px] flex-col items-center justify-center px-4 py-8 text-center sm:min-h-[520px] sm:px-6 sm:py-12">
       <div className="relative mb-6">
         <span className="flex size-20 items-center justify-center rounded-full bg-mint text-success shadow-inner">
           <CheckCircle2 className="size-10" strokeWidth={1.75} />
@@ -17,7 +17,7 @@ export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
       <p className="text-xs font-semibold tracking-[0.18em] text-forest uppercase">
         Onboarding complete
       </p>
-      <h2 className="mt-2 max-w-md text-3xl font-semibold tracking-tight text-deep">
+      <h2 className="mt-2 max-w-md break-words text-2xl font-semibold tracking-tight text-deep sm:text-3xl">
         {formatSchoolName(schoolName) || 'Your school'} is ready
       </h2>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
@@ -41,8 +41,8 @@ export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
                 <p className="font-semibold text-deep">
                   {admin.isPrimary ? 'Primary school admin' : 'Additional school admin'}
                 </p>
-                <p className="mt-1 text-ink">{admin.name}</p>
-                <p className="text-muted">{admin.email}</p>
+                <p className="mt-1 break-words text-ink">{admin.name}</p>
+                <p className="break-all text-muted">{admin.email}</p>
                 <p className="text-muted">{admin.mobile}</p>
               </div>
             ))}
@@ -54,7 +54,7 @@ export function OnboardingSuccess({ schoolName, schoolAdmins, onReset }) {
         type="button"
         onClick={onReset}
         size="lg"
-        className="mt-8"
+        className="mt-8 w-full sm:w-auto"
       >
         <ArrowLeft className="size-4" />
         Return to onboarding overview

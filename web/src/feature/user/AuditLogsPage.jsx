@@ -156,7 +156,7 @@ export function AuditLogsPage() {
 
   return (
     <PageContainer width="wide" className="space-y-5">
-      <header className="relative overflow-hidden rounded-[1.75rem] bg-sidebar px-5 py-4 text-white shadow-xl sm:px-7 sm:py-5">
+      <header className="relative overflow-hidden rounded-[1.75rem] bg-sidebar p-5 text-white shadow-xl sm:px-7 sm:py-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
@@ -174,7 +174,7 @@ export function AuditLogsPage() {
               Review important account and school activity in one timeline.
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 text-xs font-semibold text-white/80">
+          <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 text-xs font-semibold text-white/80">
             <ShieldCheck
               aria-hidden="true"
               className="size-4 text-mint-strong"
@@ -229,7 +229,7 @@ export function AuditLogsPage() {
                     setTo("");
                     setPage(1);
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-forest transition hover:bg-mint/40"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 sm:min-h-9"
                 >
                   <X aria-hidden="true" className="size-3.5" />
                   Clear filters
@@ -243,7 +243,7 @@ export function AuditLogsPage() {
               </span>
             </div>
           </div>
-          <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(18rem,1.5fr)_minmax(12rem,1fr)_minmax(11rem,0.8fr)_minmax(11rem,0.8fr)]">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.5fr)_minmax(11rem,1fr)_minmax(10rem,0.8fr)_minmax(10rem,0.8fr)]">
             <InputField
               label="Search audit logs"
               type="search"
@@ -336,63 +336,99 @@ export function AuditLogsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-line bg-page/70">
-                  {["Activity", "Record", "Performed by", "Date and time"].map(
-                    (heading) => (
-                      <th
-                        key={heading}
-                        scope="col"
-                        className="px-5 py-3.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted"
-                      >
-                        {heading}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/70">
-                {logs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="transition-colors hover:bg-page/50"
-                  >
-                    <td className="px-5 py-4">
-                      <span className="flex items-center gap-2.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint/50 text-forest">
-                          <Activity aria-hidden="true" className="size-4" />
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${actionStyle(log.action)}`}
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[48rem] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-line bg-page/70">
+                    {["Activity", "Record", "Performed by", "Date and time"].map(
+                      (heading) => (
+                        <th
+                          key={heading}
+                          scope="col"
+                          className="px-5 py-3.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted"
                         >
-                          {actionLabel(log.action)}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <p className="text-xs font-semibold text-deep">
-                        {log.entityType}
-                      </p>
-                      <p className="mt-1 max-w-48 truncate text-[11px] text-muted">
-                        {log.entityId ? `Record ${log.entityId}` : "No record ID"}
-                      </p>
-                    </td>
-                    <td className="px-5 py-4 text-xs font-medium text-deep">
-                      {log.actorName || "System"}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock3 aria-hidden="true" className="size-3.5" />
-                        {new Date(log.createdAt).toLocaleString()}
-                      </span>
-                    </td>
+                          {heading}
+                        </th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line/70">
+                  {logs.map((log) => (
+                    <tr
+                      key={log.id}
+                      className="transition-colors hover:bg-page/50"
+                    >
+                      <td className="px-5 py-4">
+                        <span className="flex items-center gap-2.5">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint/50 text-forest">
+                            <Activity aria-hidden="true" className="size-4" />
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${actionStyle(log.action)}`}
+                          >
+                            {actionLabel(log.action)}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <p className="text-xs font-semibold text-deep">
+                          {log.entityType}
+                        </p>
+                        <p className="mt-1 max-w-48 truncate text-[11px] text-muted">
+                          {log.entityId ? `Record ${log.entityId}` : "No record ID"}
+                        </p>
+                      </td>
+                      <td className="px-5 py-4 text-xs font-medium text-deep">
+                        {log.actorName || "System"}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock3 aria-hidden="true" className="size-3.5" />
+                          {new Date(log.createdAt).toLocaleString()}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="divide-y divide-line/70 md:hidden">
+              {logs.map((log) => (
+                <li key={log.id} className="space-y-2.5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-mint/50 text-forest">
+                        <Activity aria-hidden="true" className="size-4" />
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${actionStyle(log.action)}`}
+                      >
+                        {actionLabel(log.action)}
+                      </span>
+                    </span>
+                    <span className="text-xs font-medium text-deep">
+                      {log.actorName || "System"}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-deep">
+                      {log.entityType}
+                    </p>
+                    <p className="mt-0.5 break-all text-[11px] text-muted">
+                      {log.entityId ? `Record ${log.entityId}` : "No record ID"}
+                    </p>
+                  </div>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                    <Clock3 aria-hidden="true" className="size-3.5 shrink-0" />
+                    {new Date(log.createdAt).toLocaleString()}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {data ? (
@@ -411,7 +447,7 @@ export function AuditLogsPage() {
                 Rows per page
                 <select
                   aria-label="Rows per page"
-                  className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-deep outline-none transition hover:border-forest/40 focus:border-forest focus:ring-4 focus:ring-mint/50"
+                  className="h-11 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-deep outline-none transition hover:border-forest/40 focus:border-forest focus:ring-4 focus:ring-mint/50 sm:h-9"
                   value={pageSize}
                   onChange={(event) => {
                     setPageSize(Number(event.target.value));
@@ -426,7 +462,7 @@ export function AuditLogsPage() {
                 </select>
               </label>
             </div>
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
               <span className="text-xs font-semibold text-deep">
                 Page {data.totalPages ? data.page : 1} of{" "}
                 {Math.max(1, data.totalPages)}
@@ -437,7 +473,7 @@ export function AuditLogsPage() {
                   disabled={page <= 1 || logsQuery.isFetching}
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
                   aria-label="Previous page"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
                 >
                   <ChevronLeft aria-hidden="true" className="size-4" />
                   Previous
@@ -453,7 +489,7 @@ export function AuditLogsPage() {
                     )
                   }
                   aria-label="Next page"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep shadow-sm transition hover:bg-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
                 >
                   Next
                   <ChevronRight aria-hidden="true" className="size-4" />

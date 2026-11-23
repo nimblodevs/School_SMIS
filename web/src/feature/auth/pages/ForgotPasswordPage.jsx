@@ -15,12 +15,12 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout>
-      <div className="rounded-[1.75rem] border border-[#dfe8e0] bg-white p-6 shadow-[0_24px_60px_-38px_rgba(13,47,34,0.22)] sm:p-8">
+      <div className="rounded-[1.75rem] border border-[#dfe8e0] bg-white p-5 shadow-[0_24px_60px_-38px_rgba(13,47,34,0.22)] sm:p-8">
         <div className="mb-7 text-center">
           <p className="text-accent text-[11px] font-bold uppercase tracking-[0.2em]">
             Account recovery
           </p>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] text-deep sm:text-[2.2rem]">
+          <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.04em] text-deep sm:text-[2.2rem]">
             Reset your password.
           </h1>
           <p className="mt-3 text-sm leading-6 text-[#66756b]">
@@ -87,14 +87,14 @@ export function ForgotPasswordPage() {
       >
         <Link
           to="/auth/login"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:min-h-8 sm:px-1"
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
           Back to sign in
         </Link>
         <Link
           to="/auth/verify-otp?purpose=password_reset"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:min-h-8 sm:px-1"
         >
           <KeyRound aria-hidden="true" className="size-4 shrink-0" />I have a
           reset code

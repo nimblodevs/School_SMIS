@@ -75,7 +75,7 @@ const libraryQueryKeys = {
 };
 
 const selectClass =
-  "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint";
+  "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint sm:h-10";
 const textareaClass =
   "w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint";
 
@@ -102,9 +102,22 @@ function addDaysIso(isoDate, days) {
 }
 
 function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl" }) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -113,13 +126,13 @@ function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl
         role="dialog"
         aria-modal="true"
         className={cn(
-          "my-auto w-full rounded-3xl border border-line bg-surface p-5 shadow-2xl sm:p-7",
+          "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:my-auto sm:rounded-3xl",
           maxWidth,
         )}
       >
-        <div className="mb-5 flex items-start justify-between gap-4 border-b border-line-soft pb-4">
-          <div>
-            <h2 className="text-lg font-semibold text-deep">{title}</h2>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line-soft px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+          <div className="min-w-0">
+            <h2 className="break-words text-lg font-semibold text-deep">{title}</h2>
             {subtitle ? (
               <p className="mt-1 text-xs leading-5 text-muted">{subtitle}</p>
             ) : null}
@@ -128,12 +141,14 @@ function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="grid size-9 shrink-0 place-items-center rounded-xl border border-line text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:size-9"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-7 sm:pb-7">
+          {children}
+        </div>
       </section>
     </div>
   );
@@ -311,7 +326,7 @@ function BookFormModal({
             onChange={setField("publisher")}
             maxLength={140}
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
             <InputField
               label="Year"
               type="number"
@@ -336,7 +351,7 @@ function BookFormModal({
             onChange={setField("dailyFineAmount")}
           />
           {!book ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <InputField
                 label="Initial copies"
                 type="number"
@@ -365,18 +380,18 @@ function BookFormModal({
             onChange={setField("description")}
           />
         </label>
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-10 whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving || !values.title.trim() || !values.author.trim()}
-            className="min-h-10 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:w-auto"
           >
             {isSaving ? "Saving…" : book ? "Save changes" : "Add to catalog"}
           </button>
@@ -459,7 +474,7 @@ function BookCopiesModal({
                 addCopiesMutation.mutate();
               }}
             >
-              <div className="w-28">
+              <div className="w-full min-[380px]:w-28">
                 <InputField
                   label="Add copies"
                   type="number"
@@ -469,7 +484,7 @@ function BookCopiesModal({
                   onChange={(event) => setAddCount(event.target.value)}
                 />
               </div>
-              <div className="w-36">
+              <div className="w-full min-[380px]:w-36">
                 <InputField
                   label="Accession prefix"
                   value={addPrefix}
@@ -480,7 +495,7 @@ function BookCopiesModal({
               <button
                 type="submit"
                 disabled={addCopiesMutation.isPending}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50"
+                className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50 min-[380px]:w-auto sm:h-10"
               >
                 <Plus aria-hidden="true" className="size-3.5" />
                 {addCopiesMutation.isPending ? "Adding…" : "Add copies"}
@@ -488,13 +503,13 @@ function BookCopiesModal({
             </form>
           ) : null}
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-line-soft">
+          <div className="divide-y divide-line-soft">
             {copies.map((copy) => (
               <div
                 key={copy.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-mono text-xs font-semibold text-deep tabular-nums">
                     {copy.accessionNumber}
                   </p>
@@ -506,12 +521,12 @@ function BookCopiesModal({
                 </div>
 
                 {canManage ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                     {copy.status === "AVAILABLE" ? (
                       <button
                         type="button"
                         onClick={() => onQuickIssue(book, copy)}
-                        className="inline-flex min-h-8 items-center whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60"
+                        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60 sm:min-h-8"
                       >
                         Issue copy
                       </button>
@@ -527,7 +542,7 @@ function BookCopiesModal({
                             status: event.target.value,
                           })
                         }
-                        className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-deep outline-none focus:border-forest"
+                        className="h-11 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-deep outline-none focus:border-forest sm:h-8"
                       >
                         <option value="AVAILABLE">Available</option>
                         <option value="RESERVED">Reserved</option>
@@ -710,11 +725,11 @@ function IssueBookModal({
           maxLength={300}
         />
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-10 whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
           >
             Cancel
           </button>
@@ -723,7 +738,7 @@ function IssueBookModal({
             disabled={
               issueMutation.isPending || !bookId || !borrowerId || !dueDate
             }
-            className="min-h-10 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:w-auto"
           >
             {issueMutation.isPending ? "Issuing…" : "Confirm checkout"}
           </button>
@@ -809,7 +824,7 @@ function ReturnLoanModal({ loan, schoolId, onClose }) {
         />
 
         {Number(fineAmountOverride || 0) > 0 ? (
-          <label className="flex items-center gap-2.5 text-xs font-medium text-deep">
+          <label className="flex min-h-10 items-center gap-2.5 text-xs font-medium text-deep">
             <input
               type="checkbox"
               checked={finePaid}
@@ -827,18 +842,18 @@ function ReturnLoanModal({ loan, schoolId, onClose }) {
           maxLength={300}
         />
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-10 whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={returnMutation.isPending}
-            className="min-h-10 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50 sm:min-h-10 sm:w-auto"
           >
             {returnMutation.isPending ? "Saving…" : "Complete return"}
           </button>
@@ -885,18 +900,18 @@ function RenewLoanModal({ loan, schoolId, todayIso, onClose }) {
           onChange={(nextDate) => setDueDate(nextDate)}
           required
         />
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-10 whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={renewMutation.isPending || !dueDate}
-            className="min-h-10 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50"
+            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50 sm:min-h-10 sm:w-auto"
           >
             {renewMutation.isPending ? "Renewing…" : "Save new due date"}
           </button>
@@ -1211,11 +1226,11 @@ export function LibraryPage() {
             </p>
           </div>
           {canManageLibrary ? (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={() => setIssueContext({ book: null, copy: null })}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none"
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:min-h-10 sm:w-auto"
               >
                 <UserCheck aria-hidden="true" className="size-4" />
                 Issue book
@@ -1226,7 +1241,7 @@ export function LibraryPage() {
                   setEditingBook(null);
                   setIsBookModalOpen(true);
                 }}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none"
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:min-h-10 sm:w-auto"
               >
                 <BookPlus aria-hidden="true" className="size-4" />
                 Add book
@@ -1241,7 +1256,7 @@ export function LibraryPage() {
       ) : (
         <section
           aria-label="Library overview metrics"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4"
         >
           <article className="rounded-2xl border border-line bg-surface p-5">
             <div className="flex items-start justify-between gap-3">
@@ -1337,7 +1352,7 @@ export function LibraryPage() {
         <div
           role="tablist"
           aria-label="Library workspace sections"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-soft p-1 border border-line-soft"
+          className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-line-soft bg-soft p-1 sm:inline-flex sm:w-auto sm:flex-wrap"
         >
           {[
             { id: "catalog", label: "Book catalog", icon: BookOpen },
@@ -1360,7 +1375,7 @@ export function LibraryPage() {
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none",
+                  "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-9",
                   active
                     ? "bg-surface text-deep shadow-xs"
                     : "text-muted hover:text-deep",
@@ -1378,7 +1393,7 @@ export function LibraryPage() {
           onClick={() =>
             void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all })
           }
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft sm:min-h-9"
         >
           <RefreshCw
             aria-hidden="true"
@@ -1422,9 +1437,9 @@ export function LibraryPage() {
                     setBookSearch(event.target.value);
                     setBookPage(1);
                   }}
-                  className="h-11 w-full rounded-xl border border-line bg-surface pr-20 pl-10 text-sm text-deep outline-none transition placeholder:text-muted/75 hover:border-mint-strong focus:border-forest focus:ring-4 focus:ring-mint"
+                  className="h-11 w-full rounded-xl border border-line bg-surface pr-12 pl-10 text-sm text-deep outline-none transition placeholder:text-muted/75 hover:border-mint-strong focus:border-forest focus:ring-4 focus:ring-mint sm:pr-20"
                 />
-                <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
+                <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1.5 sm:right-2.5">
                   {bookSearch ? (
                     <button
                       type="button"
@@ -1435,7 +1450,7 @@ export function LibraryPage() {
                         setBookPage(1);
                         catalogSearchInputRef.current?.focus();
                       }}
-                      className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                      className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:size-7"
                     >
                       <X aria-hidden="true" className="size-3.5" />
                     </button>
@@ -1453,7 +1468,7 @@ export function LibraryPage() {
               <div
                 role="group"
                 aria-label="Search field scope"
-                className="inline-flex shrink-0 flex-wrap items-center gap-1 rounded-xl bg-soft p-1"
+                className="inline-flex w-full shrink-0 flex-wrap items-center gap-1 rounded-xl bg-soft p-1 sm:w-auto"
               >
                 {[
                   { id: "all", label: "All fields" },
@@ -1470,7 +1485,7 @@ export function LibraryPage() {
                       setBookPage(1);
                     }}
                     className={cn(
-                      "min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none",
+                      "min-h-10 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-9 sm:flex-initial",
                       bookSearchBy === scope.id
                         ? "bg-surface text-deep shadow-xs"
                         : "text-muted hover:text-deep",
@@ -1547,7 +1562,7 @@ export function LibraryPage() {
               <div
                 role="group"
                 aria-label="Filter by availability"
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-soft p-1"
+                className="inline-flex w-full shrink-0 flex-wrap items-center gap-1 rounded-xl bg-soft p-1 lg:w-auto"
               >
                 {[
                   { id: "all", label: "All books" },
@@ -1563,7 +1578,7 @@ export function LibraryPage() {
                       setBookPage(1);
                     }}
                     className={cn(
-                      "min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none",
+                      "min-h-10 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-8 lg:flex-initial",
                       bookAvailability === opt.id
                         ? "bg-surface text-deep shadow-xs"
                         : "text-muted hover:text-deep",
@@ -1582,11 +1597,12 @@ export function LibraryPage() {
                 ) : (
                   <>
                     <span className="font-semibold text-deep">
-                      {numberFormatter.format(bookPagination?.total ?? books.length)}
-                    </span>{" "}
-                    {(bookPagination?.total ?? books.length) === 1
-                      ? "matching title"
-                      : "matching titles"}
+                      {`${numberFormatter.format(bookPagination?.total ?? books.length)} ${
+                        (bookPagination?.total ?? books.length) === 1
+                          ? "matching title"
+                          : "matching titles"
+                      }`}
+                    </span>
                     {debouncedBookSearch.trim() ? (
                       <>
                         {" "}
@@ -1616,7 +1632,7 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={resetCatalogFilters}
-                  className="inline-flex min-h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-7 sm:px-2"
                 >
                   <RotateCcw aria-hidden="true" className="size-3" />
                   Clear filters
@@ -1630,7 +1646,7 @@ export function LibraryPage() {
           ) : booksQuery.isError ? (
             <div
               role="alert"
-              className="flex items-center justify-between gap-4 rounded-xl border border-error-border bg-error-soft p-4"
+              className="flex flex-col items-start justify-between gap-4 rounded-xl border border-error-border bg-error-soft p-4 sm:flex-row sm:items-center"
             >
               <div className="flex items-center gap-3 text-sm text-error">
                 <AlertCircle aria-hidden="true" className="size-5 shrink-0" />
@@ -1641,7 +1657,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={() => void booksQuery.refetch()}
-                className="min-h-9 whitespace-nowrap rounded-xl border border-error-border bg-surface px-3.5 text-xs font-semibold text-error hover:bg-soft"
+                className="min-h-11 w-full whitespace-nowrap rounded-xl border border-error-border bg-surface px-3.5 text-xs font-semibold text-error hover:bg-soft sm:min-h-9 sm:w-auto"
               >
                 Retry
               </button>
@@ -1657,12 +1673,12 @@ export function LibraryPage() {
                   or without hyphens, or reset active filters.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {hasActiveCatalogFilters ? (
                   <button
                     type="button"
                     onClick={resetCatalogFilters}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-xs font-semibold text-deep hover:bg-soft"
+                    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-xs font-semibold text-deep hover:bg-soft sm:min-h-10 sm:w-auto"
                   >
                     <RotateCcw aria-hidden="true" className="size-3.5" />
                     Reset search &amp; filters
@@ -1675,7 +1691,7 @@ export function LibraryPage() {
                       setEditingBook(null);
                       setIsBookModalOpen(true);
                     }}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark"
+                    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark sm:min-h-10 sm:w-auto"
                   >
                     <BookPlus aria-hidden="true" className="size-4" />
                     Add book
@@ -1685,9 +1701,9 @@ export function LibraryPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-                  <thead>
+              <div className="md:overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm md:min-w-[680px]">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b border-line-soft text-xs font-semibold text-muted">
                       <th className="py-2.5 pr-4">Title &amp; details</th>
                       <th className="py-2.5 px-4">Category</th>
@@ -1700,10 +1716,10 @@ export function LibraryPage() {
                     {books.map((book) => (
                       <tr
                         key={book.id}
-                        className="transition-colors hover:bg-soft/70"
+                        className="grid gap-3 py-4 transition-colors hover:bg-soft/70 md:table-row md:py-0"
                       >
-                        <td className="py-3.5 pr-4 align-middle">
-                          <p className="font-semibold text-deep">{book.title}</p>
+                        <td className="block min-w-0 align-middle md:table-cell md:py-3.5 md:pr-4">
+                          <p className="break-words font-semibold text-deep">{book.title}</p>
                           <p className="mt-0.5 text-xs text-muted">
                             <span>{book.author}</span>
                             {book.isbn ? (
@@ -1722,13 +1738,16 @@ export function LibraryPage() {
                             ) : null}
                           </p>
                         </td>
-                        <td className="py-3.5 px-4 align-middle text-xs text-muted">
+                        <td className="block align-middle text-xs text-muted md:table-cell md:px-4 md:py-3.5">
+                          <span className="mr-1.5 font-semibold text-muted/80 md:hidden">Category:</span>
                           {book.categoryName || book.subjectArea || "General"}
                         </td>
-                        <td className="py-3.5 px-4 align-middle text-xs font-medium text-deep">
+                        <td className="block align-middle text-xs font-medium text-deep md:table-cell md:px-4 md:py-3.5">
+                          <span className="mr-1.5 font-semibold text-muted md:hidden">Shelf:</span>
                           {book.shelfLocation || "—"}
                         </td>
-                        <td className="py-3.5 px-4 align-middle text-right tabular-nums">
+                        <td className="block align-middle tabular-nums md:table-cell md:px-4 md:py-3.5 md:text-right">
+                          <span className="mr-1.5 text-xs font-semibold text-muted md:hidden">Available:</span>
                           <span
                             className={cn(
                               "font-semibold",
@@ -1744,12 +1763,12 @@ export function LibraryPage() {
                             / {book.totalCopies}
                           </span>
                         </td>
-                        <td className="py-3.5 pl-4 align-middle text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                        <td className="block align-middle md:table-cell md:py-3.5 md:pl-4 md:text-right">
+                          <div className="flex flex-wrap items-center gap-2 md:inline-flex md:justify-end md:gap-1.5">
                             <button
                               type="button"
                               onClick={() => setInspectingBookId(book.id)}
-                              className="min-h-8 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-deep transition-colors hover:bg-soft"
+                              className="min-h-11 flex-1 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-deep transition-colors hover:bg-soft md:min-h-8 md:flex-initial md:px-2.5"
                             >
                               Copies
                             </button>
@@ -1761,7 +1780,7 @@ export function LibraryPage() {
                                   onClick={() =>
                                     setIssueContext({ book, copy: null })
                                   }
-                                  className="min-h-8 whitespace-nowrap rounded-lg bg-mint px-2.5 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60 disabled:cursor-not-allowed disabled:opacity-45"
+                                  className="min-h-11 flex-1 whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-8 md:flex-initial md:px-2.5"
                                 >
                                   Issue
                                 </button>
@@ -1772,7 +1791,7 @@ export function LibraryPage() {
                                     setEditingBook(book);
                                     setIsBookModalOpen(true);
                                   }}
-                                  className="grid size-8 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-soft hover:text-deep"
+                                  className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-soft hover:text-deep md:size-8"
                                 >
                                   <Pencil aria-hidden="true" className="size-3.5" />
                                 </button>
@@ -1787,7 +1806,7 @@ export function LibraryPage() {
               </div>
 
               {bookPagination && bookPagination.totalPages > 1 ? (
-                <div className="flex items-center justify-between border-t border-line-soft pt-4 text-xs text-muted tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4 text-xs text-muted tabular-nums">
                   <span>
                     Page {bookPagination.page} of {bookPagination.totalPages} ·{" "}
                     {numberFormatter.format(bookPagination.total)} titles
@@ -1797,7 +1816,7 @@ export function LibraryPage() {
                       type="button"
                       disabled={bookPage <= 1}
                       onClick={() => setBookPage((p) => Math.max(1, p - 1))}
-                      className="grid size-8 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45"
+                      className="grid size-11 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45 sm:size-8"
                     >
                       <ChevronLeft aria-hidden="true" className="size-4" />
                     </button>
@@ -1805,7 +1824,7 @@ export function LibraryPage() {
                       type="button"
                       disabled={bookPage >= bookPagination.totalPages}
                       onClick={() => setBookPage((p) => p + 1)}
-                      className="grid size-8 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45"
+                      className="grid size-11 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45 sm:size-8"
                     >
                       <ChevronRight aria-hidden="true" className="size-4" />
                     </button>
@@ -1852,7 +1871,7 @@ export function LibraryPage() {
             <div
               role="group"
               aria-label="Filter loans by status"
-              className="inline-flex flex-wrap shrink-0 items-center gap-1 rounded-xl bg-soft p-1"
+              className="inline-flex w-full shrink-0 flex-wrap items-center gap-1 rounded-xl bg-soft p-1 lg:w-auto"
             >
               {[
                 { id: "ACTIVE", label: "Active" },
@@ -1870,7 +1889,7 @@ export function LibraryPage() {
                     setLoanPage(1);
                   }}
                   className={cn(
-                    "min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    "min-h-10 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-8 lg:flex-initial",
                     loanStatus === opt.id
                       ? "bg-surface text-deep shadow-xs"
                       : "text-muted hover:text-deep",
@@ -1887,7 +1906,7 @@ export function LibraryPage() {
           ) : loansQuery.isError ? (
             <div
               role="alert"
-              className="flex items-center justify-between gap-4 rounded-xl border border-error-border bg-error-soft p-4"
+              className="flex flex-col items-start justify-between gap-4 rounded-xl border border-error-border bg-error-soft p-4 sm:flex-row sm:items-center"
             >
               <span className="text-sm text-error">
                 {loansQuery.error?.message || "Unable to load circulation records."}
@@ -1895,7 +1914,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={() => void loansQuery.refetch()}
-                className="min-h-9 rounded-xl border border-error-border bg-surface px-3.5 text-xs font-semibold text-error"
+                className="min-h-11 w-full rounded-xl border border-error-border bg-surface px-3.5 text-xs font-semibold text-error sm:min-h-9 sm:w-auto"
               >
                 Retry
               </button>
@@ -1915,7 +1934,7 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => setIssueContext({ book: null, copy: null })}
-                  className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark sm:min-h-10 sm:w-auto"
                 >
                   <UserCheck aria-hidden="true" className="size-4" />
                   Issue a book
@@ -1924,9 +1943,9 @@ export function LibraryPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[740px] border-collapse text-left text-sm">
-                  <thead>
+              <div className="md:overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm md:min-w-[740px]">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b border-line-soft text-xs font-semibold text-muted">
                       <th className="py-2.5 pr-4">Book &amp; copy</th>
                       <th className="py-2.5 px-4">Borrower</th>
@@ -1949,10 +1968,10 @@ export function LibraryPage() {
                       return (
                         <tr
                           key={loan.id}
-                          className="transition-colors hover:bg-soft/70"
+                          className="grid gap-3 py-4 transition-colors hover:bg-soft/70 md:table-row md:py-0"
                         >
-                          <td className="py-3.5 pr-4 align-middle">
-                            <p className="font-semibold text-deep">
+                          <td className="block min-w-0 align-middle md:table-cell md:py-3.5 md:pr-4">
+                            <p className="break-words font-semibold text-deep">
                               {loan.bookTitle}
                             </p>
                             <p className="mt-0.5 text-xs text-muted">
@@ -1963,7 +1982,7 @@ export function LibraryPage() {
                               <span>{loan.bookAuthor}</span>
                             </p>
                           </td>
-                          <td className="py-3.5 px-4 align-middle">
+                          <td className="block align-middle md:table-cell md:px-4 md:py-3.5">
                             <p className="font-medium text-deep">
                               {loan.borrowerName}
                             </p>
@@ -1972,10 +1991,12 @@ export function LibraryPage() {
                               {loan.borrowerIdentifier}
                             </p>
                           </td>
-                          <td className="py-3.5 px-4 align-middle text-xs tabular-nums text-deep">
+                          <td className="block align-middle text-xs tabular-nums text-deep md:table-cell md:px-4 md:py-3.5">
+                            <span className="mr-1.5 font-semibold text-muted md:hidden">Due:</span>
                             {formatDate(loan.dueDate)}
                           </td>
-                          <td className="py-3.5 px-4 align-middle text-xs font-semibold">
+                          <td className="block align-middle text-xs font-semibold md:table-cell md:px-4 md:py-3.5">
+                            <span className="mr-1.5 font-semibold text-muted md:hidden">Status:</span>
                             {loan.status === "OVERDUE" ? (
                               <span className="text-error tabular-nums">
                                 Overdue ({loan.daysOverdue}d)
@@ -1988,7 +2009,8 @@ export function LibraryPage() {
                               <span className="text-muted">Returned</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 align-middle text-right text-xs tabular-nums">
+                          <td className="block align-middle text-xs tabular-nums md:table-cell md:px-4 md:py-3.5 md:text-right">
+                            <span className="mr-1.5 font-semibold text-muted md:hidden">Fine:</span>
                             {fineValue > 0 ? (
                               <span
                                 className={
@@ -2003,14 +2025,14 @@ export function LibraryPage() {
                             )}
                           </td>
                           {canManageLibrary ? (
-                            <td className="py-3.5 pl-4 align-middle text-right">
-                              <div className="inline-flex items-center justify-end gap-1.5">
+                            <td className="block align-middle md:table-cell md:py-3.5 md:pl-4 md:text-right">
+                              <div className="flex flex-wrap items-center gap-2 md:inline-flex md:justify-end md:gap-1.5">
                                 {isOpen ? (
                                   <>
                                     <button
                                       type="button"
                                       onClick={() => setRenewingLoan(loan)}
-                                      className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-deep hover:bg-soft"
+                                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-soft md:min-h-8 md:flex-initial md:px-2.5"
                                     >
                                       <RotateCcw
                                         aria-hidden="true"
@@ -2021,7 +2043,7 @@ export function LibraryPage() {
                                     <button
                                       type="button"
                                       onClick={() => setReturningLoan(loan)}
-                                      className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg bg-forest px-2.5 text-xs font-semibold text-on-forest hover:bg-forest-dark"
+                                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-forest px-3 text-xs font-semibold text-on-forest hover:bg-forest-dark md:min-h-8 md:flex-initial md:px-2.5"
                                     >
                                       <Check aria-hidden="true" className="size-3" />
                                       Return
@@ -2034,7 +2056,7 @@ export function LibraryPage() {
                                     onClick={() =>
                                       markFinePaidMutation.mutate(loan.id)
                                     }
-                                    className="min-h-8 whitespace-nowrap rounded-lg bg-mint px-2.5 text-xs font-semibold text-forest hover:bg-mint-strong/60"
+                                    className="min-h-11 w-full whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest hover:bg-mint-strong/60 md:min-h-8 md:w-auto md:px-2.5"
                                   >
                                     Mark fine paid
                                   </button>
@@ -2054,7 +2076,7 @@ export function LibraryPage() {
               </div>
 
               {loanPagination && loanPagination.totalPages > 1 ? (
-                <div className="flex items-center justify-between border-t border-line-soft pt-4 text-xs text-muted tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4 text-xs text-muted tabular-nums">
                   <span>
                     Page {loanPagination.page} of {loanPagination.totalPages} ·{" "}
                     {numberFormatter.format(loanPagination.total)} loans
@@ -2064,7 +2086,7 @@ export function LibraryPage() {
                       type="button"
                       disabled={loanPage <= 1}
                       onClick={() => setLoanPage((p) => Math.max(1, p - 1))}
-                      className="grid size-8 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45"
+                      className="grid size-11 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45 sm:size-8"
                     >
                       <ChevronLeft aria-hidden="true" className="size-4" />
                     </button>
@@ -2072,7 +2094,7 @@ export function LibraryPage() {
                       type="button"
                       disabled={loanPage >= loanPagination.totalPages}
                       onClick={() => setLoanPage((p) => p + 1)}
-                      className="grid size-8 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45"
+                      className="grid size-11 place-items-center rounded-lg border border-line text-deep hover:bg-soft disabled:opacity-45 sm:size-8"
                     >
                       <ChevronRight aria-hidden="true" className="size-4" />
                     </button>
@@ -2132,7 +2154,7 @@ export function LibraryPage() {
                 createCategoryMutation.isPending ||
                 newCategoryName.trim().length < 2
               }
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:opacity-50 sm:min-h-10"
             >
               <FolderPlus aria-hidden="true" className="size-4" />
               {createCategoryMutation.isPending
@@ -2162,7 +2184,7 @@ export function LibraryPage() {
                 {categories.map((cat) => (
                   <li
                     key={cat.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                    className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-deep">
@@ -2188,7 +2210,7 @@ export function LibraryPage() {
                           isActive: !cat.isActive,
                         })
                       }
-                      className="min-h-8 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-soft"
+                      className="min-h-11 w-full shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-soft sm:min-h-8 sm:w-auto"
                     >
                       {cat.isActive ? "Archive" : "Restore"}
                     </button>

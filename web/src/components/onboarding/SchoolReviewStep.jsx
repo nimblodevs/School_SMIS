@@ -4,9 +4,9 @@ import { formatSchoolName } from '../../lib/formatSchoolName.js';
 
 function ReviewRow({ label, value }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[140px_1fr] sm:gap-4">
+    <div className="grid min-w-0 gap-1 sm:grid-cols-[140px_1fr] sm:gap-4">
       <dt className="text-xs font-semibold tracking-wide text-muted uppercase">{label}</dt>
-      <dd className="text-sm leading-relaxed text-ink whitespace-pre-wrap">
+      <dd className="min-w-0 break-words text-sm leading-relaxed text-ink whitespace-pre-wrap">
         {value?.toString().trim() ? value : <span className="text-muted">Not provided</span>}
       </dd>
     </div>
@@ -15,10 +15,10 @@ function ReviewRow({ label, value }) {
 
 function ReviewSection({ title, icon: Icon, onEdit, children }) {
   return (
-    <section className="rounded-2xl border border-line bg-page/70 p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-mint text-forest">
+    <section className="rounded-2xl border border-line bg-page/70 p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-mint text-forest">
             <Icon className="size-4" />
           </span>
           <h3 className="text-sm font-semibold text-deep">{title}</h3>
@@ -28,6 +28,7 @@ function ReviewSection({ title, icon: Icon, onEdit, children }) {
           variant="ghost"
           size="sm"
           onClick={onEdit}
+          className="min-h-10 sm:min-h-0"
         >
           <Pencil className="size-3.5" />
           Edit

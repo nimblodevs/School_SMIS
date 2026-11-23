@@ -177,15 +177,15 @@ export function SchoolOnboardingPage() {
       <div className="w-full max-w-4xl">
         <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_18px_50px_-28px_rgba(13,47,34,0.35)]">
           <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <div className="border-b border-line px-5 py-6 sm:px-8">
+            <div className="border-b border-line px-4 py-5 sm:px-8 sm:py-6">
               <ProgressIndicator currentStep={step} totalSteps={STEPS.length} />
-              <h2 className="mt-5 text-2xl font-semibold tracking-tight text-deep">
+              <h2 className="mt-5 text-xl font-semibold tracking-tight text-deep sm:text-2xl">
                 {current.title}
               </h2>
               <p className="mt-1 text-sm text-muted">{current.description}</p>
             </div>
 
-            <div className="px-5 py-6 sm:px-8">
+            <div className="px-4 py-5 sm:px-8 sm:py-6">
               {step === 0 ? (
                 <SchoolInformationStep
                   register={register}
@@ -249,19 +249,20 @@ export function SchoolOnboardingPage() {
               ) : null}
             </div>
 
-            <div className="flex flex-col-reverse gap-3 border-t border-line px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex flex-col-reverse gap-3 border-t border-line px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
               <Button
                 type="button"
                 variant="outline"
                 onClick={goBack}
                 disabled={step === 0 || submitting}
+                className="w-full sm:w-auto"
               >
                 <ArrowLeft className="size-4" />
                 Back
               </Button>
 
               {step < STEPS.length - 1 ? (
-                <Button type="button" onClick={goNext}>
+                <Button type="button" onClick={goNext} className="w-full sm:w-auto">
                   Continue
                   <ArrowRight className="size-4" />
                 </Button>
@@ -269,7 +270,7 @@ export function SchoolOnboardingPage() {
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="disabled:cursor-wait disabled:opacity-80"
+                  className="w-full disabled:cursor-wait disabled:opacity-80 sm:w-auto"
                 >
                   {submitting ? (
                     <>

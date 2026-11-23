@@ -161,7 +161,7 @@ export function RecentActivities({
     <section
       aria-label="Recent activities"
       className={cn(
-        "rounded-2xl border border-line bg-surface p-5 sm:p-6",
+        "rounded-2xl border border-line bg-surface p-4 sm:p-6",
         className,
       )}
     >
@@ -186,13 +186,13 @@ export function RecentActivities({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
             {onRefresh && hasSchool ? (
               <button
                 type="button"
                 onClick={handleRefresh}
                 disabled={isRefreshing || isLoading}
-                className="inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-9"
               >
                 <RefreshCw
                   aria-hidden="true"
@@ -204,7 +204,7 @@ export function RecentActivities({
             {hasSchool ? (
               <Link
                 to="/audit-logs"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-forest transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-forest transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-9"
               >
                 Full audit log
                 <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -217,7 +217,7 @@ export function RecentActivities({
           <div
             role="group"
             aria-label="Filter recent activities by category"
-            className="inline-flex max-w-full flex-wrap items-center gap-1 self-start rounded-xl bg-soft p-1"
+            className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-soft p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:self-start"
           >
             {CATEGORY_TABS.map((tab) => {
               const isActive = category === tab.id;
@@ -228,7 +228,7 @@ export function RecentActivities({
                   aria-pressed={isActive}
                   onClick={() => onCategoryChange(tab.id)}
                   className={cn(
-                    "min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none",
+                    "min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-8",
                     isActive
                       ? "bg-surface text-deep shadow-xs"
                       : "text-muted hover:text-deep",
@@ -342,11 +342,11 @@ export function RecentActivities({
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <p className="truncate text-sm font-semibold text-deep">
+                        <p className="line-clamp-2 text-sm font-semibold text-deep sm:truncate">
                           {activity.title}
                         </p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-muted">
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted sm:truncate">
                         {activity.description}
                       </p>
                       <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
@@ -371,7 +371,7 @@ export function RecentActivities({
                       <Link
                         to={activity.href}
                         aria-label={`Open ${activity.categoryLabel} for ${activity.title}`}
-                        className="inline-flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                        className="inline-flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:size-8"
                       >
                         <ArrowRight aria-hidden="true" className="size-3.5" />
                       </Link>

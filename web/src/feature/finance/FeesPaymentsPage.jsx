@@ -80,7 +80,7 @@ function SummaryCard({ title, value, hint, icon: Icon, tone = "mint" }) {
 
 function FeesHeader({ active }) {
   const tabClass = ({ isActive }) =>
-    `inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong ${
+    `inline-flex flex-1 justify-center sm:flex-initial min-h-11 sm:min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong ${
       isActive
         ? "bg-forest text-on-forest shadow-sm"
         : "text-muted hover:bg-soft hover:text-deep"
@@ -103,7 +103,7 @@ function FeesHeader({ active }) {
       </div>
       <nav
         aria-label="Fees sections"
-        className="inline-flex w-fit items-center gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-sm"
+        className="flex w-full items-center gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-sm sm:inline-flex sm:w-fit"
       >
         <NavLink to="/fees" end className={tabClass}>
           <FileText aria-hidden="true" className="size-4" />
@@ -150,6 +150,7 @@ function Pagination({ page, totalPages, total, onPageChange }) {
         <Button
           variant="outline"
           size="sm"
+          className="min-h-11 flex-1 sm:min-h-9 sm:flex-initial"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
@@ -159,6 +160,7 @@ function Pagination({ page, totalPages, total, onPageChange }) {
         <Button
           variant="outline"
           size="sm"
+          className="min-h-11 flex-1 sm:min-h-9 sm:flex-initial"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >
@@ -293,14 +295,14 @@ function PaymentMethodDialog({ invoice, onClose }) {
   }, [currentStkStatus, invoice.invoiceNumber, queryClient]);
 
   const completedPaymentView = completedPayment ? (
-    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-complete-title"
-        className="fees-no-print w-full max-w-md rounded-3xl border border-line bg-surface p-6 text-center shadow-2xl sm:p-8"
+        className="fees-no-print flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 text-center shadow-2xl sm:rounded-3xl sm:p-8"
       >
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-mint text-forest">
+        <span className="mx-auto grid size-14 shrink-0 place-items-center rounded-2xl bg-mint text-forest">
           <Check aria-hidden="true" className="size-7" />
         </span>
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-forest">
@@ -316,7 +318,7 @@ function PaymentMethodDialog({ invoice, onClose }) {
           {formatCurrency(completedPayment.amount)} received for{" "}
           {completedPayment.invoiceNumber || invoice.invoiceNumber}.
         </p>
-        <div className="mt-6 grid grid-cols-2 gap-3 text-left">
+        <div className="mt-6 grid grid-cols-1 gap-3 text-left min-[360px]:grid-cols-2">
           <div className="rounded-2xl bg-soft p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
               Invoice
@@ -335,10 +337,17 @@ function PaymentMethodDialog({ invoice, onClose }) {
           </div>
         </div>
         <div className="mt-7 flex flex-col-reverse justify-center gap-2 sm:flex-row">
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            variant="outline"
+            className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+            onClick={onClose}
+          >
             Done
           </Button>
-          <Button onClick={() => window.print()}>
+          <Button
+            className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+            onClick={() => window.print()}
+          >
             <Printer aria-hidden="true" className="size-4" />
             Print invoice
           </Button>
@@ -350,6 +359,11 @@ function PaymentMethodDialog({ invoice, onClose }) {
 
   useEffect(() => {
     closeRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, []);
 
   useEffect(() => {
@@ -430,7 +444,7 @@ function PaymentMethodDialog({ invoice, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeDialog();
       }}
@@ -440,14 +454,14 @@ function PaymentMethodDialog({ invoice, onClose }) {
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-lg rounded-3xl border border-line bg-surface p-5 shadow-2xl sm:p-7"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
               Invoice {invoice.invoiceNumber}
             </p>
-            <h2 id={titleId} className="mt-2 text-xl font-semibold text-deep">
+            <h2 id={titleId} className="mt-2 break-words text-xl font-semibold text-deep">
               {method === "MPESA" ? "Pay with M-Pesa" : "Record a payment"}
             </h2>
             <p id={descriptionId} className="mt-1 text-sm text-muted">
@@ -460,14 +474,14 @@ function PaymentMethodDialog({ invoice, onClose }) {
             aria-label="Close payment methods"
             onClick={closeDialog}
             disabled={isPaymentPending || isStkPending}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-soft hover:text-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-soft hover:text-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong sm:size-9"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
 
-        <form onSubmit={submitPayment}>
-          <div className="mt-6 space-y-3">
+        <form onSubmit={submitPayment} className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-5 sm:px-7 sm:pb-7">
+          <div className="space-y-3">
             {methods.map(({ id, title, detail, icon: Icon }) => {
               const selected = method === id;
               return (
@@ -649,10 +663,11 @@ function PaymentMethodDialog({ invoice, onClose }) {
                     "Payment could not be recorded."}
                 </p>
               )}
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
+              className="min-h-11 w-full sm:min-h-10 sm:w-auto"
               onClick={closeDialog}
               disabled={isPaymentPending || isStkPending}
             >
@@ -660,6 +675,7 @@ function PaymentMethodDialog({ invoice, onClose }) {
             </Button>
             <Button
               type="submit"
+              className="min-h-11 w-full sm:min-h-10 sm:w-auto"
               disabled={
                 isPaymentPending || isStkPending || isStkReconciliationRequired
               }
@@ -839,7 +855,7 @@ export function FeesPaymentsPage() {
           {summaryQuery.error?.message || "Fee summary could not be loaded."}
         </p>
       ) : null}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           title="Outstanding"
           value={formatCurrency(summary.totalOutstanding)}
@@ -870,7 +886,7 @@ export function FeesPaymentsPage() {
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
-        <div className="flex flex-col gap-1 border-b border-line px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-1 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div>
             <h2 className="text-base font-semibold text-deep">Invoices</h2>
             <p className="text-sm text-muted">
@@ -883,34 +899,9 @@ export function FeesPaymentsPage() {
             </span>
           ) : null}
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-[850px] w-full divide-y divide-line text-left text-sm">
-            <thead className="bg-soft/80 text-[11px] uppercase tracking-[0.12em] text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Student
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Invoice
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Due date
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Amount
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Balance
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Status
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+        {invoices.length ? (
+          <>
+            <div className="divide-y divide-line md:hidden">
               {invoices.map((invoice) => {
                 const isOverdue =
                   Number(invoice.balance) > 0 &&
@@ -918,68 +909,164 @@ export function FeesPaymentsPage() {
                   new Date(invoice.dueDate) <
                     new Date(new Date().toDateString());
                 return (
-                  <tr
-                    key={invoice.id}
-                    className="transition-colors hover:bg-mint-soft/40"
-                  >
-                    <td className="px-4 py-3.5 font-medium text-deep">
-                      {invoice.studentName}
-                    </td>
-                    <td className="px-4 py-3.5 text-deep">
-                      <span className="font-medium">
-                        {invoice.invoiceNumber}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted">
-                        Issued {formatDate(invoice.issuedAt)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-muted">
-                      {formatDate(invoice.dueDate)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-deep">
-                      {formatCurrency(invoice.amount)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-semibold text-deep">
-                      {formatCurrency(invoice.balance)}
-                    </td>
-                    <td className="px-4 py-3.5">
+                  <article key={invoice.id} className="space-y-3.5 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-deep">
+                          {invoice.studentName}
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-deep">
+                          {invoice.invoiceNumber}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          Issued {formatDate(invoice.issuedAt)}
+                        </p>
+                      </div>
                       <StatusBadge
                         status={invoice.status}
                         overdue={isOverdue}
                       />
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
+                    </div>
+                    <dl className="grid grid-cols-2 gap-3 text-xs min-[420px]:grid-cols-3">
+                      <div>
+                        <dt className="text-muted">Due date</dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {formatDate(invoice.dueDate)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Amount</dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {formatCurrency(invoice.amount)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Balance</dt>
+                        <dd className="mt-0.5 font-semibold text-deep">
+                          {formatCurrency(invoice.balance)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="pt-0.5">
                       {Number(invoice.balance) > 0 ? (
                         <Button
                           size="sm"
+                          className="min-h-11 w-full justify-center"
                           onClick={() => setInvoiceToPay(invoice)}
                         >
-                          <CreditCard aria-hidden="true" className="size-3.5" />
-                          Pay
+                          <CreditCard aria-hidden="true" className="size-4" />
+                          Pay invoice
                         </Button>
                       ) : (
-                        <span className="text-xs font-medium text-muted">
+                        <p className="rounded-xl bg-soft py-2.5 text-center text-xs font-medium text-muted">
                           Settled
-                        </span>
+                        </p>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
-          <QueryMessage
-            isPending={invoicesQuery.isPending}
-            isError={invoicesQuery.isError}
-            error={invoicesQuery.error}
-            empty={
-              !invoicesQuery.isPending &&
-              !invoicesQuery.isError &&
-              !invoices.length
-            }
-            emptyLabel="No invoices yet."
-          />
-        </div>
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-[850px] w-full divide-y divide-line text-left text-sm">
+                <thead className="bg-soft/80 text-[11px] uppercase tracking-[0.12em] text-muted">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Student
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Invoice
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Due date
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Amount
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Balance
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {invoices.map((invoice) => {
+                    const isOverdue =
+                      Number(invoice.balance) > 0 &&
+                      invoice.dueDate &&
+                      new Date(invoice.dueDate) <
+                        new Date(new Date().toDateString());
+                    return (
+                      <tr
+                        key={invoice.id}
+                        className="transition-colors hover:bg-mint-soft/40"
+                      >
+                        <td className="px-4 py-3.5 font-medium text-deep">
+                          {invoice.studentName}
+                        </td>
+                        <td className="px-4 py-3.5 text-deep">
+                          <span className="font-medium">
+                            {invoice.invoiceNumber}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted">
+                            Issued {formatDate(invoice.issuedAt)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-muted">
+                          {formatDate(invoice.dueDate)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right text-deep">
+                          {formatCurrency(invoice.amount)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-semibold text-deep">
+                          {formatCurrency(invoice.balance)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <StatusBadge
+                            status={invoice.status}
+                            overdue={isOverdue}
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          {Number(invoice.balance) > 0 ? (
+                            <Button
+                              size="sm"
+                              onClick={() => setInvoiceToPay(invoice)}
+                            >
+                              <CreditCard aria-hidden="true" className="size-3.5" />
+                              Pay
+                            </Button>
+                          ) : (
+                            <span className="text-xs font-medium text-muted">
+                              Settled
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
+        <QueryMessage
+          isPending={invoicesQuery.isPending}
+          isError={invoicesQuery.isError}
+          error={invoicesQuery.error}
+          empty={
+            !invoicesQuery.isPending &&
+            !invoicesQuery.isError &&
+            !invoices.length
+          }
+          emptyLabel="No invoices yet."
+        />
         {data ? (
           <Pagination
             page={data.page}
@@ -1041,7 +1128,7 @@ export function FeesPaymentsHistoryPage() {
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
-        <div className="flex flex-col gap-1 border-b border-line px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-1 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div>
             <h2 className="text-base font-semibold text-deep">
               Payment history
@@ -1056,70 +1143,112 @@ export function FeesPaymentsHistoryPage() {
             </span>
           ) : null}
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-[750px] w-full divide-y divide-line text-left text-sm">
-            <thead className="bg-soft/80 text-[11px] uppercase tracking-[0.12em] text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Student
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Amount
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Method
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Reference
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Date
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+        {payments.length ? (
+          <>
+            <div className="divide-y divide-line md:hidden">
               {payments.map((payment) => (
-                <tr
-                  key={payment.id}
-                  className="transition-colors hover:bg-mint-soft/40"
-                >
-                  <td className="px-4 py-3.5 font-medium text-deep">
-                    {payment.studentName}
-                  </td>
-                  <td className="px-4 py-3.5 text-right font-semibold text-deep">
-                    {formatCurrency(payment.amount)}
-                  </td>
-                  <td className="px-4 py-3.5 text-deep">
-                    {String(payment.method || "—").replaceAll("_", " ")}
-                  </td>
-                  <td className="px-4 py-3.5 text-muted">
-                    {payment.reference || "—"}
-                  </td>
-                  <td className="px-4 py-3.5 text-muted">
-                    {formatDate(payment.transactionDate)}
-                  </td>
-                  <td className="px-4 py-3.5">
+                <article key={payment.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-deep">
+                        {payment.studentName}
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-forest">
+                        {formatCurrency(payment.amount)}
+                      </p>
+                    </div>
                     <StatusBadge status={payment.status} />
-                  </td>
-                </tr>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-xs min-[420px]:grid-cols-3">
+                    <div>
+                      <dt className="text-muted">Method</dt>
+                      <dd className="mt-0.5 font-medium text-deep">
+                        {String(payment.method || "—").replaceAll("_", " ")}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Reference</dt>
+                      <dd className="mt-0.5 break-all font-medium text-deep">
+                        {payment.reference || "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Date</dt>
+                      <dd className="mt-0.5 font-medium text-deep">
+                        {formatDate(payment.transactionDate)}
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
               ))}
-            </tbody>
-          </table>
-          <QueryMessage
-            isPending={paymentsQuery.isPending}
-            isError={paymentsQuery.isError}
-            error={paymentsQuery.error}
-            empty={
-              !paymentsQuery.isPending &&
-              !paymentsQuery.isError &&
-              !payments.length
-            }
-            emptyLabel="No payments have been recorded yet."
-          />
-        </div>
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-[750px] w-full divide-y divide-line text-left text-sm">
+                <thead className="bg-soft/80 text-[11px] uppercase tracking-[0.12em] text-muted">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Student
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Amount
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Method
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Reference
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Date
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {payments.map((payment) => (
+                    <tr
+                      key={payment.id}
+                      className="transition-colors hover:bg-mint-soft/40"
+                    >
+                      <td className="px-4 py-3.5 font-medium text-deep">
+                        {payment.studentName}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-semibold text-deep">
+                        {formatCurrency(payment.amount)}
+                      </td>
+                      <td className="px-4 py-3.5 text-deep">
+                        {String(payment.method || "—").replaceAll("_", " ")}
+                      </td>
+                      <td className="px-4 py-3.5 text-muted">
+                        {payment.reference || "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-muted">
+                        {formatDate(payment.transactionDate)}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <StatusBadge status={payment.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
+        <QueryMessage
+          isPending={paymentsQuery.isPending}
+          isError={paymentsQuery.isError}
+          error={paymentsQuery.error}
+          empty={
+            !paymentsQuery.isPending &&
+            !paymentsQuery.isError &&
+            !payments.length
+          }
+          emptyLabel="No payments have been recorded yet."
+        />
         {paymentsQuery.data ? (
           <Pagination
             page={paymentsQuery.data.page}

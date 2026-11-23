@@ -75,7 +75,7 @@ export function UserProfilePage() {
 
   return (
     <PageContainer width="narrow" className="space-y-6">
-      <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-9">
+      <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-5 text-white shadow-xl sm:p-9">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
@@ -84,33 +84,33 @@ export function UserProfilePage() {
           <div>
             <Link
               to="/overview"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-white/60 transition hover:text-white"
+              className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-white/60 transition hover:text-white"
             >
               <ArrowLeft aria-hidden="true" className="size-3.5" />
               Back to overview
             </Link>
-            <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-mint-strong">
+            <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-mint-strong sm:mt-6">
               Personal workspace
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-4xl">
               Your profile
             </h1>
             <p className="mt-2 max-w-xl text-sm text-white/65">
               Keep the details connected to your School SMIS account up to date.
             </p>
           </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] p-3.5 backdrop-blur">
-            <span className="grid size-12 place-items-center rounded-2xl bg-mint-strong text-sm font-bold text-forest shadow-lg">
+          <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] p-3.5 backdrop-blur">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-mint-strong text-sm font-bold text-forest shadow-lg">
               {initials || <UserRound aria-hidden="true" className="size-5" />}
             </span>
-            <span className="min-w-0">
-              <span className="block max-w-52 truncate text-sm font-semibold">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
                 {fullName}
               </span>
               <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-white/60">
                 <BadgeCheck
                   aria-hidden="true"
-                  className="size-3.5 text-mint-strong"
+                  className="size-3.5 shrink-0 text-mint-strong"
                 />
                 {role}
               </span>
@@ -122,7 +122,7 @@ export function UserProfilePage() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form
           onSubmit={submit}
-          className="rounded-3xl border border-line/80 bg-white p-5 shadow-[0_18px_45px_-34px_rgba(13,47,34,0.42)] sm:p-7"
+          className="rounded-3xl border border-line/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(13,47,34,0.42)] sm:p-7"
         >
           <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
             <div>
@@ -215,7 +215,7 @@ export function UserProfilePage() {
             </p>
             <Link
               to="/auth/change-password"
-              className="mt-4 inline-flex text-xs font-bold text-forest hover:text-deep"
+              className="mt-4 inline-flex min-h-10 items-center text-xs font-bold text-forest hover:text-deep"
             >
               Change password
               <span aria-hidden="true" className="ml-1">

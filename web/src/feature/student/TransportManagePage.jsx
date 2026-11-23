@@ -223,18 +223,18 @@ function ResourceForm({
           ),
         )}
       </div>
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-deep transition hover:bg-page"
+          className="min-h-11 w-full rounded-xl border border-line px-4 text-sm font-semibold text-deep transition hover:bg-page sm:min-h-10 sm:w-auto"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50 sm:min-h-10 sm:w-auto"
         >
           {saving ? "Saving…" : <Check aria-hidden="true" className="size-4" />}
           {saving
@@ -366,7 +366,7 @@ export function TransportManagePage() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           {resource === "routes" || resource === "vehicles" ? (
             <>
               {["vehicles", "routes"].map((type) => {
@@ -383,7 +383,7 @@ export function TransportManagePage() {
                         ? "Create an active vehicle and shift before adding a route."
                         : undefined
                     }
-                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
                       isRoute
                         ? "bg-forest text-on-forest hover:bg-forest-dark"
                         : "border border-line bg-white text-forest hover:bg-mint/30"
@@ -398,7 +398,7 @@ export function TransportManagePage() {
                 <button
                   type="button"
                   onClick={() => openCreateForm("shifts")}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-forest transition hover:bg-mint/30"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:w-auto"
                 >
                   <Plus aria-hidden="true" className="size-4" />
                   Add shift
@@ -409,7 +409,7 @@ export function TransportManagePage() {
             <button
               type="button"
               onClick={() => openCreateForm(resource)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark sm:w-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add {resourceTitles[resource]}
@@ -420,7 +420,7 @@ export function TransportManagePage() {
 
       <section
         aria-label="Transport management summary"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4"
       >
         {resourceTabs.map(({ key, label, icon: CardIcon }) => {
           const items = resources[key] || [];
@@ -521,7 +521,7 @@ export function TransportManagePage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2 pl-[3.25rem] sm:pl-0">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
                   <span
                     className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       item.isActive
@@ -534,7 +534,7 @@ export function TransportManagePage() {
                   <button
                     type="button"
                     onClick={() => setEditing(item)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/30"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/30 sm:min-h-9"
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
                     Edit

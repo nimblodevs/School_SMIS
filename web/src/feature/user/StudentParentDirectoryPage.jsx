@@ -50,9 +50,9 @@ const relationLabels = {
   GUARDIAN: "Guardian",
 };
 const rowActionClass =
-  "grid size-9 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none";
+  "grid size-11 place-items-center rounded-lg text-muted transition hover:bg-mint/40 hover:text-forest focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none lg:size-9";
 const rowDangerActionClass =
-  "grid size-9 place-items-center rounded-lg text-muted transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none";
+  "grid size-11 place-items-center rounded-lg text-muted transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none lg:size-9";
 
 function initialsOf(fullName) {
   const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
@@ -438,14 +438,14 @@ function PersonForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page"
+          className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page sm:min-h-10"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60 sm:min-h-10"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving ? "Creating…" : `Create ${isStudent ? "student" : "parent"}`}
@@ -578,14 +578,14 @@ export function EditParentForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page"
+          className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page sm:min-h-10"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60 sm:min-h-10"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving ? "Saving…" : "Save changes"}
@@ -647,6 +647,22 @@ export function StudentParentDirectoryPage({ type }) {
         handleSupportScopeChange,
       );
   }, [isPlatformAdmin]);
+  useEffect(() => {
+    if (!isCreateOpen && !editTarget) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsCreateOpen(false);
+        setEditTarget(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isCreateOpen, editTarget]);
   const branchesQuery = useQuery({
     queryKey: ["schools", selectedSchoolId, "branches"],
     queryFn: () => listSchoolBranches(selectedSchoolId),
@@ -837,7 +853,7 @@ export function StudentParentDirectoryPage({ type }) {
               setIsCreateOpen(true);
             }}
             disabled={!selectedSchoolId}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest transition hover:bg-white disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest transition hover:bg-white disabled:opacity-50 sm:w-auto"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add {isStudent ? "student" : "parent"}
@@ -910,8 +926,8 @@ export function StudentParentDirectoryPage({ type }) {
           <div
             className={`grid w-full gap-3 sm:grid-cols-2 xl:items-start ${
               isStudent
-                ? "xl:grid-cols-[minmax(18rem,1fr)_repeat(2,minmax(9rem,auto))]"
-                : "xl:grid-cols-[minmax(18rem,1fr)_repeat(3,minmax(9rem,auto))]"
+                ? "xl:grid-cols-[minmax(14rem,1fr)_repeat(2,minmax(9rem,auto))]"
+                : "xl:grid-cols-[minmax(14rem,1fr)_repeat(3,minmax(9rem,auto))]"
             }`}
           >
             <InputField
@@ -1217,16 +1233,16 @@ export function StudentParentDirectoryPage({ type }) {
         )}
 
         {pagination?.totalPages > 1 ? (
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
+          <div className="flex flex-col gap-2 border-t border-line px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span>
               Page {pagination.page} of {pagination.totalPages}
             </span>
-            <div className="flex gap-2">
+            <div className="flex justify-between gap-2 sm:justify-end">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((current) => current - 1)}
-                className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-line px-3.5 py-2 font-semibold text-deep disabled:opacity-40 sm:min-h-9 sm:px-3"
               >
                 Previous
               </button>
@@ -1234,7 +1250,7 @@ export function StudentParentDirectoryPage({ type }) {
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((current) => current + 1)}
-                className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-line px-3.5 py-2 font-semibold text-deep disabled:opacity-40 sm:min-h-9 sm:px-3"
               >
                 Next
               </button>
@@ -1245,7 +1261,7 @@ export function StudentParentDirectoryPage({ type }) {
 
       {isCreateOpen ? (
         <div
-          className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setIsCreateOpen(false);
           }}
@@ -1254,16 +1270,16 @@ export function StudentParentDirectoryPage({ type }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="person-form-title"
-            className="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-7"
+            className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:rounded-3xl"
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-4 pt-4 pb-3 sm:px-7 sm:pt-7 sm:pb-4">
+              <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest">
                   New school account
                 </p>
                 <h2
                   id="person-form-title"
-                  className="mt-1 text-xl font-semibold text-deep"
+                  className="mt-1 text-lg font-semibold text-deep sm:text-xl"
                 >
                   Add a {isStudent ? "student" : "parent"}
                 </h2>
@@ -1275,33 +1291,35 @@ export function StudentParentDirectoryPage({ type }) {
                 type="button"
                 onClick={() => setIsCreateOpen(false)}
                 aria-label="Close"
-                className="grid size-9 place-items-center rounded-xl border border-line text-muted hover:bg-page"
+                className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-page sm:size-9"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <SchoolContextNotice
-              school={selectedSchool}
-              isLoading={selectedSchoolQuery.isPending}
-            />
-            <PersonForm
-              type={type}
-              schoolId={selectedSchoolId}
-              branches={branches}
-              branchId={actor?.branchId}
-              branchLocked={branchLocked}
-              studentLink={studentLink}
-              saving={createMutation.isPending}
-              onCancel={() => setIsCreateOpen(false)}
-              onSubmit={(body) => createMutation.mutate(body)}
-            />
+            <div className="overflow-y-auto p-4 sm:px-7 sm:pt-5 sm:pb-7">
+              <SchoolContextNotice
+                school={selectedSchool}
+                isLoading={selectedSchoolQuery.isPending}
+              />
+              <PersonForm
+                type={type}
+                schoolId={selectedSchoolId}
+                branches={branches}
+                branchId={actor?.branchId}
+                branchLocked={branchLocked}
+                studentLink={studentLink}
+                saving={createMutation.isPending}
+                onCancel={() => setIsCreateOpen(false)}
+                onSubmit={(body) => createMutation.mutate(body)}
+              />
+            </div>
           </section>
         </div>
       ) : null}
 
       {editTarget ? (
         <div
-          className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setEditTarget(null);
           }}
@@ -1310,16 +1328,16 @@ export function StudentParentDirectoryPage({ type }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-parent-title"
-            className="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-7"
+            className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:rounded-3xl"
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-4 pt-4 pb-3 sm:px-7 sm:pt-7 sm:pb-4">
+              <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest">
                   Manage guardian record
                 </p>
                 <h2
                   id="edit-parent-title"
-                  className="mt-1 text-xl font-semibold text-deep"
+                  className="mt-1 text-lg font-semibold text-deep sm:text-xl"
                 >
                   Edit parent
                 </h2>
@@ -1332,23 +1350,25 @@ export function StudentParentDirectoryPage({ type }) {
                 type="button"
                 onClick={() => setEditTarget(null)}
                 aria-label="Close"
-                className="grid size-9 place-items-center rounded-xl border border-line text-muted hover:bg-page"
+                className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-page sm:size-9"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <EditParentForm
-              key={editTarget.id}
-              initial={editTarget}
-              branches={branches}
-              branchLocked={branchLocked}
-              studentLink={studentLink}
-              saving={updateMutation.isPending}
-              onCancel={() => setEditTarget(null)}
-              onSubmit={(body) =>
-                updateMutation.mutate({ parentId: editTarget.id, body })
-              }
-            />
+            <div className="overflow-y-auto p-4 sm:px-7 sm:pt-5 sm:pb-7">
+              <EditParentForm
+                key={editTarget.id}
+                initial={editTarget}
+                branches={branches}
+                branchLocked={branchLocked}
+                studentLink={studentLink}
+                saving={updateMutation.isPending}
+                onCancel={() => setEditTarget(null)}
+                onSubmit={(body) =>
+                  updateMutation.mutate({ parentId: editTarget.id, body })
+                }
+              />
+            </div>
           </section>
         </div>
       ) : null}

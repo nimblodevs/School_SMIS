@@ -2,12 +2,12 @@ import { cn } from '../../lib/cn.js';
 
 const variants = {
   primary:
-    'bg-forest text-on-forest shadow-sm hover:bg-forest-dark focus-visible:ring-mint',
+    'bg-forest text-on-forest shadow-sm hover:bg-forest-dark focus-visible:ring-mint disabled:opacity-60 disabled:hover:bg-forest',
   outline:
     'border border-line bg-surface text-deep hover:bg-soft focus-visible:ring-mint disabled:opacity-40',
-  ghost: 'text-forest hover:bg-mint focus-visible:ring-mint',
+  ghost: 'text-forest hover:bg-mint focus-visible:ring-mint disabled:opacity-40',
   auth:
-    'group bg-forest text-on-forest shadow-[0_10px_24px_-14px_rgba(13,47,34,0.7)] transition-all hover:-translate-y-0.5 hover:bg-forest-dark hover:shadow-[0_14px_28px_-14px_rgba(13,47,34,0.55)] active:translate-y-0 focus-visible:ring-mint',
+    'group bg-forest text-on-forest shadow-[0_10px_24px_-14px_rgba(13,47,34,0.7)] transition-all hover:-translate-y-0.5 hover:bg-forest-dark hover:shadow-[0_14px_28px_-14px_rgba(13,47,34,0.55)] active:translate-y-0 focus-visible:ring-mint disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:bg-forest',
 };
 
 const sizes = {

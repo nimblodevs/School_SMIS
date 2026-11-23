@@ -129,10 +129,10 @@ export function SchoolDocumentsStep({ documents, setDocuments, requiredError }) 
                     <p role="alert" className="mt-2 text-xs font-medium text-error">{error}</p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
                   <label
                     htmlFor={inputId}
-                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-within:ring-2 focus-within:ring-forest"
+                    className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-within:ring-2 focus-within:ring-forest sm:h-9 sm:min-h-0 sm:flex-initial"
                   >
                     <Upload aria-hidden="true" className="size-3.5" />
                     {file ? 'Replace' : 'Choose file'}
@@ -148,7 +148,7 @@ export function SchoolDocumentsStep({ documents, setDocuments, requiredError }) 
                         }));
                         setFileErrors((errors) => ({ ...errors, [documentType.id]: '' }));
                       }}
-                      className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-error-soft hover:text-error focus-visible:ring-2 focus-visible:ring-error focus-visible:outline-none"
+                      className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-error-soft hover:text-error focus-visible:ring-2 focus-visible:ring-error focus-visible:outline-none sm:size-9"
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                     </button>

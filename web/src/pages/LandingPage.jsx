@@ -81,14 +81,14 @@ function Brand() {
       aria-label="School SMIS home"
       className="inline-flex items-center gap-3 rounded-xl focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
     >
-      <span className="flex size-10 items-center justify-center rounded-[14px] bg-forest text-on-forest shadow-[0_7px_18px_-8px_rgba(26,107,69,0.8)]">
-        <BookOpen aria-hidden="true" className="size-5" />
+      <span className="flex size-9 items-center justify-center rounded-[13px] bg-forest text-on-forest shadow-[0_7px_18px_-8px_rgba(26,107,69,0.8)] sm:size-10 sm:rounded-[14px]">
+        <BookOpen aria-hidden="true" className="size-4 sm:size-5" />
       </span>
       <span>
-        <span className="block text-[15px] font-bold tracking-tight text-deep">
+        <span className="block text-[14px] font-bold tracking-tight text-deep sm:text-[15px]">
           School<span className="text-forest">SMIS</span>
         </span>
-        <span className="block whitespace-nowrap text-[10px] font-semibold tracking-[0.12em] text-muted">
+        <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-[0.12em] text-muted min-[380px]:block">
           SCHOOL MANAGEMENT
         </span>
       </span>
@@ -191,11 +191,11 @@ export function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen overflow-hidden bg-page">
+    <div className="min-h-screen overflow-x-clip bg-page">
       <header className="relative z-10 border-b-0 bg-page">
         <nav
           aria-label="Main navigation"
-          className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-5 px-5 sm:px-8 lg:px-10"
+          className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-2 px-3.5 sm:min-h-[76px] sm:gap-5 sm:px-8 lg:px-10"
         >
           <Brand />
           <div className="hidden items-center gap-8 md:flex">
@@ -212,20 +212,20 @@ export function LandingPage() {
               Getting started
             </a>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <ThemeControl />
             <Link
               to="/auth/login"
-              className="whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-semibold text-accent transition-colors hover:text-accent-dark hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
+              className="inline-flex min-h-10 items-center whitespace-nowrap rounded-xl px-2 py-2 text-xs font-semibold text-accent transition-colors hover:text-accent-dark hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4 sm:text-sm"
             >
               Sign in
             </Link>
             <Link
               to="/onboarding"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-2.5 py-2.5 text-[11px] font-semibold text-on-forest shadow-[0_8px_18px_-10px_rgba(26,107,69,0.75)] transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
+              className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-xl bg-forest px-2.5 py-2 text-[11px] font-semibold text-on-forest shadow-[0_8px_18px_-10px_rgba(26,107,69,0.75)] transition-all hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:gap-2 sm:px-4 sm:text-sm"
             >
               Get started
-              <ArrowUpRight aria-hidden="true" className="size-4 text-on-forest" />
+              <ArrowUpRight aria-hidden="true" className="size-3.5 text-on-forest sm:size-4" />
             </Link>
           </div>
         </nav>
@@ -241,13 +241,13 @@ export function LandingPage() {
                 'radial-gradient(ellipse at 76% 38%, var(--landing-glow-primary), transparent 35%), radial-gradient(ellipse at 0% 5%, var(--landing-glow-secondary), transparent 30%)',
             }}
           />
-          <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-24 pt-14 sm:px-8 sm:pb-28 sm:pt-20 lg:grid-cols-[0.93fr_1.07fr] lg:gap-10 lg:px-10 lg:pb-32 lg:pt-24">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-10 sm:gap-14 sm:px-8 sm:pb-28 sm:pt-20 lg:grid-cols-[0.93fr_1.07fr] lg:gap-10 lg:px-10 lg:pb-32 lg:pt-24">
             <div className="relative z-10 max-w-xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-xs font-semibold text-forest shadow-sm">
                 <Sparkles aria-hidden="true" className="size-3.5" />
                 A connected foundation for school life
               </span>
-              <h1 className="mt-7 text-[2.75rem] font-semibold leading-[1.08] tracking-[-0.055em] text-deep sm:text-6xl lg:text-[4.25rem]">
+              <h1 className="mt-6 text-[2.15rem] font-semibold leading-[1.08] tracking-[-0.055em] text-deep min-[380px]:text-[2.6rem] sm:mt-7 sm:text-6xl lg:text-[4.25rem]">
                 Your whole school,
                 <br />
                 <span className="relative inline-block text-forest">
@@ -417,9 +417,9 @@ export function LandingPage() {
           <p className="text-center text-xs text-muted">
             © {new Date().getFullYear()} School SMIS. School management, made simple.
           </p>
-          <div className="flex items-center gap-4 text-xs font-medium text-muted">
-            <Link className="text-accent transition-colors hover:text-accent-dark" to="/auth/login">Sign in</Link>
-            <Link className="text-accent transition-colors hover:text-accent-dark" to="/onboarding">School setup</Link>
+          <div className="flex items-center gap-3 text-xs font-medium text-muted">
+            <Link className="inline-flex min-h-10 items-center px-2 text-accent transition-colors hover:text-accent-dark" to="/auth/login">Sign in</Link>
+            <Link className="inline-flex min-h-10 items-center px-2 text-accent transition-colors hover:text-accent-dark" to="/onboarding">School setup</Link>
           </div>
         </div>
       </footer>

@@ -42,12 +42,12 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <div className="rounded-[1.75rem] border border-[#dfe8e0] p-6 sm:p-8">
+      <div className="rounded-[1.75rem] border border-[#dfe8e0] p-5 sm:p-8">
         <div className="mb-7 text-center">
           <p className="text-accent text-[11px] font-bold uppercase tracking-[0.2em]">
             School operations, in one place
           </p>
-          <h1 className="mt-3 text-3xl font-semibold font-serif leading-tight tracking-[-0.04em] text-deep sm:text-[2.2rem]">
+          <h1 className="mt-3 text-2xl font-semibold font-serif leading-tight tracking-[-0.04em] text-deep sm:text-[2.2rem]">
             Welcome back.
           </h1>
           <p className="mt-3 text-sm leading-6 text-[#66756b]">
@@ -124,7 +124,7 @@ export function LoginPage() {
           <div className="flex justify-end">
             <Link
               to="/auth/forgot-password"
-              className="inline-flex min-h-8 items-center justify-center rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="inline-flex min-h-10 items-center justify-center rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:min-h-8"
             >
               Forgot password?
             </Link>
@@ -149,24 +149,24 @@ export function LoginPage() {
                   if (mockUser) navigate("/overview", { replace: true });
                 });
               }}
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-soft px-4 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-soft px-4 py-2 text-center text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
             >
               Continue with development mock data
-              <ArrowRight aria-hidden="true" className="size-3.5" />
+              <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
             </button>
           </div>
         ) : null}
       </div>
       <p className="mt-6 text-center text-xs leading-5 text-muted">
-        New to School SMIS?  <Link
+        New to School SMIS?{" "}
+        <Link
           to="/onboarding"
-          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-xs font-semibold text-accent transition hover:text-accent-dark hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:min-h-8"
         >
-          
           Set up a school
         </Link>
       </p>
-      
+
     </AuthLayout>
   );
 }

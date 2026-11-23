@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, X } from "lucide-react";
 import { LinkSearchFieldset } from "../../components/ui/LinkSearchFieldset.jsx";
 import { InputField } from "../../components/ui/InputField.jsx";
@@ -340,14 +340,14 @@ export function StudentForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page"
+          className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page sm:min-h-10"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60 sm:min-h-10"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving
@@ -368,9 +368,22 @@ export function ModalShell({
   onClose,
   children,
 }) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -379,16 +392,16 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-modal-title"
-        className="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-7"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:rounded-3xl"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-4 pt-4 pb-3 sm:px-7 sm:pt-7 sm:pb-4">
+          <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest">
               {eyebrow}
             </p>
             <h2
               id="student-modal-title"
-              className="mt-1 text-xl font-semibold text-deep"
+              className="mt-1 text-lg font-semibold text-deep sm:text-xl"
             >
               {title}
             </h2>
@@ -398,12 +411,14 @@ export function ModalShell({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 place-items-center rounded-xl border border-line text-muted hover:bg-page"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-page sm:size-9"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto p-4 sm:px-7 sm:pt-5 sm:pb-7">
+          {children}
+        </div>
       </section>
     </div>
   );

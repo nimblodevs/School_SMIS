@@ -119,7 +119,7 @@ function BulkPromotionForm({ years, classes, selectedCount, saving, onSubmit }) 
         <button
           type="submit"
           disabled={!academicYearId || !streamId || saving}
-          className="min-h-10 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
+          className="min-h-11 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50 sm:min-h-10 sm:w-auto"
         >
           {saving ? "Promoting…" : `Promote ${selectedCount} students`}
         </button>
@@ -379,7 +379,7 @@ export function StudentsPage() {
               setIsCreateOpen(true);
             }}
             disabled={!selectedSchoolId}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest transition hover:bg-white disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest transition hover:bg-white disabled:opacity-50 sm:w-auto"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add student
@@ -394,7 +394,7 @@ export function StudentsPage() {
 
       <section
         aria-label="Student register summary"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4"
       >
         {[
           {
@@ -451,7 +451,7 @@ export function StudentsPage() {
               {pagination?.total === 1 ? "" : "s"}
             </p>
           </div>
-          <div className="grid w-full gap-3 lg:grid-cols-[minmax(20rem,1fr)_auto] lg:items-center lg:gap-4">
+          <div className="grid w-full gap-3 xl:grid-cols-[minmax(18rem,1fr)_auto] xl:items-center xl:gap-4">
             <div className="min-w-0">
               <InputField
                 label="Search students"
@@ -466,10 +466,10 @@ export function StudentsPage() {
                 }}
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-wrap xl:items-center">
               <select
                 aria-label="Status filter"
-                className={`${inputClass} h-12 bg-surface py-0 lg:w-36`}
+                className={`${inputClass} h-12 bg-surface py-0 xl:w-36`}
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(event.target.value);
@@ -483,7 +483,7 @@ export function StudentsPage() {
               </select>
               <select
                 aria-label="Lifecycle filter"
-                className={`${inputClass} h-12 bg-surface py-0 lg:w-40`}
+                className={`${inputClass} h-12 bg-surface py-0 xl:w-40`}
                 value={lifecycleStatusFilter}
                 onChange={(event) => {
                   setLifecycleStatusFilter(event.target.value);
@@ -498,7 +498,7 @@ export function StudentsPage() {
               </select>
               <select
                 aria-label="Class filter"
-                className={`${inputClass} h-12 bg-surface py-0 lg:w-36`}
+                className={`${inputClass} h-12 bg-surface py-0 xl:w-36`}
                 value={classFilter}
                 onChange={(event) => {
                   setClassFilter(event.target.value);
@@ -516,7 +516,7 @@ export function StudentsPage() {
               </select>
               <select
                 aria-label="Stream filter"
-                className={`${inputClass} h-12 bg-surface py-0 lg:w-36`}
+                className={`${inputClass} h-12 bg-surface py-0 xl:w-36`}
                 value={streamFilter}
                 onChange={(event) => {
                   setStreamFilter(event.target.value);
@@ -536,7 +536,7 @@ export function StudentsPage() {
               {branchLocked ? null : (
                 <select
                   aria-label="Branch filter"
-                  className={`${inputClass} h-12 bg-surface py-0 lg:w-40`}
+                  className={`${inputClass} h-12 bg-surface py-0 xl:w-40`}
                   value={branchFilter}
                   onChange={(event) => {
                     setBranchFilter(event.target.value);
@@ -555,7 +555,7 @@ export function StudentsPage() {
             </div>
           </div>
           {selectedEligibleIds.length ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mint-strong/40 bg-mint/20 px-4 py-3">
+            <div className="flex flex-col gap-3 rounded-2xl border border-mint-strong/40 bg-mint/20 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <p className="text-sm font-semibold text-deep">
                 {selectedEligibleIds.length} current student
                 {selectedEligibleIds.length === 1 ? "" : "s"} selected
@@ -563,7 +563,7 @@ export function StudentsPage() {
               <button
                 type="button"
                 onClick={() => setIsPromotionOpen(true)}
-                className="min-h-9 rounded-lg bg-forest px-3.5 text-xs font-bold text-on-forest transition hover:bg-forest-dark"
+                className="min-h-11 w-full rounded-lg bg-forest px-3.5 text-xs font-bold text-on-forest transition hover:bg-forest-dark sm:min-h-9 sm:w-auto"
               >
                 Promote selected
               </button>
@@ -594,16 +594,15 @@ export function StudentsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[62rem] text-left text-sm">
-              <thead className="border-b border-line bg-page/70 text-xs font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="w-10 px-4 py-3">
+          <>
+            <div className="md:hidden">
+              {eligibleStudents.length > 0 ? (
+                <div className="flex items-center justify-between border-b border-line/70 bg-page/70 px-4 py-2.5 text-xs font-semibold text-muted">
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2.5 text-deep">
                     <input
                       type="checkbox"
                       aria-label="Select all eligible students on this page"
                       checked={allEligibleSelected}
-                      disabled={!eligibleStudents.length}
                       onChange={(event) => {
                         const eligibleIds = eligibleStudents.map(({ id }) => id);
                         setSelectedStudentIds((current) =>
@@ -614,122 +613,67 @@ export function StudentsPage() {
                       }}
                       className="size-4 accent-forest"
                     />
-                  </th>
-                  <th className="px-5 py-3">Admission no</th>
-                  <th className="px-3 py-3">Student</th>
-                  <th className="px-3 py-3">Age</th>
-                  <th className="px-3 py-3">Class / stream</th>
-                  <th className="px-3 py-3">Branch</th>
-                  <th className="px-3 py-3">Guardians</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/70">
+                    Select eligible students
+                  </label>
+                  <span>{eligibleStudents.length} eligible</span>
+                </div>
+              ) : null}
+              <ul className="divide-y divide-line/70">
                 {students.map((student) => {
                   const age = ageInYears(student.dateOfBirth);
+                  const canPromote =
+                    student.isActive &&
+                    student.lifecycleStatus === "ACTIVE" &&
+                    Boolean(student.placement);
                   return (
-                    <tr key={student.id} className="transition hover:bg-page/50">
-                      <td className="px-4 py-4">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${student.fullName} for promotion`}
-                          checked={selectedStudentIds.includes(student.id)}
-                          disabled={
-                            !student.isActive ||
-                            student.lifecycleStatus !== "ACTIVE" ||
-                            !student.placement
-                          }
-                          onChange={(event) =>
-                            setSelectedStudentIds((current) =>
-                              event.target.checked
-                                ? [...current, student.id]
-                                : current.filter((id) => id !== student.id),
-                            )
-                          }
-                          className="size-4 accent-forest"
-                        />
-                      </td>
-                      <td className="px-5 py-4 font-semibold text-deep">
-                        {student.admissionNo || "—"}
-                      </td>
-                      <td className="px-3 py-4">
-                        <Link
-                          to={`/students/${student.id}`}
-                          className="font-semibold text-forest hover:underline"
-                        >
-                          {student.fullName}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-muted">
-                          {student.gender || "Gender not set"}
-                          {student.dateOfBirth
-                            ? ` · Born ${formatDate(student.dateOfBirth)}`
-                            : ""}
-                        </p>
-                      </td>
-                      <td className="px-3 py-4 text-xs text-deep">
-                        {age === null ? (
-                          <span className="text-muted">Not set</span>
-                        ) : (
-                          <span className="font-semibold">
-                            {formatAge(student.dateOfBirth)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-4 text-xs text-deep">
-                        {student.placement ? (
-                          <>
-                            <p className="font-semibold">
-                              {student.placement.className}
-                              {student.placement.streamName
-                                ? ` · ${student.placement.streamName}`
+                    <li key={student.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <label className="grid size-8 shrink-0 place-items-center pt-0.5">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${student.fullName} for promotion`}
+                              checked={selectedStudentIds.includes(student.id)}
+                              disabled={!canPromote}
+                              onChange={(event) =>
+                                setSelectedStudentIds((current) =>
+                                  event.target.checked
+                                    ? [...current, student.id]
+                                    : current.filter((id) => id !== student.id),
+                                )
+                              }
+                              className="size-4 accent-forest"
+                            />
+                          </label>
+                          <div className="min-w-0">
+                            <Link
+                              to={`/students/${student.id}`}
+                              className="break-words font-semibold text-forest hover:underline"
+                            >
+                              {student.fullName}
+                            </Link>
+                            <p className="mt-0.5 text-xs font-medium text-deep">
+                              {student.admissionNo || "No admission no."}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {student.gender || "Gender not set"}
+                              {student.dateOfBirth
+                                ? ` · Born ${formatDate(student.dateOfBirth)}`
                                 : ""}
                             </p>
-                            <p className="mt-0.5 text-muted">
-                              {student.placement.academicYear}
-                            </p>
-                          </>
-                        ) : (
-                          <span className="text-muted">
-                            {student.lifecycleStatus === "ACTIVE"
-                              ? "Not placed"
-                              : "No current enrollment"}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-4 text-xs text-deep">
-                        {student.branchName || (
-                          <span className="text-muted">School-wide</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-4 text-xs text-deep">
-                        {student.guardians?.length ? (
-                          <>
-                            <p className="font-semibold">
-                              {student.guardians[0].name}
-                            </p>
-                            {student.guardians.length > 1 ? (
-                              <p className="mt-0.5 text-muted">
-                                +{student.guardians.length - 1} more
-                              </p>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-muted">No guardian linked</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-4">
+                          </div>
+                        </div>
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                          className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
                             student.lifecycleStatus === "GRADUATED"
                               ? "bg-sky-50 text-sky-700"
                               : student.lifecycleStatus === "WITHDRAWN"
                                 ? "bg-amber-50 text-amber-800"
                                 : student.isSuspended
-                              ? "bg-error-soft text-error"
-                              : student.isActive
-                                ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-600"
+                                  ? "bg-error-soft text-error"
+                                  : student.isActive
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {student.lifecycleStatus === "GRADUATED"
@@ -737,56 +681,311 @@ export function StudentsPage() {
                             : student.lifecycleStatus === "WITHDRAWN"
                               ? "Withdrawn"
                               : student.isSuspended
-                            ? "Suspended"
-                            : student.isActive
-                              ? "Active"
-                              : "Inactive"}
+                                ? "Suspended"
+                                : student.isActive
+                                  ? "Active"
+                                  : "Inactive"}
                         </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-2">
+                      </div>
+
+                      <dl className="grid grid-cols-1 gap-2.5 pl-11 text-xs min-[380px]:grid-cols-2">
+                        <div>
+                          <dt className="text-muted">Class / stream</dt>
+                          <dd className="mt-0.5 font-medium text-deep">
+                            {student.placement ? (
+                              <>
+                                {student.placement.className}
+                                {student.placement.streamName
+                                  ? ` · ${student.placement.streamName}`
+                                  : ""}
+                                <span className="block text-[11px] font-normal text-muted">
+                                  {student.placement.academicYear}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="font-normal text-muted">
+                                {student.lifecycleStatus === "ACTIVE"
+                                  ? "Not placed"
+                                  : "No current enrollment"}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted">Age</dt>
+                          <dd className="mt-0.5 font-medium text-deep">
+                            {age === null ? (
+                              <span className="font-normal text-muted">Not set</span>
+                            ) : (
+                              formatAge(student.dateOfBirth)
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted">Branch</dt>
+                          <dd className="mt-0.5 font-medium text-deep">
+                            {student.branchName || (
+                              <span className="font-normal text-muted">School-wide</span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted">Guardians</dt>
+                          <dd className="mt-0.5 font-medium text-deep">
+                            {student.guardians?.length ? (
+                              <>
+                                {student.guardians[0].name}
+                                {student.guardians.length > 1 ? (
+                                  <span className="block text-[11px] font-normal text-muted">
+                                    +{student.guardians.length - 1} more
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <span className="font-normal text-muted">
+                                No guardian linked
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="flex flex-wrap gap-2 pl-11 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget(student)}
+                          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30"
+                        >
+                          <Pencil aria-hidden="true" className="size-3.5" />
+                          Edit
+                        </button>
+                        {student.lifecycleStatus === "ACTIVE" ? (
                           <button
                             type="button"
-                            onClick={() => setEditTarget(student)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line px-2.5 text-xs font-semibold text-forest hover:bg-mint/30"
-                          >
-                            <Pencil aria-hidden="true" className="size-3.5" />
-                            Edit
-                          </button>
-                          {student.lifecycleStatus === "ACTIVE" ? <button
-                            type="button"
                             onClick={() => setStatusTarget(student)}
-                            className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                            className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border px-3 text-xs font-semibold ${
                               student.isActive
                                 ? "border-error/40 text-error hover:bg-error-soft"
                                 : "border-line text-forest hover:bg-mint/30"
                             }`}
                           >
                             {student.isActive ? "Deactivate" : "Reactivate"}
-                          </button> : null}
-                          {student.lifecycleStatus === "ACTIVE" ? <button
+                          </button>
+                        ) : null}
+                        {student.lifecycleStatus === "ACTIVE" ? (
+                          <button
                             type="button"
                             onClick={() => setSuspensionTarget(student)}
-                            className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                            className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border px-3 text-xs font-semibold ${
                               student.isSuspended
                                 ? "border-line text-forest hover:bg-mint/30"
                                 : "border-error/40 text-error hover:bg-error-soft"
                             }`}
                           >
                             {student.isSuspended ? "Lift suspension" : "Suspend"}
-                          </button> : null}
-                        </div>
-                      </td>
-                    </tr>
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[62rem] text-left text-sm">
+                <thead className="border-b border-line bg-page/70 text-xs font-semibold uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all eligible students on this page"
+                        checked={allEligibleSelected}
+                        disabled={!eligibleStudents.length}
+                        onChange={(event) => {
+                          const eligibleIds = eligibleStudents.map(({ id }) => id);
+                          setSelectedStudentIds((current) =>
+                            event.target.checked
+                              ? [...new Set([...current, ...eligibleIds])]
+                              : current.filter((id) => !eligibleIds.includes(id)),
+                          );
+                        }}
+                        className="size-4 accent-forest"
+                      />
+                    </th>
+                    <th className="px-5 py-3">Admission no</th>
+                    <th className="px-3 py-3">Student</th>
+                    <th className="px-3 py-3">Age</th>
+                    <th className="px-3 py-3">Class / stream</th>
+                    <th className="px-3 py-3">Branch</th>
+                    <th className="px-3 py-3">Guardians</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/70">
+                  {students.map((student) => {
+                    const age = ageInYears(student.dateOfBirth);
+                    return (
+                      <tr key={student.id} className="transition hover:bg-page/50">
+                        <td className="px-4 py-4">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${student.fullName} for promotion`}
+                            checked={selectedStudentIds.includes(student.id)}
+                            disabled={
+                              !student.isActive ||
+                              student.lifecycleStatus !== "ACTIVE" ||
+                              !student.placement
+                            }
+                            onChange={(event) =>
+                              setSelectedStudentIds((current) =>
+                                event.target.checked
+                                  ? [...current, student.id]
+                                  : current.filter((id) => id !== student.id),
+                              )
+                            }
+                            className="size-4 accent-forest"
+                          />
+                        </td>
+                        <td className="px-5 py-4 font-semibold text-deep">
+                          {student.admissionNo || "—"}
+                        </td>
+                        <td className="px-3 py-4">
+                          <Link
+                            to={`/students/${student.id}`}
+                            className="font-semibold text-forest hover:underline"
+                          >
+                            {student.fullName}
+                          </Link>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {student.gender || "Gender not set"}
+                            {student.dateOfBirth
+                              ? ` · Born ${formatDate(student.dateOfBirth)}`
+                              : ""}
+                          </p>
+                        </td>
+                        <td className="px-3 py-4 text-xs text-deep">
+                          {age === null ? (
+                            <span className="text-muted">Not set</span>
+                          ) : (
+                            <span className="font-semibold">
+                              {formatAge(student.dateOfBirth)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-4 text-xs text-deep">
+                          {student.placement ? (
+                            <>
+                              <p className="font-semibold">
+                                {student.placement.className}
+                                {student.placement.streamName
+                                  ? ` · ${student.placement.streamName}`
+                                  : ""}
+                              </p>
+                              <p className="mt-0.5 text-muted">
+                                {student.placement.academicYear}
+                              </p>
+                            </>
+                          ) : (
+                            <span className="text-muted">
+                              {student.lifecycleStatus === "ACTIVE"
+                                ? "Not placed"
+                                : "No current enrollment"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-4 text-xs text-deep">
+                          {student.branchName || (
+                            <span className="text-muted">School-wide</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-4 text-xs text-deep">
+                          {student.guardians?.length ? (
+                            <>
+                              <p className="font-semibold">
+                                {student.guardians[0].name}
+                              </p>
+                              {student.guardians.length > 1 ? (
+                                <p className="mt-0.5 text-muted">
+                                  +{student.guardians.length - 1} more
+                                </p>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className="text-muted">No guardian linked</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                              student.lifecycleStatus === "GRADUATED"
+                                ? "bg-sky-50 text-sky-700"
+                                : student.lifecycleStatus === "WITHDRAWN"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : student.isSuspended
+                                ? "bg-error-soft text-error"
+                                : student.isActive
+                                  ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {student.lifecycleStatus === "GRADUATED"
+                              ? "Alumni"
+                              : student.lifecycleStatus === "WITHDRAWN"
+                                ? "Withdrawn"
+                                : student.isSuspended
+                              ? "Suspended"
+                              : student.isActive
+                                ? "Active"
+                                : "Inactive"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditTarget(student)}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line px-2.5 text-xs font-semibold text-forest hover:bg-mint/30"
+                            >
+                              <Pencil aria-hidden="true" className="size-3.5" />
+                              Edit
+                            </button>
+                            {student.lifecycleStatus === "ACTIVE" ? <button
+                              type="button"
+                              onClick={() => setStatusTarget(student)}
+                              className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                                student.isActive
+                                  ? "border-error/40 text-error hover:bg-error-soft"
+                                  : "border-line text-forest hover:bg-mint/30"
+                              }`}
+                            >
+                              {student.isActive ? "Deactivate" : "Reactivate"}
+                            </button> : null}
+                            {student.lifecycleStatus === "ACTIVE" ? <button
+                              type="button"
+                              onClick={() => setSuspensionTarget(student)}
+                              className={`inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                                student.isSuspended
+                                  ? "border-line text-forest hover:bg-mint/30"
+                                  : "border-error/40 text-error hover:bg-error-soft"
+                              }`}
+                            >
+                              {student.isSuspended ? "Lift suspension" : "Suspend"}
+                            </button> : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {pagination?.pageCount > 1 ? (
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
+          <div className="flex flex-col gap-3 border-t border-line px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span>
               Page {pagination.page} of {pagination.pageCount}
             </span>
@@ -798,7 +997,7 @@ export function StudentsPage() {
                   setSelectedStudentIds([]);
                   setPage((current) => current - 1);
                 }}
-                className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
+                className="min-h-11 flex-1 rounded-lg border border-line px-3.5 py-2 font-semibold text-deep disabled:opacity-40 sm:min-h-9 sm:flex-initial"
               >
                 Previous
               </button>
@@ -809,7 +1008,7 @@ export function StudentsPage() {
                   setSelectedStudentIds([]);
                   setPage((current) => current + 1);
                 }}
-                className="rounded-lg border border-line px-3 py-2 font-semibold text-deep disabled:opacity-40"
+                className="min-h-11 flex-1 rounded-lg border border-line px-3.5 py-2 font-semibold text-deep disabled:opacity-40 sm:min-h-9 sm:flex-initial"
               >
                 Next
               </button>

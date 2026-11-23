@@ -34,7 +34,7 @@ export function AppShell({ onboardingOnly = false, children = null }) {
   return (
     <div
       className={cn(
-        "mx-auto grid min-h-screen w-full max-w-[120rem] grid-cols-1 grid-rows-[auto_1fr_auto] bg-page transition-[grid-template-columns] duration-200 motion-reduce:transition-none md:grid-rows-[auto_1fr_auto]",
+        "mx-auto grid min-h-screen w-full max-w-[120rem] grid-cols-1 grid-rows-[auto_1fr_auto] overflow-x-clip bg-page transition-[grid-template-columns] duration-200 motion-reduce:transition-none md:grid-rows-[auto_1fr_auto]",
         isCollapsed
           ? "md:grid-cols-[4.5rem_minmax(0,1fr)]"
           : "md:grid-cols-[17rem_minmax(0,1fr)]",
@@ -52,7 +52,7 @@ export function AppShell({ onboardingOnly = false, children = null }) {
         isCollapsed={isCollapsed}
         onToggleCollapse={toggleCollapse}
       />
-      <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+      <main className="min-w-0 px-3.5 py-5 sm:px-6 sm:py-8 lg:px-10">
         {onboardingOnly ? children : <Outlet />}
       </main>
       <div

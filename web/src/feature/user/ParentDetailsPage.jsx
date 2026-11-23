@@ -32,9 +32,11 @@ const relationLabels = {
 
 function DetailRow({ label, value }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line/60 py-2.5 last:border-b-0">
-      <dt className="text-xs font-semibold text-muted">{label}</dt>
-      <dd className="text-right text-sm text-deep">{value || "—"}</dd>
+    <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2.5 last:border-b-0">
+      <dt className="shrink-0 text-xs font-semibold text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-sm text-deep">
+        {value || "—"}
+      </dd>
     </div>
   );
 }
@@ -145,11 +147,11 @@ export function ParentDetailsPage() {
 
   return (
     <PageContainer width="wide" className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={() => navigate("/parents")}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-forest transition hover:bg-mint/30"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to parents
@@ -161,7 +163,7 @@ export function ParentDetailsPage() {
               setLinkSearch("");
               setIsEditOpen(true);
             }}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10"
           >
             <Pencil aria-hidden="true" className="size-4" />
             Edit details
@@ -178,21 +180,21 @@ export function ParentDetailsPage() {
         />
       ) : parent ? (
         <>
-          <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-6 text-white shadow-xl sm:p-8">
+          <header className="relative overflow-hidden rounded-[2rem] bg-sidebar p-5 text-white shadow-xl sm:p-8">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full bg-mint-strong/10 blur-3xl"
             />
             <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-mint-strong">
                   <UsersRound aria-hidden="true" className="size-4" />
                   Guardian profile
                 </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+                <h1 className="mt-2 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
                   {parent.fullName}
                 </h1>
-                <p className="mt-2 text-sm text-white/70">
+                <p className="mt-2 break-words text-sm text-white/70">
                   {[
                     relationLabels[parent.relation] || parent.relation,
                     parent.phone,
@@ -278,7 +280,7 @@ export function ParentDetailsPage() {
                         </div>
                         <Link
                           to={`/students/${child.id}`}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-xs font-semibold text-forest hover:bg-mint/30"
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9 sm:px-2.5"
                         >
                           Details
                           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -305,7 +307,7 @@ export function ParentDetailsPage() {
                   {parent.userId ? (
                     <Link
                       to={`/users/${parent.userId}`}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9"
                     >
                       Open account
                       <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -313,7 +315,7 @@ export function ParentDetailsPage() {
                   ) : null}
                   <Link
                     to="/parents"
-                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9"
                   >
                     Parents directory
                     <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -329,7 +331,7 @@ export function ParentDetailsPage() {
                 <p className="mt-3 text-sm text-deep">
                   {parent.phone || "No phone on record"}
                 </p>
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1 break-all text-xs text-muted">
                   {parent.email || "No email on record"}
                 </p>
               </div>

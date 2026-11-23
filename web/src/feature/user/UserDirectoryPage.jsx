@@ -73,9 +73,22 @@ function userInitials(name) {
 }
 
 function Modal({ title, children, onClose, schoolContext }) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-deep/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -84,13 +97,13 @@ function Modal({ title, children, onClose, schoolContext }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-modal-title"
-        className="my-auto w-full max-w-2xl rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-7"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:rounded-3xl"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-4 pt-4 pb-3 sm:px-7 sm:pt-7 sm:pb-4">
+          <div className="min-w-0">
             <h2
               id="user-modal-title"
-              className="text-xl font-semibold text-deep"
+              className="text-lg font-semibold text-deep sm:text-xl"
             >
               {title}
             </h2>
@@ -102,18 +115,20 @@ function Modal({ title, children, onClose, schoolContext }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-page"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-page sm:size-9"
           >
-            ×
+            <X aria-hidden="true" className="size-4" />
           </button>
         </div>
-        {schoolContext ? (
-          <SchoolContextNotice
-            school={schoolContext.school}
-            isLoading={schoolContext.isLoading}
-          />
-        ) : null}
-        {children}
+        <div className="overflow-y-auto p-4 sm:px-7 sm:pt-5 sm:pb-7">
+          {schoolContext ? (
+            <SchoolContextNotice
+              school={schoolContext.school}
+              isLoading={schoolContext.isLoading}
+            />
+          ) : null}
+          {children}
+        </div>
       </section>
     </div>
   );
@@ -513,14 +528,14 @@ function AccountForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page"
+          className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-muted hover:bg-page sm:min-h-10"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="min-h-10 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60"
+          className="min-h-11 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60 sm:min-h-10"
         >
           {saving ? "Saving…" : isEditing ? "Save changes" : "Create account"}
         </button>
@@ -746,7 +761,7 @@ export function UserDirectoryPage() {
               type="button"
               onClick={() => setIsCreateOpen(true)}
               disabled={!selectedSchoolId}
-              className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:self-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 self-start rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto lg:self-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add a user
@@ -881,7 +896,7 @@ export function UserDirectoryPage() {
       ) : null}
 
       <section className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_18px_50px_-38px_rgba(13,47,34,0.45)]">
-        <div className="border-b border-line p-5 sm:p-6">
+        <div className="border-b border-line p-4 sm:p-6">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <h2 className="text-base font-semibold text-deep">All users</h2>
@@ -890,10 +905,10 @@ export function UserDirectoryPage() {
               </p>
             </div>
             <div
-              className={`grid gap-3 sm:grid-cols-2 xl:min-w-[42rem] ${
+              className={`grid gap-3 sm:grid-cols-2 xl:min-w-[36rem] ${
                 isBranchAdmin
-                  ? "xl:grid-cols-[minmax(15rem,1fr)_auto]"
-                  : "xl:grid-cols-[minmax(15rem,1fr)_auto_auto]"
+                  ? "xl:grid-cols-[minmax(14rem,1fr)_auto]"
+                  : "xl:grid-cols-[minmax(14rem,1fr)_auto_auto]"
               }`}
             >
               <div className="relative min-w-0">
@@ -919,7 +934,7 @@ export function UserDirectoryPage() {
                       setPage(1);
                     }}
                     aria-label="Clear search"
-                    className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-deep"
+                    className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-deep sm:right-2 sm:size-8"
                   >
                     <X aria-hidden="true" className="size-4" />
                   </button>
@@ -979,7 +994,7 @@ export function UserDirectoryPage() {
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div
-              className="inline-flex w-fit items-center gap-1 rounded-xl bg-page p-1"
+              className="flex w-full items-center gap-1 rounded-xl bg-page p-1 sm:inline-flex sm:w-fit"
               role="group"
               aria-label="Filter by account status"
             >
@@ -996,7 +1011,7 @@ export function UserDirectoryPage() {
                     setIsActive(value);
                     setPage(1);
                   }}
-                  className={`min-h-8 rounded-lg px-3 text-xs font-semibold transition ${
+                  className={`min-h-10 flex-1 rounded-lg px-2.5 text-xs font-semibold transition sm:min-h-8 sm:flex-initial sm:px-3 ${
                     isActive === value
                       ? "bg-white text-forest shadow-sm"
                       : "text-muted hover:text-deep"
@@ -1011,7 +1026,7 @@ export function UserDirectoryPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest transition hover:text-deep"
+                  className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-forest transition hover:text-deep sm:min-h-8"
                 >
                   <X aria-hidden="true" className="size-3.5" />
                   Clear filters
@@ -1027,7 +1042,7 @@ export function UserDirectoryPage() {
                 onClick={() => usersQuery.refetch()}
                 disabled={!selectedSchoolId || usersQuery.isFetching}
                 aria-label="Refresh user list"
-                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-wait disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-wait disabled:opacity-50 sm:min-h-9"
               >
                 <RefreshCw
                   aria-hidden="true"
@@ -1281,16 +1296,16 @@ export function UserDirectoryPage() {
                         </span>
                       ) : null}
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-line/70 pt-3">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
                       <span className="text-[11px] text-muted">
                         {account.lastLoginAt
                           ? `Last seen ${new Date(account.lastLoginAt).toLocaleDateString()}`
                           : "Never signed in"}
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <Link
                           to={`/users/${account.id}`}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-forest hover:bg-mint/40"
+                          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-forest hover:bg-mint/40"
                         >
                           View
                           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -1300,7 +1315,7 @@ export function UserDirectoryPage() {
                             <button
                               type="button"
                               onClick={() => setAccountToEdit(account)}
-                              className="min-h-9 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-page hover:text-deep"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-page hover:text-deep"
                             >
                               Edit
                             </button>
@@ -1310,7 +1325,7 @@ export function UserDirectoryPage() {
                                 setAccountToConfirmStatus(account)
                               }
                               disabled={statusMutation.isPending}
-                              className="min-h-9 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
                             >
                               {account.isActive ? "Deactivate" : "Activate"}
                             </button>
@@ -1342,7 +1357,7 @@ export function UserDirectoryPage() {
                   onClick={() => setPage((value) => Math.max(1, value - 1))}
                   disabled={page <= 1 || usersQuery.isFetching}
                   aria-label="Previous page"
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9"
                 >
                   <ChevronLeft aria-hidden="true" className="size-4" />
                   <span className="hidden sm:inline">Previous</span>
@@ -1359,7 +1374,7 @@ export function UserDirectoryPage() {
                     usersQuery.isFetching
                   }
                   aria-label="Next page"
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9"
                 >
                   <span className="hidden sm:inline">Next</span>
                   <ChevronRight aria-hidden="true" className="size-4" />

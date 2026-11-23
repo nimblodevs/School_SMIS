@@ -147,7 +147,7 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
                 <span className="size-1.5 rounded-full bg-mint-strong" />
                 School profile
               </p>
-              <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-4xl">
+              <h1 className="mt-3 break-words text-2xl font-semibold tracking-tight sm:text-4xl">
                 {formatSchoolName(school.schoolName)}
               </h1>
               {school.schoolMotto ? (
@@ -171,11 +171,11 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
             <Link
               to="/school/directory"
               state={{ openAddBranch: true }}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest shadow-[0_12px_28px_-14px_rgba(0,0,0,0.7)] transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-bold text-forest shadow-[0_12px_28px_-14px_rgba(0,0,0,0.7)] transition hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none sm:w-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add branches
@@ -186,7 +186,7 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
                   ? `/school/profile?schoolId=${encodeURIComponent(school.id)}`
                   : "/school/profile"
               }
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:w-auto"
             >
               <Pencil aria-hidden="true" className="size-4" />
               Edit school
@@ -330,7 +330,54 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
           description="Official school communication channels."
           icon={Phone}
         >
-          <div className="overflow-x-auto rounded-2xl border border-line">
+          <dl className="grid gap-3 sm:grid-cols-2 md:hidden">
+            <Detail
+              label="Official phone"
+              value={
+                school.officialPhone ? (
+                  <a
+                    href={`tel:${school.officialPhone}`}
+                    className="text-forest hover:text-accent"
+                  >
+                    {school.officialPhone}
+                  </a>
+                ) : null
+              }
+            />
+            <Detail
+              label="School email"
+              value={
+                school.schoolEmail ? (
+                  <a
+                    href={`mailto:${school.schoolEmail}`}
+                    className="break-all text-forest hover:text-accent"
+                  >
+                    {school.schoolEmail}
+                  </a>
+                ) : null
+              }
+            />
+            <Detail
+              label="Website"
+              value={
+                school.website ? (
+                  <a
+                    href={school.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="break-all text-forest hover:text-accent"
+                  >
+                    {school.website}
+                  </a>
+                ) : null
+              }
+            />
+            <Detail
+              label="Head office address"
+              value={school.headOfficeAddress}
+            />
+          </dl>
+          <div className="hidden overflow-x-auto rounded-2xl border border-line md:block">
             <table className="w-full min-w-[900px] border-collapse text-left">
               <thead className="bg-page/70">
                 <tr>
@@ -407,7 +454,118 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
           description="Campus locations and geographic details."
           icon={MapPinned}
         >
-          <div className="overflow-x-auto rounded-2xl border border-line">
+          <div className="space-y-3 md:hidden">
+            {locations.map((loc, index) => (
+              <article
+                key={loc.id || `${loc.name}-${index}`}
+                className="space-y-3 rounded-2xl border border-line/80 bg-page/55 p-4"
+              >
+                <div className="flex items-center gap-2">
+                  <Building2
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-forest"
+                  />
+                  <h3 className="text-sm font-semibold text-deep">
+                    {loc.name || `Location ${index + 1}`}
+                  </h3>
+                </div>
+                <dl className="grid grid-cols-1 gap-2.5 text-xs min-[360px]:grid-cols-2">
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      County
+                    </dt>
+                    <dd className="mt-0.5 font-medium text-deep">
+                      {loc.county || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Sub county
+                    </dt>
+                    <dd className="mt-0.5 font-medium text-deep">
+                      {loc.subCounty || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Ward
+                    </dt>
+                    <dd className="mt-0.5 font-medium text-deep">
+                      {loc.ward || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Area
+                    </dt>
+                    <dd className="mt-0.5 font-medium text-deep">
+                      {loc.area || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Coordinates
+                    </dt>
+                    <dd className="mt-0.5 break-words font-medium text-deep">
+                      {loc.latitude || "—"}, {loc.longitude || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Nearest landmark
+                    </dt>
+                    <dd className="mt-0.5 break-words font-medium text-deep">
+                      {loc.nearestLandmark || "—"}
+                    </dd>
+                  </div>
+                  <div className="col-span-full border-t border-line/70 pt-2">
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Administrator
+                    </dt>
+                    <dd className="mt-1 space-y-1 font-medium text-deep">
+                      <p>
+                        {loc.branchAdminName || "—"}
+                        {loc.branchAdminTitle
+                          ? ` (${
+                              loc.branchAdminTitle === "HEAD_TEACHER"
+                                ? "Head Teacher"
+                                : loc.branchAdminTitle === "PRINCIPAL"
+                                  ? "Principal"
+                                  : "Branch Admin"
+                            })`
+                          : ""}
+                      </p>
+                      {loc.branchAdminMobile ? (
+                        <a
+                          href={`tel:${loc.branchAdminMobile}`}
+                          className="block text-forest hover:text-accent"
+                        >
+                          {loc.branchAdminMobile}
+                        </a>
+                      ) : null}
+                      {loc.branchAdminAlternativeMobile ? (
+                        <a
+                          href={`tel:${loc.branchAdminAlternativeMobile}`}
+                          className="block text-forest hover:text-accent"
+                        >
+                          Alt: {loc.branchAdminAlternativeMobile}
+                        </a>
+                      ) : null}
+                      {loc.branchAdminEmail ? (
+                        <a
+                          href={`mailto:${loc.branchAdminEmail}`}
+                          className="block break-all text-forest hover:text-accent"
+                        >
+                          {loc.branchAdminEmail}
+                        </a>
+                      ) : null}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto rounded-2xl border border-line md:block">
             <table className="w-full min-w-[900px] border-collapse text-left">
               <thead className="bg-page/70">
                 <tr>
@@ -534,62 +692,117 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
           icon={UserRound}
         >
           {school.ownerships?.length ? (
-            <div className="overflow-x-auto rounded-2xl border border-line">
-              <table className="w-full min-w-[720px] border-collapse text-left">
-                <thead className="bg-page/70">
-                  <tr>
-                    {[
-                      "Role",
-                      "Ownership type",
-                      "Administrator",
-                      "Email",
-                      "Mobile",
-                      "Alternative mobile",
-                    ].map((label) => (
-                      <th
-                        key={label}
-                        scope="col"
-                        className="whitespace-nowrap px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-muted"
-                      >
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line/70">
-                  {school.ownerships.map((owner, index) => (
-                    <tr
-                      key={owner.id || owner.schoolAdminEmail}
-                      className="bg-white transition-colors hover:bg-page/50"
-                    >
-                      <th
-                        scope="row"
-                        className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-deep"
-                      >
+            <>
+              <div className="space-y-3 md:hidden">
+                {school.ownerships.map((owner, index) => (
+                  <article
+                    key={owner.id || owner.schoolAdminEmail || index}
+                    className="space-y-2.5 rounded-2xl border border-line/80 bg-page/55 p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-deep">
                         {index === 0
                           ? "Primary admin"
                           : `Owner / admin ${index + 1}`}
-                      </th>
-                      <td className="px-4 py-3 text-xs capitalize text-deep">
-                        {owner.ownershipType || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-deep">
-                        {owner.schoolAdminName || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-deep">
-                        {owner.schoolAdminEmail || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-deep">
-                        {owner.schoolAdminMobile || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-deep">
-                        {owner.alternativeMobile || "—"}
-                      </td>
+                      </h3>
+                      <span className="rounded-full bg-mint/60 px-2.5 py-1 text-[10px] font-semibold capitalize text-forest">
+                        {owner.ownershipType || "Unspecified"}
+                      </span>
+                    </div>
+                    <dl className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                          Administrator
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {owner.schoolAdminName || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                          Email
+                        </dt>
+                        <dd className="mt-0.5 break-all font-medium text-deep">
+                          {owner.schoolAdminEmail || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                          Mobile
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {owner.schoolAdminMobile || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                          Alternative mobile
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {owner.alternativeMobile || "—"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-2xl border border-line md:block">
+                <table className="w-full min-w-[720px] border-collapse text-left">
+                  <thead className="bg-page/70">
+                    <tr>
+                      {[
+                        "Role",
+                        "Ownership type",
+                        "Administrator",
+                        "Email",
+                        "Mobile",
+                        "Alternative mobile",
+                      ].map((label) => (
+                        <th
+                          key={label}
+                          scope="col"
+                          className="whitespace-nowrap px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-muted"
+                        >
+                          {label}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-line/70">
+                    {school.ownerships.map((owner, index) => (
+                      <tr
+                        key={owner.id || owner.schoolAdminEmail}
+                        className="bg-white transition-colors hover:bg-page/50"
+                      >
+                        <th
+                          scope="row"
+                          className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-deep"
+                        >
+                          {index === 0
+                            ? "Primary admin"
+                            : `Owner / admin ${index + 1}`}
+                        </th>
+                        <td className="px-4 py-3 text-xs capitalize text-deep">
+                          {owner.ownershipType || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-deep">
+                          {owner.schoolAdminName || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-deep">
+                          {owner.schoolAdminEmail || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-deep">
+                          {owner.schoolAdminMobile || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-deep">
+                          {owner.alternativeMobile || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <p className="text-sm text-muted">
               No ownership details are available.
@@ -623,7 +836,7 @@ export function SchoolProfileViewPage({ schoolId: selectedSchoolId }) {
                   <Link
                     to="/documents/preview"
                     state={{ backgroundLocation: location, document }}
-                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition hover:border-mint-strong hover:bg-mint/40 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:h-9 sm:min-h-0 sm:w-auto"
                   >
                     Preview document
                   </Link>

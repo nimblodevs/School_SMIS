@@ -63,12 +63,12 @@ export function AuthLayout({ children }) {
             className="pointer-events-none absolute -bottom-28 -right-28 size-72 rounded-full border border-forest/[0.08]"
           />
         </aside>
-        <main className="relative flex min-h-[calc(100svh-3.5rem)] items-center justify-center bg-transparent p-5 sm:p-8 lg:p-10 xl:p-14">
+        <main className="relative flex min-h-[calc(100svh-3.5rem)] items-center justify-center bg-transparent p-4 sm:p-8 lg:p-10 xl:p-14">
           <div className="w-full max-w-md">
             <Link
               to="/"
               aria-label="School SMIS home"
-              className="mx-auto mb-8 flex w-fit items-center justify-center gap-2.5 rounded-xl focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none lg:hidden"
+              className="mx-auto mb-6 flex w-fit items-center justify-center gap-2.5 rounded-xl focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:mb-8 lg:hidden"
             >
               <span className="grid size-10 place-items-center rounded-[14px] bg-forest text-on-forest shadow-[0_8px_18px_-10px_rgba(26,107,69,0.8)]">
                 <BookOpen aria-hidden="true" className="size-[18px]" />

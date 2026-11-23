@@ -116,7 +116,7 @@ export const InputField = forwardRef(function InputField(
             type="button"
             aria-label={isVisible ? 'Hide password' : 'Show password'}
             onClick={() => setIsVisible((visible) => !visible)}
-            className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+            className="absolute right-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:right-3 sm:size-8"
           >
             {isVisible ? (
               <EyeOff aria-hidden="true" className="size-4" />

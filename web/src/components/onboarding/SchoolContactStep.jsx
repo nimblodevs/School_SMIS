@@ -102,7 +102,7 @@ export function SchoolContactStep({
               });
               clearErrors("ownerships");
             }}
-            className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition-colors hover:border-mint-strong hover:bg-mint focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:self-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-forest transition-colors hover:border-mint-strong hover:bg-mint focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:h-9 sm:w-auto"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add owner / admin
@@ -129,7 +129,7 @@ export function SchoolContactStep({
                     type="button"
                     aria-label={`Remove ownership ${index + 1}`}
                     onClick={() => removeOwnership(index)}
-                    className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-error-soft hover:text-error focus-visible:ring-2 focus-visible:ring-error focus-visible:outline-none"
+                    className="grid size-11 place-items-center rounded-lg text-muted transition-colors hover:bg-error-soft hover:text-error focus-visible:ring-2 focus-visible:ring-error focus-visible:outline-none sm:size-8"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

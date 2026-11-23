@@ -557,14 +557,14 @@ export function SystemUserDashboardPage({ role }) {
 
   return (
     <PageContainer width="wide" className="space-y-6 pb-10">
-      <section className="rounded-3xl border border-line bg-white p-6 shadow-[0_20px_55px_-35px_rgba(13,47,34,0.38)] sm:p-8">
+      <section className="rounded-3xl border border-line bg-white p-5 shadow-[0_20px_55px_-35px_rgba(13,47,34,0.38)] sm:p-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{config.label}</p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-deep sm:text-4xl">{config.title}</h1>
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-deep sm:mt-3 sm:text-4xl">{config.title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{config.subtitle}</p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-mint bg-mint/12 px-3 py-1.5 text-xs font-semibold text-forest">
+          <span className="inline-flex w-fit items-center gap-2 self-start rounded-full border border-mint bg-mint/12 px-3 py-1.5 text-xs font-semibold text-forest lg:self-auto">
             <Sparkles aria-hidden="true" className="size-3.5" />
             {config.badge}
           </span>
@@ -624,13 +624,13 @@ export function SystemUserDashboardPage({ role }) {
               <Link
                 key={action.label}
                 to={action.to}
-                className="group flex items-center justify-between gap-4 rounded-2xl border border-line bg-soft px-4 py-3 transition-colors hover:border-accent/40 hover:bg-mint/8 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="group flex min-h-11 items-center justify-between gap-4 rounded-2xl border border-line bg-soft px-4 py-3 transition-colors hover:border-accent/40 hover:bg-mint/8 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-deep">{action.label}</p>
                   <p className="mt-0.5 text-xs text-muted">{action.description}</p>
                 </div>
-                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-muted transition-colors group-hover:text-accent">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white text-muted transition-colors group-hover:text-accent">
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </span>
               </Link>

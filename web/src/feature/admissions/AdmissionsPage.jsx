@@ -111,17 +111,17 @@ function Pagination({ page, pageCount, isFetching, onPageChange }) {
     pageCount <= 5 ? Array.from({ length: pageCount }, (_, index) => index + 1) : [1, ...(page > 3 ? ["start-gap"] : []), ...Array.from({ length: Math.min(3, pageCount - Math.max(2, page - 1)) }, (_, index) => Math.max(2, page - 1) + index), ...(page < pageCount - 2 ? ["end-gap"] : []), pageCount];
 
   return (
-    <nav aria-label="Admissions pages" className="flex items-center justify-between gap-3">
+    <nav aria-label="Admissions pages" className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
       <button
         type="button"
         onClick={() => onPageChange(page - 1)}
         disabled={page <= 1 || isFetching}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
         <span className="hidden sm:inline">Previous</span>
       </button>
-      <div className="flex items-center gap-1" aria-label={`Page ${page} of ${pageCount}`}>
+      <div className="flex flex-wrap items-center gap-1" aria-label={`Page ${page} of ${pageCount}`}>
         {pages.map((pageNumber) =>
           typeof pageNumber === "string" ? (
             <span key={pageNumber} aria-hidden="true" className="grid size-7 place-items-center text-xs text-muted">
@@ -135,7 +135,7 @@ function Pagination({ page, pageCount, isFetching, onPageChange }) {
               aria-current={pageNumber === page ? "page" : undefined}
               disabled={isFetching}
               onClick={() => onPageChange(pageNumber)}
-              className={`grid size-9 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`grid size-10 place-items-center rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:size-9 ${
                 pageNumber === page ? "bg-forest text-on-forest shadow-sm" : "text-muted hover:bg-page hover:text-deep"
               }`}
             >
@@ -148,7 +148,7 @@ function Pagination({ page, pageCount, isFetching, onPageChange }) {
         type="button"
         onClick={() => onPageChange(page + 1)}
         disabled={page >= pageCount || isFetching}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-deep transition hover:bg-page focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9"
       >
         <span className="hidden sm:inline">Next</span>
         <ChevronRight aria-hidden="true" className="size-4" />
@@ -253,7 +253,7 @@ export function AdmissionsPage() {
   );
 
   useEffect(() => {
-    if (!isDocumentModalOpen && !previewDocument && !viewTarget) return undefined;
+    if (!isDocumentModalOpen && !previewDocument && !viewTarget && !editTarget) return undefined;
 
     const previousOverflow = window.document.body.style.overflow;
     window.document.body.style.overflow = "hidden";
@@ -262,6 +262,12 @@ export function AdmissionsPage() {
       if (enrollConfirmationTarget) return;
       if (previewDocument) {
         closeDocumentPreview();
+      } else if (editTarget) {
+        if (!resubmitMutation.isPending && !uploadMutation.isPending && !(resubmittedApplicationId === editTarget?.id && resubmitDocumentFiles.length)) {
+          setEditTarget(null);
+          setResubmitDocumentFiles([]);
+          setResubmittedApplicationId("");
+        }
       } else if (viewTarget) {
         setViewTarget(null);
       } else {
@@ -276,7 +282,7 @@ export function AdmissionsPage() {
       window.document.removeEventListener("keydown", handleKeyDown);
       window.document.body.style.overflow = previousOverflow;
     };
-  }, [enrollConfirmationTarget, isDocumentModalOpen, previewDocument, viewTarget]);
+  }, [editTarget, enrollConfirmationTarget, isDocumentModalOpen, previewDocument, resubmitDocumentFiles.length, resubmitMutation.isPending, resubmittedApplicationId, uploadMutation.isPending, viewTarget]);
 
   const schoolId = isPlatformAdmin ? supportSchoolId : user?.schoolId || "";
   useEffect(() => {
@@ -782,7 +788,7 @@ export function AdmissionsPage() {
                   <p className="mt-1.5 max-w-xl text-sm leading-5 text-white/75">Capture the learner profile, guardian contact, and required documents.</p>
                 </div>
               </div>
-              <Button variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/15" onClick={() => navigate("/admissions")}>
+              <Button variant="outline" className="w-full border-white/25 bg-white/10 text-white hover:bg-white/15 sm:w-auto" onClick={() => navigate("/admissions")}>
                 <ArrowLeft className="size-4" /> Application register
               </Button>
             </div>
@@ -925,6 +931,7 @@ export function AdmissionsPage() {
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full sm:w-auto"
                   disabled={Boolean(createdApplicationId)}
                   onClick={() => {
                     setPendingDocumentFiles([]);
@@ -938,7 +945,7 @@ export function AdmissionsPage() {
               {documentFiles.length ? (
                 <ul className="divide-y divide-line rounded-lg border border-line bg-white" aria-label="Selected application documents">
                   {documentFiles.map((document) => (
-                    <li key={document.key} className="flex flex-wrap items-center gap-3 p-3">
+                    <li key={document.key} className="flex flex-wrap items-center gap-2 p-3 sm:gap-3">
                       <FileText className="size-4 shrink-0 text-forest" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-deep">{document.name}</span>
@@ -946,11 +953,11 @@ export function AdmissionsPage() {
                           {document.file.name} · {(document.file.size / 1024 / 1024).toFixed(2)} MB
                         </span>
                       </span>
-                      <button type="button" onClick={() => openDocumentPreview(document)} className="rounded px-2 py-1 text-xs font-semibold text-forest hover:bg-mint/40">
+                      <button type="button" onClick={() => openDocumentPreview(document)} className="min-h-10 rounded-lg px-2.5 py-1 text-xs font-semibold text-forest hover:bg-mint/40 sm:min-h-8">
                         Preview
                       </button>
                       {!createdApplicationId ? (
-                        <button type="button" aria-label={`Remove ${document.file.name}`} onClick={() => setDocumentFiles((current) => current.filter((item) => item.key !== document.key))}>
+                        <button type="button" aria-label={`Remove ${document.file.name}`} onClick={() => setDocumentFiles((current) => current.filter((item) => item.key !== document.key))} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-page hover:text-error sm:size-8">
                           <X className="size-4" />
                         </button>
                       ) : null}
@@ -965,10 +972,11 @@ export function AdmissionsPage() {
               <p className="text-xs text-muted">
                 Review the applicant and guardian details before submitting.
               </p>
-              <div className="flex flex-wrap justify-end gap-3">
+              <div className="flex w-full flex-wrap justify-end gap-3 sm:w-auto">
               {createdApplicationId ? (
                 <Button
                   type="button"
+                  className="w-full sm:w-auto"
                   disabled={uploadMutation.isPending || !documentFiles.length}
                   onClick={() =>
                     uploadMutation.mutate({
@@ -980,7 +988,7 @@ export function AdmissionsPage() {
                   Retry document upload
                 </Button>
               ) : (
-                <Button type="submit" disabled={createMutation.isPending || uploadMutation.isPending || !years.length || !streams.length}>
+                <Button type="submit" className="w-full sm:w-auto" disabled={createMutation.isPending || uploadMutation.isPending || !years.length || !streams.length}>
                   <UserPlus className="size-4" />
                   {createMutation.isPending || uploadMutation.isPending ? "Submitting…" : "Submit application"}
                 </Button>
@@ -990,28 +998,33 @@ export function AdmissionsPage() {
           </form>
           {isDocumentModalOpen ? (
             <div
-              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm"
+              className="fixed inset-0 z-50 grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                   closeDocumentUploadModal();
                 }
               }}
             >
-              <div className="relative my-auto w-full max-w-xl">
-                <button type="button" aria-label="Close document upload dialog" onClick={closeDocumentUploadModal} className="absolute -top-11 right-0 grid size-9 place-items-center rounded-full border border-white/40 bg-white text-muted shadow-lg hover:bg-page">
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-                <section role="dialog" aria-modal="true" aria-labelledby="admission-document-upload-title" className="rounded-2xl border border-line bg-white p-5 shadow-2xl sm:p-7">
-                  <div className="mb-5 flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Application attachments</p>
-                      <h2 id="admission-document-upload-title" className="mt-1 text-lg font-bold text-deep">
-                        Add supporting documents
-                      </h2>
-                      <p className="mt-1 text-sm text-muted">Choose files or drag them into the drop area.</p>
-                      {applicantDateOfBirth ? <p className="mt-1 text-xs font-medium text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
-                    </div>
+              <section role="dialog" aria-modal="true" aria-labelledby="admission-document-upload-title" className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
+                <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-5 py-4 sm:px-7 sm:py-5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Application attachments</p>
+                    <h2 id="admission-document-upload-title" className="mt-1 text-lg font-bold text-deep">
+                      Add supporting documents
+                    </h2>
+                    <p className="mt-1 text-sm text-muted">Choose files or drag them into the drop area.</p>
+                    {applicantDateOfBirth ? <p className="mt-1 text-xs font-medium text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
                   </div>
+                  <button
+                    type="button"
+                    aria-label="Close document upload dialog"
+                    onClick={closeDocumentUploadModal}
+                    className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-page/60 text-muted transition hover:bg-page hover:text-deep sm:size-9"
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5">
                   {pendingDocumentFiles.length ? (
                     <div className="mb-4">
                       <p className="mb-2 text-xs font-semibold text-deep">
@@ -1038,7 +1051,7 @@ export function AdmissionsPage() {
                               type="button"
                               aria-label={`Remove ${document.file.name}`}
                               onClick={() => setPendingDocumentFiles((current) => current.filter((item) => item.key !== document.key))}
-                              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-page hover:text-error"
+                              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-page hover:text-error sm:size-9"
                             >
                               <X aria-hidden="true" className="size-4" />
                             </button>
@@ -1059,7 +1072,7 @@ export function AdmissionsPage() {
                     }}
                   />
                   <div
-                    className={`rounded-xl border-2 border-dashed px-5 py-9 text-center transition ${isDocumentDragActive ? "border-forest bg-mint/30" : "border-line bg-page/50"}`}
+                    className={`rounded-xl border-2 border-dashed px-4 py-8 text-center transition sm:px-5 sm:py-9 ${isDocumentDragActive ? "border-forest bg-mint/30" : "border-line bg-page/50"}`}
                     onDragEnter={(event) => {
                       event.preventDefault();
                       setIsDocumentDragActive(true);
@@ -1083,18 +1096,21 @@ export function AdmissionsPage() {
                     <Upload aria-hidden="true" className="mx-auto size-7 text-forest" />
                     <p className="mt-3 text-sm font-semibold text-deep">Drag and drop files here</p>
                     <p className="mt-1 text-xs text-muted">PDF, JPG, PNG, or WebP · Up to 10 MB per file</p>
-                    <Button type="button" variant="outline" className="mt-4" onClick={() => documentInputRef.current?.click()}>
+                    <Button type="button" variant="outline" className="mt-4 w-full sm:w-auto" onClick={() => documentInputRef.current?.click()}>
                       Browse files
                     </Button>
                   </div>
-                  <div className="mt-5 flex justify-end">
-                    <Button type="button" disabled={!pendingDocumentFiles.length} onClick={confirmDocumentUpload}>
-                      <Upload aria-hidden="true" className="size-4" />
-                      Upload documents
-                    </Button>
-                  </div>
-                </section>
-              </div>
+                </div>
+                <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line/70 bg-page/40 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+                  <Button type="button" variant="outline" className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={closeDocumentUploadModal}>
+                    Cancel
+                  </Button>
+                  <Button type="button" className="min-h-11 w-full sm:min-h-10 sm:w-auto" disabled={!pendingDocumentFiles.length} onClick={confirmDocumentUpload}>
+                    <Upload aria-hidden="true" className="size-4" />
+                    Upload documents
+                  </Button>
+                </footer>
+              </section>
             </div>
           ) : null}
         </section>
@@ -1107,12 +1123,12 @@ export function AdmissionsPage() {
                 <p className="mt-1 text-sm text-white/75">Review applications and guide accepted learners toward enrollment.</p>
               </div>
                 {canManage ? (
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button onClick={() => navigate("/admissions/new")} className="bg-white text-forest shadow-sm hover:bg-mint">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:shrink-0 sm:flex-wrap">
+                    <Button onClick={() => navigate("/admissions/new")} className="w-full bg-white text-forest shadow-sm hover:bg-mint sm:w-auto">
                       <Plus aria-hidden="true" className="size-4" />
                       New application
                     </Button>
-                    <Button variant="outline" onClick={() => navigate("/admissions/academic-years")} className="border-white/25 bg-white/10 text-white hover:bg-white/15">
+                    <Button variant="outline" onClick={() => navigate("/admissions/academic-years")} className="w-full border-white/25 bg-white/10 text-white hover:bg-white/15 sm:w-auto">
                       <GraduationCap aria-hidden="true" className="size-4" />
                       Academic setup
                     </Button>
@@ -1137,11 +1153,11 @@ export function AdmissionsPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {hasActiveFilters ? (
                     <Button
                       variant="ghost"
-                      className="h-9 justify-center px-3 text-xs"
+                      className="h-11 justify-center px-3 text-xs sm:h-9"
                       onClick={() => {
                         setSearch("");
                         setStatus("");
@@ -1413,8 +1429,8 @@ export function AdmissionsPage() {
                         </span>
                         <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(application.status)}`}>{displayStatus(application.status)}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-3 rounded-xl bg-soft p-3">
-                        <div className="col-span-2">
+                      <div className="grid grid-cols-1 gap-3 rounded-xl bg-soft p-3 min-[380px]:grid-cols-2">
+                        <div className="col-span-full">
                           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Previous school / mean grade</p>
                           <p className="mt-1 truncate text-xs font-medium text-deep">
                             {application.previousSchool || "—"}
@@ -1438,22 +1454,22 @@ export function AdmissionsPage() {
                         </div>
                       </div>
                       <div className="flex flex-wrap justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setViewTarget(application)}>
+                        <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={() => setViewTarget(application)}>
                           <Eye aria-hidden="true" className="size-4" />
                           View
                         </Button>
                         {canManage && ["SUBMITTED", "RESUBMITTED", "UNDER_REVIEW", "WAITLISTED"].includes(application.status) ? (
-                          <Button size="sm" onClick={() => setViewTarget(application)}>
+                          <Button size="sm" className="min-h-11 sm:min-h-9" onClick={() => setViewTarget(application)}>
                             Review application
                           </Button>
                         ) : null}
                         {canManage && application.status === "ACCEPTED" ? (
-                          <Button size="sm" disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(application)}>
+                          <Button size="sm" className="min-h-11 sm:min-h-9" disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(application)}>
                             Enroll
                           </Button>
                         ) : null}
                         {canManage && application.status === "RETURNED" ? (
-                          <Button variant="outline" size="sm" onClick={() => openResubmitModal(application)}>
+                          <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={() => openResubmitModal(application)}>
                             Resubmit
                           </Button>
                         ) : null}
@@ -1515,7 +1531,7 @@ export function AdmissionsPage() {
                         setPageSize(Number(event.target.value));
                         setPage(1);
                       }}
-                      className="h-8 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint"
+                      className="h-11 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-deep outline-none focus:border-forest focus:ring-2 focus:ring-mint sm:h-8"
                     >
                       {APPLICATIONS_PAGE_SIZE_OPTIONS.map((size) => (
                         <option key={size} value={size}>
@@ -1532,31 +1548,41 @@ export function AdmissionsPage() {
 
           {viewTarget ? (
             <div
-              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/55 p-3 backdrop-blur-sm sm:p-6"
+              className="fixed inset-0 z-50 grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-6"
               onMouseDown={(event) => event.target === event.currentTarget && setViewTarget(null)}
             >
               <section
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="application-details-title"
-                className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+                className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:my-auto sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl"
               >
-                <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-5 text-white sm:px-7">
+                <header className="relative isolate shrink-0 overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-4 text-white sm:px-7 sm:py-5">
                   <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-52 rounded-full border border-white/10" />
-                  <div className="relative flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong">
-                        {`${viewTarget.firstName?.[0] || ""}${viewTarget.lastName?.[0] || ""}`.toUpperCase()}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">Application details</p>
-                        <h2 id="application-details-title" className="mt-1 truncate text-lg font-bold sm:text-xl">
-                          {viewTarget.firstName} {viewTarget.middleName} {viewTarget.lastName}
-                        </h2>
-                        <p className="mt-1 mb-2 truncate text-xs text-white/70">{viewTarget.applicationNo}</p>
+                  <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                    <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-start">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong sm:size-12">
+                          {`${viewTarget.firstName?.[0] || ""}${viewTarget.lastName?.[0] || ""}`.toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-mint-strong">Application details</p>
+                          <h2 id="application-details-title" className="mt-1 truncate text-base font-bold sm:text-xl">
+                            {viewTarget.firstName} {viewTarget.middleName} {viewTarget.lastName}
+                          </h2>
+                          <p className="mt-0.5 truncate text-xs text-white/70">{viewTarget.applicationNo}</p>
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        aria-label="Close details"
+                        onClick={() => setViewTarget(null)}
+                        className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:hidden"
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                      </button>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass(viewTarget.status)}`}>
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                         {displayStatus(viewTarget.status)}
@@ -1565,7 +1591,7 @@ export function AdmissionsPage() {
                         type="button"
                         aria-label="Close details"
                         onClick={() => setViewTarget(null)}
-                        className="grid size-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        className="hidden size-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:grid"
                       >
                         <X aria-hidden="true" className="size-4" />
                       </button>
@@ -1662,12 +1688,12 @@ export function AdmissionsPage() {
                     {!documentsQuery.isPending && !(documentsQuery.data?.data?.items || []).length ? <p className="rounded-xl bg-page/60 p-3 text-sm text-muted">No supporting documents attached.</p> : null}
                     <ul className="space-y-2">
                       {(documentsQuery.data?.data?.items || []).map((document) => (
-                        <li key={document.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-page/60 px-3 py-2.5">
+                        <li key={document.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-page/60 px-3 py-2.5">
                           <span className="flex min-w-0 items-center gap-2 text-sm">
                             <FileText aria-hidden="true" className="size-4 shrink-0 text-forest" />
                             <span className="truncate">{document.fileName}</span>
                           </span>
-                          <Button size="sm" variant="outline" onClick={() => downloadDocument(document)}>Preview</Button>
+                          <Button size="sm" variant="outline" className="min-h-10 shrink-0 sm:min-h-9" onClick={() => downloadDocument(document)}>Preview</Button>
                         </li>
                       ))}
                     </ul>
@@ -1738,14 +1764,14 @@ export function AdmissionsPage() {
                   ) : null}
                   {canManage && viewTarget.status === "ACCEPTED" ? (
                     <div className="flex justify-end">
-                      <Button disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(viewTarget)}>
+                      <Button className="w-full sm:w-auto" disabled={enrollMutation.isPending} onClick={() => setEnrollConfirmationTarget(viewTarget)}>
                         Enroll applicant
                       </Button>
                     </div>
                   ) : null}
                 </div>
-                <footer className="flex justify-end border-t border-line bg-page/40 px-4 py-3 sm:px-6">
-                  <Button variant="outline" onClick={() => setViewTarget(null)}>Close</Button>
+                <footer className="flex shrink-0 justify-end border-t border-line bg-page/40 px-4 py-3 sm:px-6">
+                  <Button variant="outline" className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => setViewTarget(null)}>Close</Button>
                 </footer>
               </section>
             </div>
@@ -1764,7 +1790,7 @@ export function AdmissionsPage() {
 
           {editTarget ? (
             <div
-              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
+              className="fixed inset-0 z-50 grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-6"
               onMouseDown={(event) => event.target === event.currentTarget && closeResubmitModal()}
             >
               <form
@@ -1772,13 +1798,13 @@ export function AdmissionsPage() {
                 aria-modal="true"
                 aria-labelledby="resubmit-dialog-title"
                 onSubmit={submitCorrections}
-                className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+                className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:my-auto sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl"
               >
-                <header className="relative isolate overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-5 text-white sm:px-7">
+                <header className="relative isolate shrink-0 overflow-hidden bg-[linear-gradient(118deg,#123b2b_0%,#1a6b45_68%,#33845a_100%)] px-5 py-4 text-white sm:px-7 sm:py-5">
                   <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-52 rounded-full border border-white/10" />
-                  <div className="relative flex items-start justify-between gap-4">
+                  <div className="relative flex items-start justify-between gap-3 sm:gap-4">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-sm font-bold text-mint-strong sm:size-12">
                         {`${editTarget.firstName?.[0] || ""}${editTarget.lastName?.[0] || ""}`.toUpperCase()}
                       </span>
                       <div className="min-w-0">
@@ -1789,7 +1815,7 @@ export function AdmissionsPage() {
                           {resubmittedApplicationId === editTarget.id ? "Upload requested documents" : "Review and resubmit"}
                         </h2>
                         <div className="mt-1 min-w-0">
-                          <p className="truncate text-lg font-bold text-white sm:text-xl">
+                          <p className="truncate text-base font-bold text-white sm:text-xl">
                             {editTarget.firstName} {editTarget.middleName} {editTarget.lastName}
                           </p>
                           <p className="mt-0.5 truncate text-xs text-white/70">{editTarget.applicationNo}</p>
@@ -1797,7 +1823,7 @@ export function AdmissionsPage() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[9px] font-semibold text-white sm:px-2.5 sm:text-[10px]">
+                      <span className="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white sm:inline-flex">
                         {formatAge(editTarget.dateOfBirth)}
                       </span>
                       <button
@@ -1805,7 +1831,7 @@ export function AdmissionsPage() {
                         aria-label="Close corrections"
                         onClick={closeResubmitModal}
                         disabled={resubmitMutation.isPending || uploadMutation.isPending || (resubmittedApplicationId === editTarget.id && resubmitDocumentFiles.length > 0)}
-                        className="grid size-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
+                        className="grid size-11 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40 sm:size-9"
                       >
                         <X aria-hidden="true" className="size-4" />
                       </button>
@@ -1813,6 +1839,9 @@ export function AdmissionsPage() {
                   </div>
                   <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-white/15 pt-3">
                     <span className="rounded-full bg-amber-300/15 px-2.5 py-1 text-[10px] font-semibold text-amber-100">Returned for corrections</span>
+                    <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white sm:hidden">
+                      {formatAge(editTarget.dateOfBirth)}
+                    </span>
                     <span className="text-xs text-white/70">
                       {resubmittedApplicationId === editTarget.id
                         ? "Corrections saved · upload documents to finish"
@@ -1889,7 +1918,7 @@ export function AdmissionsPage() {
                         <h3 id="resubmit-documents-title" className="text-sm font-bold text-deep">Supporting documents</h3>
                         <p className="mt-0.5 text-xs text-muted">Add documents requested by the reviewer. PDF, JPG, PNG, or WebP · up to 10 MB each.</p>
                       </div>
-                      <Button type="button" variant="outline" className="ml-auto shrink-0" disabled={resubmitMutation.isPending || uploadMutation.isPending} onClick={() => resubmitDocumentInputRef.current?.click()}>
+                      <Button type="button" variant="outline" className="w-full shrink-0 sm:ml-auto sm:w-auto" disabled={resubmitMutation.isPending || uploadMutation.isPending} onClick={() => resubmitDocumentInputRef.current?.click()}>
                         <Upload aria-hidden="true" className="size-4" />
                         Add documents
                       </Button>
@@ -1908,7 +1937,7 @@ export function AdmissionsPage() {
                     {resubmitDocumentFiles.length ? (
                       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white" aria-label="Selected resubmission documents">
                         {resubmitDocumentFiles.map((document) => (
-                          <li key={document.key} className="flex items-center gap-3 px-3 py-2.5">
+                          <li key={document.key} className="flex items-center gap-2 px-3 py-2.5 sm:gap-3">
                             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mint/50 text-forest">
                               <FileText aria-hidden="true" className="size-4" />
                             </span>
@@ -1916,7 +1945,7 @@ export function AdmissionsPage() {
                               <span className="block truncate text-xs font-semibold text-deep">{document.file.name}</span>
                               <span className="text-[10px] text-muted">{(document.file.size / 1024 / 1024).toFixed(2)} MB</span>
                             </span>
-                            <button type="button" onClick={() => openDocumentPreview(document)} className="rounded px-2 py-1 text-xs font-semibold text-forest hover:bg-mint/40">
+                            <button type="button" onClick={() => openDocumentPreview(document)} className="min-h-10 rounded-lg px-2.5 py-1 text-xs font-semibold text-forest hover:bg-mint/40 sm:min-h-8">
                               Preview
                             </button>
                             <button
@@ -1924,7 +1953,7 @@ export function AdmissionsPage() {
                               aria-label={`Remove ${document.file.name}`}
                               disabled={resubmitMutation.isPending || uploadMutation.isPending}
                               onClick={() => setResubmitDocumentFiles((current) => current.filter((item) => item.key !== document.key))}
-                              className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-error disabled:opacity-50"
+                              className="grid size-10 place-items-center rounded-lg text-muted transition hover:bg-page hover:text-error disabled:opacity-50 sm:size-8"
                             >
                               <X aria-hidden="true" className="size-4" />
                             </button>
@@ -1939,11 +1968,11 @@ export function AdmissionsPage() {
                   </section>
                 </div>
 
-                <footer className="flex flex-col-reverse gap-2 border-t border-line bg-page/40 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
-                  <Button type="button" variant="outline" disabled={resubmitMutation.isPending || uploadMutation.isPending || (resubmittedApplicationId === editTarget.id && resubmitDocumentFiles.length > 0)} onClick={closeResubmitModal}>
+                <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-page/40 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+                  <Button type="button" variant="outline" className="min-h-11 w-full sm:min-h-10 sm:w-auto" disabled={resubmitMutation.isPending || uploadMutation.isPending || (resubmittedApplicationId === editTarget.id && resubmitDocumentFiles.length > 0)} onClick={closeResubmitModal}>
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={resubmitMutation.isPending || uploadMutation.isPending}>
+                  <Button type="submit" className="min-h-11 w-full sm:min-h-10 sm:w-auto" disabled={resubmitMutation.isPending || uploadMutation.isPending}>
                     {resubmitMutation.isPending
                       ? "Submitting corrections…"
                       : uploadMutation.isPending
@@ -1960,7 +1989,7 @@ export function AdmissionsPage() {
       )}
       {previewDocument && previewUrl ? (
         <div
-          className="fixed inset-0 z-[60] grid place-items-center overflow-hidden bg-deep/60 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-[60] grid items-end justify-items-center overflow-hidden bg-[#091410]/70 p-0 backdrop-blur-sm sm:place-items-center sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               closeDocumentPreview();
@@ -1971,9 +2000,9 @@ export function AdmissionsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="admission-document-preview-title"
-            className="flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)]"
+            className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl"
           >
-            <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 sm:px-6">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3 sm:gap-4 sm:px-6">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest">Supporting document</p>
                 <h2 id="admission-document-preview-title" className="mt-1 truncate text-base font-semibold text-deep">
@@ -1983,11 +2012,11 @@ export function AdmissionsPage() {
                 {applicantDateOfBirth ? <p className="text-xs text-muted">Applicant age: {formatAge(applicantDateOfBirth)}</p> : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <a href={previewUrl} download={previewDocument.file.name} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
+                <a href={previewUrl} download={previewDocument.file.name} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest sm:h-9 sm:min-w-0">
                   <Download aria-hidden="true" className="size-4" />
                   <span className="hidden sm:inline">Download</span>
                 </a>
-                <button type="button" aria-label="Close document preview" onClick={closeDocumentPreview} className="grid size-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-page">
+                <button type="button" aria-label="Close document preview" onClick={closeDocumentPreview} className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-page sm:size-9">
                   <X aria-hidden="true" className="size-4" />
                 </button>
               </div>

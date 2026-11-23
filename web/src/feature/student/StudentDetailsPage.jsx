@@ -68,9 +68,11 @@ const enrollmentStatusLabels = {
 
 function DetailRow({ label, value }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line/60 py-2.5 last:border-b-0">
-      <dt className="text-xs font-semibold text-muted">{label}</dt>
-      <dd className="text-right text-sm text-deep">{value || "—"}</dd>
+    <div className="flex flex-col gap-1 border-b border-line/60 py-2.5 last:border-b-0 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between min-[380px]:gap-4">
+      <dt className="shrink-0 text-xs font-semibold text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-sm text-deep min-[380px]:text-right">
+        {value || "—"}
+      </dd>
     </div>
   );
 }
@@ -94,7 +96,7 @@ function MoveToClassForm({ years, classes, currentPlacement, saving, onSubmitted
   return (
     <form
       onSubmit={submit}
-      className="grid gap-3 rounded-2xl bg-page/70 p-4 sm:grid-cols-4"
+      className="grid gap-3 rounded-2xl bg-page/70 p-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       <label className="grid gap-1.5 text-xs font-semibold text-deep">
         Academic year
@@ -149,7 +151,7 @@ function MoveToClassForm({ years, classes, currentPlacement, saving, onSubmitted
         <button
           type="submit"
           disabled={!canSubmit || saving}
-          className="min-h-10 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
+          className="min-h-11 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50 sm:min-h-10"
         >
           {saving
             ? "Saving…"
@@ -195,7 +197,7 @@ function StudentLifecycleForm({ status, saving, onSubmitted }) {
         <button
           type="submit"
           disabled={reason.trim().length < 3 || saving}
-          className={`min-h-10 rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 ${
+          className={`min-h-11 w-full rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 sm:min-h-10 sm:w-auto ${
             isGraduation
               ? "bg-forest text-on-forest hover:bg-forest-dark"
               : "bg-error text-on-error hover:bg-error/90"
@@ -374,21 +376,21 @@ export function StudentDetailsPage() {
 
   return (
     <PageContainer width="wide" className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <button
           type="button"
           onClick={() => navigate("/students")}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-forest transition hover:bg-mint/30"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10 sm:w-auto"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to students
         </button>
         {student ? (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             <button
               type="button"
               onClick={() => setIsEditOpen(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10 sm:flex-initial"
             >
               <Pencil aria-hidden="true" className="size-4" />
               Edit details
@@ -398,18 +400,18 @@ export function StudentDetailsPage() {
             !student.isSuspended ? (
               <Link
                 to={`/transport?studentId=${student.id}`}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-3.5 text-sm font-bold text-on-forest transition hover:bg-forest-dark"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-forest px-3.5 text-sm font-bold text-on-forest transition hover:bg-forest-dark sm:min-h-10 sm:flex-initial"
               >
                 <BusFront aria-hidden="true" className="size-4" />
                 Assign transport
               </Link>
             ) : null}
             <details className="relative">
-              <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10">
                 <Ellipsis aria-hidden="true" className="size-4" />
                 More
               </summary>
-              <div className="absolute right-0 z-30 mt-2 grid min-w-48 gap-1 rounded-xl border border-line bg-white p-1.5 shadow-xl">
+              <div className="absolute right-0 z-30 mt-2 grid min-w-48 max-w-[calc(100vw-2rem)] gap-1 rounded-xl border border-line bg-white p-1.5 shadow-xl">
                 {student.lifecycleStatus === "ACTIVE" ? (
                   <>
                     <button
@@ -418,7 +420,7 @@ export function StudentDetailsPage() {
                         closeActionsMenu(event);
                         setStatusDialogOpen(true);
                       }}
-                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page"
+                      className="min-h-11 rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page sm:min-h-9"
                     >
                       {student.isActive ? "Deactivate" : "Reactivate"}
                     </button>
@@ -428,7 +430,7 @@ export function StudentDetailsPage() {
                         closeActionsMenu(event);
                         setLifecycleTarget("WITHDRAWN");
                       }}
-                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-error hover:bg-error-soft"
+                      className="min-h-11 rounded-lg px-3 py-2 text-left text-xs font-semibold text-error hover:bg-error-soft sm:min-h-9"
                     >
                       <LogOut aria-hidden="true" className="mr-2 inline size-3.5" />
                       Withdraw student
@@ -439,7 +441,7 @@ export function StudentDetailsPage() {
                         closeActionsMenu(event);
                         setLifecycleTarget("GRADUATED");
                       }}
-                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-forest hover:bg-mint/30"
+                      className="min-h-11 rounded-lg px-3 py-2 text-left text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9"
                     >
                       <GraduationCap
                         aria-hidden="true"
@@ -453,7 +455,7 @@ export function StudentDetailsPage() {
                         closeActionsMenu(event);
                         setSuspensionDialogOpen(true);
                       }}
-                      className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page"
+                      className="min-h-11 rounded-lg px-3 py-2 text-left text-xs font-semibold text-deep hover:bg-page sm:min-h-9"
                     >
                       {student.isSuspended ? "Lift suspension" : "Suspend"}
                     </button>
@@ -497,7 +499,7 @@ export function StudentDetailsPage() {
                   Student details
                 </p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-bold tracking-tight text-deep sm:text-2xl">
+                  <h1 className="break-words text-xl font-bold tracking-tight text-deep sm:text-2xl">
                     {student.fullName}
                   </h1>
                   <span
@@ -524,7 +526,7 @@ export function StudentDetailsPage() {
                             : "Inactive"}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-xs text-muted sm:text-sm">
+                <p className="mt-1 break-words text-xs text-muted sm:text-sm">
                   {student.admissionNo || "No admission number"}
                   {currentPlacement
                     ? ` · ${currentPlacement.className}${currentPlacement.streamName ? ` ${currentPlacement.streamName}` : ""}`
@@ -561,7 +563,7 @@ export function StudentDetailsPage() {
                 key={sectionId}
                 href={`#${sectionId}`}
                 onClick={() => setActiveProfileSection(sectionId)}
-                className={`shrink-0 border-b-2 px-3 py-3 text-xs font-semibold transition ${
+                className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 py-2 text-xs font-semibold transition ${
                   activeProfileSection === sectionId
                     ? "border-forest text-forest"
                     : "border-transparent text-muted hover:text-deep"
@@ -859,7 +861,7 @@ export function StudentDetailsPage() {
                 !student.isSuspended ? (
                   <Link
                     to={`/transport?studentId=${student.id}`}
-                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-bold text-on-forest transition hover:bg-forest-dark"
+                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-bold text-on-forest transition hover:bg-forest-dark sm:min-h-9"
                   >
                     <BusFront aria-hidden="true" className="size-3.5" />
                     Assign transport
@@ -907,7 +909,7 @@ export function StudentDetailsPage() {
                 {student.userId ? (
                   <Link
                     to={`/users/${student.userId}`}
-                    className="mt-3 inline-flex min-h-9 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30"
+                    className="mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9"
                   >
                     Open account
                   </Link>

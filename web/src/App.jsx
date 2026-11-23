@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Component, lazy, Suspense } from "react";
 import {
   Navigate,
   Route,
@@ -14,160 +14,290 @@ import { LoadingState } from "./components/ui/LoadingState.jsx";
 import { canAccessAllPagesInDevelopment } from "./lib/developmentPageAccess.js";
 import { useAuth } from "./lib/useAuth.js";
 
-const ChangePasswordPage = lazy(() =>
-  import("./feature/auth/pages/ChangePasswordPage.jsx").then((module) => ({
-    default: module.ChangePasswordPage,
-  })),
+function isDynamicImportError(error) {
+  const message = String(error?.message || error || "").toLowerCase();
+  return (
+    message.includes("failed to fetch dynamically imported module") ||
+    message.includes("importing a module script failed") ||
+    message.includes("error loading dynamically imported module") ||
+    message.includes("chunkloaderror")
+  );
+}
+
+function lazyWithRetry(importer, name) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (error) {
+      if (isDynamicImportError(error) && typeof window !== "undefined") {
+        const storageKey = `schoolSmisChunkReload:${name}`;
+        const lastReload = Number(
+          window.sessionStorage.getItem(storageKey) || 0,
+        );
+        if (!Number.isFinite(lastReload) || Date.now() - lastReload > 15_000) {
+          window.sessionStorage.setItem(storageKey, String(Date.now()));
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="grid min-h-screen place-items-center bg-page px-4 py-10">
+          <div className="w-full max-w-md rounded-3xl border border-line bg-white p-6 text-center shadow-sm sm:p-8">
+            <h1 className="text-lg font-semibold text-deep">
+              Unable to load this page
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              A newer version of the app may be available or your connection was
+              interrupted. Reload the page to continue.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+            >
+              Reload page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const ChangePasswordPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/ChangePasswordPage.jsx").then((module) => ({
+      default: module.ChangePasswordPage,
+    })),
+  "ChangePasswordPage",
 );
-const ForgotPasswordPage = lazy(() =>
-  import("./feature/auth/pages/ForgotPasswordPage.jsx").then((module) => ({
-    default: module.ForgotPasswordPage,
-  })),
+const ForgotPasswordPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/ForgotPasswordPage.jsx").then((module) => ({
+      default: module.ForgotPasswordPage,
+    })),
+  "ForgotPasswordPage",
 );
-const LoginPage = lazy(() =>
-  import("./feature/auth/pages/LoginPage.jsx").then((module) => ({
-    default: module.LoginPage,
-  })),
+const LoginPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/LoginPage.jsx").then((module) => ({
+      default: module.LoginPage,
+    })),
+  "LoginPage",
 );
-const ResendOtpPage = lazy(() =>
-  import("./feature/auth/pages/ResendOtpPage.jsx").then((module) => ({
-    default: module.ResendOtpPage,
-  })),
+const ResendOtpPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/ResendOtpPage.jsx").then((module) => ({
+      default: module.ResendOtpPage,
+    })),
+  "ResendOtpPage",
 );
-const ResetPasswordPage = lazy(() =>
-  import("./feature/auth/pages/ResetPasswordPage.jsx").then((module) => ({
-    default: module.ResetPasswordPage,
-  })),
+const ResetPasswordPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/ResetPasswordPage.jsx").then((module) => ({
+      default: module.ResetPasswordPage,
+    })),
+  "ResetPasswordPage",
 );
-const VerifyOtpPage = lazy(() =>
-  import("./feature/auth/pages/VerifyOtpPage.jsx").then((module) => ({
-    default: module.VerifyOtpPage,
-  })),
+const VerifyOtpPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/VerifyOtpPage.jsx").then((module) => ({
+      default: module.VerifyOtpPage,
+    })),
+  "VerifyOtpPage",
 );
-const VerifyLoginOtpPage = lazy(() =>
-  import("./feature/auth/pages/VerifyLoginOtpPage.jsx").then((module) => ({
-    default: module.VerifyLoginOtpPage,
-  })),
+const VerifyLoginOtpPage = lazyWithRetry(
+  () =>
+    import("./feature/auth/pages/VerifyLoginOtpPage.jsx").then((module) => ({
+      default: module.VerifyLoginOtpPage,
+    })),
+  "VerifyLoginOtpPage",
 );
-const SchoolOnboardingPage = lazy(() =>
-  import("./feature/school/SchoolOnboardingPage.jsx").then((module) => ({
-    default: module.SchoolOnboardingPage,
-  })),
+const SchoolOnboardingPage = lazyWithRetry(
+  () =>
+    import("./feature/school/SchoolOnboardingPage.jsx").then((module) => ({
+      default: module.SchoolOnboardingPage,
+    })),
+  "SchoolOnboardingPage",
 );
-const NotFoundPage = lazy(() =>
-  import("./pages/NotFoundPage.jsx").then((module) => ({
-    default: module.NotFoundPage,
-  })),
+const NotFoundPage = lazyWithRetry(
+  () =>
+    import("./pages/NotFoundPage.jsx").then((module) => ({
+      default: module.NotFoundPage,
+    })),
+  "NotFoundPage",
 );
-const LandingPage = lazy(() =>
-  import("./pages/LandingPage.jsx").then((module) => ({
-    default: module.LandingPage,
-  })),
+const LandingPage = lazyWithRetry(
+  () =>
+    import("./pages/LandingPage.jsx").then((module) => ({
+      default: module.LandingPage,
+    })),
+  "LandingPage",
 );
-const DashboardOverviewPage = lazy(() =>
-  import("./pages/DashboardOverviewPage.jsx").then((module) => ({
-    default: module.DashboardOverviewPage,
-  })),
+const DashboardOverviewPage = lazyWithRetry(
+  () =>
+    import("./pages/DashboardOverviewPage.jsx").then((module) => ({
+      default: module.DashboardOverviewPage,
+    })),
+  "DashboardOverviewPage",
 );
-const SystemUserDashboardPage = lazy(() =>
-  import("./pages/SystemUserDashboardPages.jsx").then((module) => ({
-    default: module.SystemUserDashboardPage,
-  })),
+const SystemUserDashboardPage = lazyWithRetry(
+  () =>
+    import("./pages/SystemUserDashboardPages.jsx").then((module) => ({
+      default: module.SystemUserDashboardPage,
+    })),
+  "SystemUserDashboardPage",
 );
-const DocumentPreviewPage = lazy(() =>
-  import("./pages/DocumentPreviewPage.jsx").then((module) => ({
-    default: module.DocumentPreviewPage,
-  })),
+const DocumentPreviewPage = lazyWithRetry(
+  () =>
+    import("./pages/DocumentPreviewPage.jsx").then((module) => ({
+      default: module.DocumentPreviewPage,
+    })),
+  "DocumentPreviewPage",
 );
-const FeesPaymentsPage = lazy(() =>
-  import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
-    default: module.FeesPaymentsPage,
-  })),
+const FeesPaymentsPage = lazyWithRetry(
+  () =>
+    import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
+      default: module.FeesPaymentsPage,
+    })),
+  "FeesPaymentsPage",
 );
-const FeesPaymentsHistoryPage = lazy(() =>
-  import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
-    default: module.FeesPaymentsHistoryPage,
-  })),
+const FeesPaymentsHistoryPage = lazyWithRetry(
+  () =>
+    import("./feature/finance/FeesPaymentsPage.jsx").then((module) => ({
+      default: module.FeesPaymentsHistoryPage,
+    })),
+  "FeesPaymentsHistoryPage",
 );
-const SchoolProfilePage = lazy(() =>
-  import("./feature/school/SchoolProfilePage.jsx").then((module) => ({
-    default: module.SchoolProfilePage,
-  })),
+const SchoolProfilePage = lazyWithRetry(
+  () =>
+    import("./feature/school/SchoolProfilePage.jsx").then((module) => ({
+      default: module.SchoolProfilePage,
+    })),
+  "SchoolProfilePage",
 );
-const SchoolProfileViewPage = lazy(() =>
-  import("./feature/school/SchoolProfileViewPage.jsx").then((module) => ({
-    default: module.SchoolProfileViewPage,
-  })),
+const SchoolProfileViewPage = lazyWithRetry(
+  () =>
+    import("./feature/school/SchoolProfileViewPage.jsx").then((module) => ({
+      default: module.SchoolProfileViewPage,
+    })),
+  "SchoolProfileViewPage",
 );
-const SchoolDirectoryPage = lazy(() =>
-  import("./feature/school/SchoolDirectoryPage.jsx").then((module) => ({
-    default: module.SchoolDirectoryPage,
-  })),
+const SchoolDirectoryPage = lazyWithRetry(
+  () =>
+    import("./feature/school/SchoolDirectoryPage.jsx").then((module) => ({
+      default: module.SchoolDirectoryPage,
+    })),
+  "SchoolDirectoryPage",
 );
-const UserProfilePage = lazy(() =>
-  import("./feature/user/UserProfilePage.jsx").then((module) => ({
-    default: module.UserProfilePage,
-  })),
+const UserProfilePage = lazyWithRetry(
+  () =>
+    import("./feature/user/UserProfilePage.jsx").then((module) => ({
+      default: module.UserProfilePage,
+    })),
+  "UserProfilePage",
 );
-const UserDirectoryPage = lazy(() =>
-  import("./feature/user/UserDirectoryPage.jsx").then((module) => ({
-    default: module.UserDirectoryPage,
-  })),
+const UserDirectoryPage = lazyWithRetry(
+  () =>
+    import("./feature/user/UserDirectoryPage.jsx").then((module) => ({
+      default: module.UserDirectoryPage,
+    })),
+  "UserDirectoryPage",
 );
-const UserDetailsPage = lazy(() =>
-  import("./feature/user/UserDetailsPage.jsx").then((module) => ({
-    default: module.UserDetailsPage,
-  })),
+const UserDetailsPage = lazyWithRetry(
+  () =>
+    import("./feature/user/UserDetailsPage.jsx").then((module) => ({
+      default: module.UserDetailsPage,
+    })),
+  "UserDetailsPage",
 );
-const StudentParentDirectoryPage = lazy(() =>
-  import("./feature/user/StudentParentDirectoryPage.jsx").then((module) => ({
-    default: module.StudentParentDirectoryPage,
-  })),
+const StudentParentDirectoryPage = lazyWithRetry(
+  () =>
+    import("./feature/user/StudentParentDirectoryPage.jsx").then((module) => ({
+      default: module.StudentParentDirectoryPage,
+    })),
+  "StudentParentDirectoryPage",
 );
-const AdmissionsPage = lazy(() =>
-  import("./feature/admissions/AdmissionsPage.jsx").then((module) => ({
-    default: module.AdmissionsPage,
-  })),
+const AdmissionsPage = lazyWithRetry(
+  () =>
+    import("./feature/admissions/AdmissionsPage.jsx").then((module) => ({
+      default: module.AdmissionsPage,
+    })),
+  "AdmissionsPage",
 );
-const AcademicsPage = lazy(() =>
-  import("./feature/admissions/AcademicsPage.jsx").then((module) => ({
-    default: module.AcademicsPage,
-  })),
+const AcademicsPage = lazyWithRetry(
+  () =>
+    import("./feature/admissions/AcademicsPage.jsx").then((module) => ({
+      default: module.AcademicsPage,
+    })),
+  "AcademicsPage",
 );
-const AuditLogsPage = lazy(() =>
-  import("./feature/user/AuditLogsPage.jsx").then((module) => ({
-    default: module.AuditLogsPage,
-  })),
+const AuditLogsPage = lazyWithRetry(
+  () =>
+    import("./feature/user/AuditLogsPage.jsx").then((module) => ({
+      default: module.AuditLogsPage,
+    })),
+  "AuditLogsPage",
 );
-const StudentsPage = lazy(() =>
-  import("./feature/student/StudentsPage.jsx").then((module) => ({
-    default: module.StudentsPage,
-  })),
+const StudentsPage = lazyWithRetry(
+  () =>
+    import("./feature/student/StudentsPage.jsx").then((module) => ({
+      default: module.StudentsPage,
+    })),
+  "StudentsPage",
 );
-const TransportPage = lazy(() =>
-  import("./feature/student/TransportPage.jsx").then((module) => ({
-    default: module.TransportPage,
-  })),
+const TransportPage = lazyWithRetry(
+  () =>
+    import("./feature/student/TransportPage.jsx").then((module) => ({
+      default: module.TransportPage,
+    })),
+  "TransportPage",
 );
-const TransportManagePage = lazy(() =>
-  import("./feature/student/TransportManagePage.jsx").then((module) => ({
-    default: module.TransportManagePage,
-  })),
+const TransportManagePage = lazyWithRetry(
+  () =>
+    import("./feature/student/TransportManagePage.jsx").then((module) => ({
+      default: module.TransportManagePage,
+    })),
+  "TransportManagePage",
 );
-const StudentDetailsPage = lazy(() =>
-  import("./feature/student/StudentDetailsPage.jsx").then((module) => ({
-    default: module.StudentDetailsPage,
-  })),
+const StudentDetailsPage = lazyWithRetry(
+  () =>
+    import("./feature/student/StudentDetailsPage.jsx").then((module) => ({
+      default: module.StudentDetailsPage,
+    })),
+  "StudentDetailsPage",
 );
-const ParentDetailsPage = lazy(() =>
-  import("./feature/user/ParentDetailsPage.jsx").then((module) => ({
-    default: module.ParentDetailsPage,
-  })),
+const ParentDetailsPage = lazyWithRetry(
+  () =>
+    import("./feature/user/ParentDetailsPage.jsx").then((module) => ({
+      default: module.ParentDetailsPage,
+    })),
+  "ParentDetailsPage",
 );
-const LibraryPage = lazy(() =>
-  import("./feature/library/LibraryPage.jsx").then((module) => ({
-    default: module.LibraryPage,
-  })),
+const LibraryPage = lazyWithRetry(
+  () =>
+    import("./feature/library/LibraryPage.jsx").then((module) => ({
+      default: module.LibraryPage,
+    })),
+  "LibraryPage",
 );
 
 function OnboardingShell() {
@@ -496,98 +626,112 @@ function App() {
   const backgroundLocation = location.state?.backgroundLocation;
 
   return (
-    <Suspense fallback={null}>
-      <Routes location={backgroundLocation || location}>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/auth">
-          <Route index element={<Navigate to="login" replace />} />
-          <Route path="login" element={<LoginPage />} />
+    <RouteErrorBoundary>
+      <Suspense fallback={null}>
+        <Routes location={backgroundLocation || location}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/auth">
+            <Route index element={<Navigate to="login" replace />} />
+            <Route path="login" element={<LoginPage />} />
+            <Route
+              path="register"
+              element={<Navigate to="/onboarding" replace />}
+            />
+            <Route path="forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="verify-otp" element={<VerifyOtpPage />} />
+            <Route path="verify-login-otp" element={<VerifyLoginOtpPage />} />
+            <Route path="reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="change-password"
+              element={
+                <RequireAuth>
+                  <ChangePasswordPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="resend-otp" element={<ResendOtpPage />} />
+          </Route>
+          <Route path="/onboarding" element={<OnboardingRoute />} />
           <Route
-            path="register"
-            element={<Navigate to="/onboarding" replace />}
-          />
-          <Route path="forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="verify-otp" element={<VerifyOtpPage />} />
-          <Route path="verify-login-otp" element={<VerifyLoginOtpPage />} />
-          <Route path="reset-password" element={<ResetPasswordPage />} />
-          <Route
-            path="change-password"
             element={
               <RequireAuth>
-                <ChangePasswordPage />
+                <AppShell />
               </RequireAuth>
             }
-          />
-          <Route path="resend-otp" element={<ResendOtpPage />} />
-        </Route>
-        <Route path="/onboarding" element={<OnboardingRoute />} />
-        <Route
-          element={
-            <RequireAuth>
-              <AppShell />
-            </RequireAuth>
-          }
-        >
-          <Route path="/overview" element={<DashboardOverviewPage />} />
-          <Route path="/dashboard/:role" element={<RoleDashboardRoute />} />
-          <Route path="/documents/preview" element={<DocumentPreviewPage />} />
-          <Route path="/fees" element={<FeesRoute />} />
-          <Route path="/fees/payments" element={<FeesRoute payments />} />
-          <Route path="/school/view" element={<SchoolProfileViewRoute />} />
-          <Route path="/school/profile" element={<SchoolUpdateRoute />} />
-          <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
-          <Route path="/users" element={<UserDirectoryRoute />} />
-          <Route path="/users/:userId" element={<UserDetailsRoute />} />
-          <Route
-            path="/parents"
-            element={<PeopleDirectoryRoute type="PARENT" />}
-          />
-          <Route
-            path="/parents/details"
-            element={<Navigate to="/parents" replace />}
-          />
-          <Route path="/parents/:parentId" element={<ParentDetailsRoute />} />
-          <Route path="/students" element={<StudentsRoute />} />
-          <Route
-            path="/students/details"
-            element={<Navigate to="/students" replace />}
-          />
-          <Route
-            path="/students/:studentId"
-            element={<StudentDetailsRoute />}
-          />
-          <Route path="/transport" element={<TransportRoute />} />
-          <Route path="/transport/fleet" element={<TransportManageRoute />} />
-          <Route
-            path="/transport/manage"
-            element={<Navigate to="/transport/fleet" replace />}
-          />
-          <Route path="/library" element={<LibraryRoute />} />
-          <Route path="/admissions" element={<AdmissionsRoute />} />
-          <Route path="/admissions/new" element={<AdmissionsRoute />} />
-          <Route
-            path="/admissions/academics"
-            element={<Navigate to="/admissions/academic-years" replace />}
-          />
-          <Route
-            path="/admissions/academic-years"
-            element={<AcademicsRoute section="years" />}
-          />
-          <Route
-            path="/admissions/classes"
-            element={<AcademicsRoute section="classes" />}
-          />
-          <Route path="/audit-logs" element={<AuditLogsRoute />} />
-          <Route path="/profile" element={<UserProfilePage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-      {backgroundLocation ? (
-        <Routes>
-          <Route path="/documents/preview" element={<DocumentPreviewPage />} />
+          >
+            <Route path="/overview" element={<DashboardOverviewPage />} />
+            <Route path="/dashboard/:role" element={<RoleDashboardRoute />} />
+            <Route
+              path="/documents/preview"
+              element={<DocumentPreviewPage />}
+            />
+            <Route path="/fees" element={<FeesRoute />} />
+            <Route path="/fees/payments" element={<FeesRoute payments />} />
+            <Route path="/school/view" element={<SchoolProfileViewRoute />} />
+            <Route path="/school/profile" element={<SchoolUpdateRoute />} />
+            <Route path="/school/directory" element={<SchoolDirectoryRoute />} />
+            <Route path="/users" element={<UserDirectoryRoute />} />
+            <Route path="/users/:userId" element={<UserDetailsRoute />} />
+            <Route
+              path="/parents"
+              element={<PeopleDirectoryRoute type="PARENT" />}
+            />
+            <Route
+              path="/parents/details"
+              element={<Navigate to="/parents" replace />}
+            />
+            <Route
+              path="/parents/:parentId"
+              element={<ParentDetailsRoute />}
+            />
+            <Route path="/students" element={<StudentsRoute />} />
+            <Route
+              path="/students/details"
+              element={<Navigate to="/students" replace />}
+            />
+            <Route
+              path="/students/:studentId"
+              element={<StudentDetailsRoute />}
+            />
+            <Route path="/transport" element={<TransportRoute />} />
+            <Route
+              path="/transport/fleet"
+              element={<TransportManageRoute />}
+            />
+            <Route
+              path="/transport/manage"
+              element={<Navigate to="/transport/fleet" replace />}
+            />
+            <Route path="/library" element={<LibraryRoute />} />
+            <Route path="/admissions" element={<AdmissionsRoute />} />
+            <Route path="/admissions/new" element={<AdmissionsRoute />} />
+            <Route
+              path="/admissions/academics"
+              element={<Navigate to="/admissions/academic-years" replace />}
+            />
+            <Route
+              path="/admissions/academic-years"
+              element={<AcademicsRoute section="years" />}
+            />
+            <Route
+              path="/admissions/classes"
+              element={<AcademicsRoute section="classes" />}
+            />
+            <Route path="/audit-logs" element={<AuditLogsRoute />} />
+            <Route path="/profile" element={<UserProfilePage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Routes>
-      ) : null}
-    </Suspense>
+        {backgroundLocation ? (
+          <Routes>
+            <Route
+              path="/documents/preview"
+              element={<DocumentPreviewPage />}
+            />
+          </Routes>
+        ) : null}
+      </Suspense>
+    </RouteErrorBoundary>
   );
 }
 

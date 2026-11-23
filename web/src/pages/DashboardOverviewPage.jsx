@@ -375,7 +375,7 @@ export function DashboardOverviewPage() {
 
   return (
     <PageContainer width="wide" className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl bg-sidebar p-6 text-white shadow-[0_20px_55px_-35px_rgba(13,47,34,0.75)] sm:p-8">
+      <section className="relative overflow-hidden rounded-3xl bg-sidebar p-5 text-white shadow-[0_20px_55px_-35px_rgba(13,47,34,0.75)] sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-60"
@@ -384,12 +384,12 @@ export function DashboardOverviewPage() {
               "radial-gradient(circle at 88% 12%, rgba(102,190,137,0.32), transparent 34%), radial-gradient(circle at 5% 100%, rgba(232,244,238,0.08), transparent 38%)",
           }}
         />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mint-strong">
               School overview
             </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-2.5 break-words text-2xl font-semibold tracking-tight sm:mt-3 sm:text-4xl">
               Welcome back, {firstName}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">
@@ -404,7 +404,7 @@ export function DashboardOverviewPage() {
               onClick={() => {
                 setIsAddingBranch((open) => !open);
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none sm:w-auto"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add branch
@@ -412,13 +412,13 @@ export function DashboardOverviewPage() {
           ) : !isBranchAdmin ? (
             <Link
               to="/onboarding"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-4 focus-visible:ring-mint-strong/50 focus-visible:outline-none sm:w-auto"
             >
               Onboard school
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           ) : (
-            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.08] px-4 text-sm font-semibold text-white/85">
+            <span className="inline-flex min-h-11 self-start items-center gap-2 rounded-xl border border-white/20 bg-white/[0.08] px-4 text-sm font-semibold text-white/85 sm:self-auto">
               <Building2
                 aria-hidden="true"
                 className="size-4 text-mint-strong"
@@ -436,8 +436,8 @@ export function DashboardOverviewPage() {
             <span className="font-semibold text-white">
               Primary school admin
             </span>
-            <span>{primaryAdmin.name}</span>
-            <span>{primaryAdmin.email}</span>
+            <span className="break-words">{primaryAdmin.name}</span>
+            <span className="break-all">{primaryAdmin.email}</span>
             <span>{primaryAdmin.mobile}</span>
           </div>
         ) : null}
@@ -682,7 +682,7 @@ export function DashboardOverviewPage() {
           </div>
           <Link
             to={school ? "/school/profile" : "/onboarding"}
-            className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent transition-colors hover:text-accent-dark focus-visible:ring-2 focus-visible:ring-mint focus-visible:outline-none"
+            className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent transition-colors hover:text-accent-dark focus-visible:ring-2 focus-visible:ring-mint focus-visible:outline-none"
           >
             {school ? "Update school details" : "Start school onboarding"}
             <ArrowRight aria-hidden="true" className="size-4" />

@@ -643,7 +643,7 @@ export function Sidebar({
         <div
           onClick={onCloseMobile}
           className={cn(
-            "fixed inset-0 bg-deep/55 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none",
+            "fixed inset-0 bg-[#091410]/65 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none",
             isMobileOpen ? "opacity-100" : "opacity-0",
           )}
         />
@@ -659,7 +659,7 @@ export function Sidebar({
             isMobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <div className="flex min-h-[4.5rem] items-center justify-between border-b border-white/10 px-4">
+          <div className="flex min-h-[3.75rem] items-center justify-between border-b border-white/10 px-4 sm:min-h-[4.5rem]">
             <div className="flex items-center gap-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-forest shadow-sm">
                 <BookOpen aria-hidden="true" className="size-4" />

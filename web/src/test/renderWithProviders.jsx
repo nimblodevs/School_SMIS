@@ -20,12 +20,16 @@ export function renderWithProviders(
   ui,
   { route = '/', queryClient = createTestQueryClient() } = {},
 ) {
+  function Wrapper({ children }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+  }
+
   return {
     queryClient,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
-      </QueryClientProvider>,
-    ),
+    ...render(ui, { wrapper: Wrapper }),
   };
 }

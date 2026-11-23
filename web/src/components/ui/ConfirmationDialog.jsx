@@ -64,7 +64,7 @@ export function ConfirmationDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-deep/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] grid items-end justify-items-center overflow-y-auto bg-[#091410]/65 p-0 backdrop-blur-sm sm:place-items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !isPending) onCancel();
       }}
@@ -75,9 +75,9 @@ export function ConfirmationDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-md rounded-3xl border border-line bg-white p-6 shadow-2xl sm:p-7"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7"
       >
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-3.5 sm:gap-4">
           <span
             className={`grid size-11 shrink-0 place-items-center rounded-2xl ${
               isDestructive
@@ -103,7 +103,7 @@ export function ConfirmationDialog({
             type="button"
             onClick={onCancel}
             disabled={isPending}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-page focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
           >
             {cancelLabel}
           </button>
@@ -111,11 +111,11 @@ export function ConfirmationDialog({
             type="button"
             onClick={onConfirm}
             disabled={isPending || confirmDisabled}
-            className={
+            className={`w-full sm:w-auto ${
               isDestructive
                 ? "bg-error text-on-error hover:bg-error/90 focus-visible:ring-error"
-                : undefined
-            }
+                : ""
+            }`}
           >
             {isPending ? "Please wait…" : confirmLabel}
           </Button>

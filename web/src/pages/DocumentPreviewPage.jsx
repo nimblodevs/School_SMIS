@@ -94,7 +94,7 @@ export function DocumentPreviewPage() {
 
   return (
     <div
-      className="fixed inset-0 z-[90] grid place-items-center overflow-hidden bg-deep/60 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[90] grid place-items-center overflow-hidden bg-[#091410]/70 p-2 backdrop-blur-sm sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closePreview();
       }}
@@ -106,7 +106,7 @@ export function DocumentPreviewPage() {
         aria-labelledby={titleId}
         className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl"
       >
-        <header className="flex min-w-0 items-center gap-3 border-b border-line p-4 sm:px-6 sm:py-4">
+        <header className="flex min-w-0 items-center gap-2.5 border-b border-line p-3 sm:gap-3 sm:px-6 sm:py-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-forest">
             <FileText aria-hidden="true" className="size-5" />
           </span>
@@ -133,7 +133,8 @@ export function DocumentPreviewPage() {
               download={fileName}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-3 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:px-4"
+              aria-label={`Download ${fileName}`}
+              className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-3 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:h-10 sm:min-w-10 sm:px-4"
             >
               <Download aria-hidden="true" className="size-4" />
               <span className="hidden sm:inline">Download</span>
@@ -148,7 +149,7 @@ export function DocumentPreviewPage() {
             type="button"
             onClick={closePreview}
             aria-label="Close document preview"
-            className="grid size-10 shrink-0 place-items-center rounded-xl border border-line text-muted transition hover:bg-page hover:text-deep focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted transition hover:bg-page hover:text-deep focus-visible:ring-4 focus-visible:ring-mint focus-visible:outline-none sm:size-10"
           >
             <X aria-hidden="true" className="size-5" />
           </button>

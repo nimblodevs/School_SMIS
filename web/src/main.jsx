@@ -24,6 +24,16 @@ const queryClient = new QueryClient({
   },
 });
 
+window.addEventListener('vite:preloadError', (event) => {
+  const retryKey = 'schoolSmisPreloadReloadAt';
+  const lastAttempt = Number(window.sessionStorage.getItem(retryKey) || 0);
+  if (!Number.isFinite(lastAttempt) || Date.now() - lastAttempt > 15_000) {
+    event.preventDefault();
+    window.sessionStorage.setItem(retryKey, String(Date.now()));
+    window.location.reload();
+  }
+});
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

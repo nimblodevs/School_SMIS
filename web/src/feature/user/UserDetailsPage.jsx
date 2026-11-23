@@ -161,7 +161,7 @@ export function UserDetailsPage({ schoolId }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/users"
-          className="inline-flex min-h-9 items-center gap-2 rounded-xl px-2 text-xs font-semibold text-muted transition hover:bg-white hover:text-forest"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-xs font-semibold text-muted transition hover:bg-white hover:text-forest sm:min-h-9"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           User directory
@@ -199,10 +199,10 @@ export function UserDetailsPage({ schoolId }) {
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mint-strong">
               School account
             </p>
-            <h1 className="mt-1.5 truncate text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="mt-1.5 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
               {fullName}
             </h1>
-            <p className="mt-1 truncate text-sm text-white/60">
+            <p className="mt-1 break-all text-sm text-white/60 sm:truncate">
               {account.email}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -232,7 +232,7 @@ export function UserDetailsPage({ schoolId }) {
 
           <Link
             to="/users"
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[0.12] hover:text-white sm:self-center"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[0.12] hover:text-white sm:min-h-10 sm:self-center"
           >
             <ArrowLeft aria-hidden="true" className="size-3.5 sm:hidden" />
             Back to users

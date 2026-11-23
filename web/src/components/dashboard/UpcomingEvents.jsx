@@ -98,7 +98,7 @@ export function UpcomingEvents({
     <section
       aria-label="Upcoming events"
       className={cn(
-        "rounded-2xl border border-line bg-surface p-5 sm:p-6",
+        "rounded-2xl border border-line bg-surface p-4 sm:p-6",
         className,
       )}
     >
@@ -129,7 +129,7 @@ export function UpcomingEvents({
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing || isLoading}
-              className="inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-9"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -145,7 +145,7 @@ export function UpcomingEvents({
             <div
               role="group"
               aria-label="Event date range"
-              className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-soft p-1"
+              className="grid w-full grid-cols-3 gap-1 rounded-xl bg-soft p-1 sm:inline-flex sm:w-auto sm:flex-wrap"
             >
               {RANGE_OPTIONS.map((option) => {
                 const isActive = !selectedDate && rangeWindow === option.id;
@@ -159,7 +159,7 @@ export function UpcomingEvents({
                       onRangeChange?.(option.id);
                     }}
                     className={cn(
-                      "min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none",
+                      "min-h-10 shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-8 sm:px-3",
                       isActive
                         ? "bg-surface text-deep shadow-xs"
                         : "text-muted hover:text-deep",
@@ -171,7 +171,7 @@ export function UpcomingEvents({
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <DatePicker
                 label="Filter by date"
                 name="upcomingEventsDate"
@@ -181,15 +181,15 @@ export function UpcomingEvents({
                 compact
                 floatingLabel
                 calendarAlignment="right"
-                className="w-full sm:w-48"
-                controlClassName="h-9 rounded-xl px-3 text-xs shadow-none"
+                className="min-w-0 flex-1 sm:w-48 sm:flex-initial"
+                controlClassName="h-10 rounded-xl px-3 text-xs shadow-none sm:h-9"
               />
               {selectedDate ? (
                 <button
                   type="button"
                   onClick={() => onDateChange?.("")}
                   aria-label="Clear selected date"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                  className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:h-9"
                 >
                   <X aria-hidden="true" className="size-3.5" />
                   Clear
@@ -296,7 +296,7 @@ export function UpcomingEvents({
               return (
                 <li
                   key={event.id}
-                  className="flex items-start justify-between gap-4 py-3.5 first:pt-1 last:pb-0 sm:items-center"
+                  className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
                   <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
                     <div
@@ -316,7 +316,7 @@ export function UpcomingEvents({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-deep">
+                      <p className="line-clamp-2 text-sm font-semibold text-deep sm:truncate">
                         {event.title}
                       </p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
@@ -345,7 +345,7 @@ export function UpcomingEvents({
                     </div>
                   </div>
 
-                  <span className="shrink-0 text-right text-xs font-medium text-muted tabular-nums">
+                  <span className="pl-[3.875rem] text-xs font-medium text-muted tabular-nums sm:shrink-0 sm:pl-0 sm:text-right">
                     {getRelativeDayLabel(event.date, todayIso)}
                   </span>
                 </li>

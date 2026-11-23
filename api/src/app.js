@@ -210,12 +210,40 @@ export function createApp(options = {}) {
 
   const webDistDir = path.resolve(import.meta.dirname, "../../web/dist");
   if (fs.existsSync(webDistDir)) {
-    app.use(express.static(webDistDir));
+    app.use(
+      express.static(webDistDir, {
+        index: false,
+        setHeaders(response, filePath) {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            response.setHeader(
+              "Cache-Control",
+              "public, max-age=31536000, immutable",
+            );
+          } else if (path.basename(filePath) === "index.html") {
+            response.setHeader(
+              "Cache-Control",
+              "no-store, no-cache, must-revalidate",
+            );
+          }
+        },
+      }),
+    );
     app.use((request, response, next) => {
       if (request.method !== "GET" && request.method !== "HEAD") {
         next();
         return;
       }
+      if (
+        request.path.startsWith("/assets/") ||
+        path.posix.extname(request.path) !== ""
+      ) {
+        next();
+        return;
+      }
+      response.setHeader(
+        "Cache-Control",
+        "no-store, no-cache, must-revalidate",
+      );
       response.sendFile(path.join(webDistDir, "index.html"));
     });
   }

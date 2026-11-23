@@ -248,18 +248,18 @@ function TransportAssignmentForm({
           required
         />
       </div>
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold text-deep transition hover:bg-page"
+          className="min-h-11 w-full rounded-xl border border-line px-4 text-sm font-semibold text-deep transition hover:bg-page sm:min-h-10 sm:w-auto"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!canSubmit || saving}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:w-auto"
         >
           {saving ? (
             "Saving…"
@@ -376,10 +376,10 @@ export function TransportPage() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <Link
             to="/transport/fleet"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-forest transition hover:bg-mint/30"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:w-auto"
           >
             <Pencil aria-hidden="true" className="size-4" />
             Manage fleet
@@ -387,7 +387,7 @@ export function TransportPage() {
           <button
             type="button"
             onClick={openNewAssignment}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint sm:w-auto"
           >
             <Plus aria-hidden="true" className="size-4" />
             Assign transport
@@ -397,7 +397,7 @@ export function TransportPage() {
 
       <section
         aria-label="Transport summary"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4"
       >
         {[
           {
@@ -452,14 +452,16 @@ export function TransportPage() {
       </section>
 
       <section className="space-y-4 rounded-3xl border border-line/80 bg-white p-4 shadow-sm sm:p-5">
-        <div className="grid gap-3 md:grid-cols-[minmax(16rem,1fr)_12rem_12rem]">
-          <InputField
-            label="Search students or route"
-            icon={Search}
-            value={search}
-            onChange={(event) => changeFilter(setSearch)(event.target.value)}
-            autoComplete="off"
-          />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,1fr)_12rem_12rem]">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <InputField
+              label="Search students or route"
+              icon={Search}
+              value={search}
+              onChange={(event) => changeFilter(setSearch)(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
           <SelectField
             label="Filter by route"
             value={routeName}
@@ -492,7 +494,108 @@ export function TransportPage() {
           />
         ) : assignments.length ? (
           <>
-            <div className="overflow-x-auto rounded-2xl border border-line/70">
+            <ul className="divide-y divide-line/70 rounded-2xl border border-line/70 md:hidden">
+              {assignments.map((assignment, index) => {
+                const isActive = assignment.status === "ACTIVE";
+                return (
+                  <li key={assignment.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-muted">
+                          #{firstItem + index}
+                        </p>
+                        <Link
+                          to={`/students/${assignment.studentId}`}
+                          className="mt-0.5 block break-words font-semibold text-deep hover:text-forest hover:underline"
+                        >
+                          {assignment.studentName}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {assignment.admissionNo || "No admission number"}
+                          {assignment.className
+                            ? ` · ${assignment.className}${assignment.streamName ? ` ${assignment.streamName}` : ""}`
+                            : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
+                          isActive
+                            ? "bg-emerald-100 text-emerald-800"
+                            : assignment.status === "SUSPENDED"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 rounded-full ${
+                            isActive
+                              ? "bg-emerald-600"
+                              : assignment.status === "SUSPENDED"
+                                ? "bg-amber-600"
+                                : "bg-slate-400"
+                          }`}
+                        />
+                        {isActive
+                          ? "Active"
+                          : assignment.status === "SUSPENDED"
+                            ? "Suspended"
+                            : "Inactive"}
+                      </span>
+                    </div>
+
+                    <dl className="grid grid-cols-1 gap-2.5 text-xs min-[380px]:grid-cols-2">
+                      <div>
+                        <dt className="text-muted">Route / shift</dt>
+                        <dd className="mt-0.5 font-semibold text-deep">
+                          {assignment.routeName}
+                          <span className="mt-0.5 flex items-center gap-1 font-normal text-muted">
+                            <Clock3 aria-hidden="true" className="size-3.5" />
+                            {shiftLabels[assignment.shift] || assignment.shift}
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Vehicle</dt>
+                        <dd className="mt-0.5 font-medium text-deep">
+                          {assignment.vehicleRegistration}
+                        </dd>
+                      </div>
+                      <div className="min-[380px]:col-span-2">
+                        <dt className="text-muted">Pickup &amp; drop-off</dt>
+                        <dd className="mt-0.5 text-deep">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <MapPin
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-forest"
+                            />
+                            {assignment.pickupLocation}
+                          </span>
+                          <span className="mt-0.5 block pl-5 text-muted">
+                            Drop-off: {assignment.dropoffLocation}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssignmentToEdit(assignment);
+                        setIsAssignOpen(true);
+                      }}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-xs font-semibold text-forest transition hover:bg-mint/30"
+                      aria-label={`Edit ${assignment.studentName} transport`}
+                    >
+                      <Pencil aria-hidden="true" className="size-3.5" />
+                      Edit transport
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="hidden overflow-x-auto rounded-2xl border border-line/70 md:block">
               <table className="w-full min-w-[760px] border-collapse text-left">
                 <thead className="bg-page/80">
                   <tr className="text-[11px] font-bold uppercase tracking-wide text-muted">
@@ -629,14 +732,14 @@ export function TransportPage() {
               </p>
               <nav
                 aria-label="Transport pages"
-                className="flex items-center gap-1"
+                className="flex flex-wrap items-center gap-1.5"
               >
                 <button
                   type="button"
                   aria-label="Previous page"
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
                   disabled={page <= 1}
-                  className="grid size-9 place-items-center rounded-lg border border-line text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-lg border border-line text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
                 >
                   <ChevronLeft aria-hidden="true" className="size-4" />
                 </button>
@@ -652,7 +755,7 @@ export function TransportPage() {
                       key={pageNumber}
                       aria-current={pageNumber === page ? "page" : undefined}
                       onClick={() => setPage(pageNumber)}
-                      className={`grid size-9 place-items-center rounded-lg text-xs font-bold transition ${
+                      className={`grid size-11 place-items-center rounded-lg text-xs font-bold transition sm:size-9 ${
                         pageNumber === page
                           ? "bg-forest text-on-forest"
                           : "border border-line text-deep hover:bg-page"
@@ -669,7 +772,7 @@ export function TransportPage() {
                     setPage((current) => Math.min(pageCount, current + 1))
                   }
                   disabled={page >= pageCount}
-                  className="grid size-9 place-items-center rounded-lg border border-line text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-lg border border-line text-deep transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
                 >
                   <ChevronRight aria-hidden="true" className="size-4" />
                 </button>

@@ -26,7 +26,7 @@ export function ThemeControl() {
       <div
         role="group"
         aria-label="Appearance theme"
-        className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-line bg-surface p-2 text-deep shadow-xl"
+        className="absolute right-0 top-full mt-2 w-[min(11rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-2 text-deep shadow-xl"
       >
         <p className="px-3 py-2 text-xs font-semibold text-muted">Appearance</p>
         {themeOptions.map(({ value, label, Icon }) => (
@@ -38,7 +38,7 @@ export function ThemeControl() {
               setTheme(value);
               if (menuRef.current) menuRef.current.open = false;
             }}
-            className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition hover:bg-mint/50 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition hover:bg-mint/50 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-10"
           >
             <Icon aria-hidden="true" className="size-4 text-forest" />
             <span className="flex-1 text-left">{label}</span>

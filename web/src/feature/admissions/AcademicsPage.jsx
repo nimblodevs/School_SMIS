@@ -94,14 +94,14 @@ function AcademicYearForm({ initialValue, pending, onCancel, onSubmit }) {
               type="button"
               aria-label="Start date requirement"
               aria-describedby="academic-year-start-date-tooltip"
-              className="grid size-10 place-items-center rounded-xl border border-line text-muted transition hover:border-forest hover:text-forest focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint"
+              className="grid size-11 place-items-center rounded-xl border border-line text-muted transition hover:border-forest hover:text-forest focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint sm:size-10"
             >
               <Info aria-hidden="true" className="size-4" />
             </button>
             <span
               id="academic-year-start-date-tooltip"
               role="tooltip"
-              className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-60 rounded-xl bg-deep px-3 py-2 text-xs leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-[min(15rem,calc(100vw-3rem))] rounded-xl bg-deep px-3 py-2 text-xs leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
             >
               For planning, the start date may fall in the current or next
               calendar year ({currentYear} or {currentYear + 1}).
@@ -184,7 +184,7 @@ function StreamForm({ classLevelId, initialValue, pending, onCancel, onSubmit })
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-soft p-3">
-      <div className="min-w-48 flex-1">
+      <div className="w-full min-w-0 sm:min-w-48 sm:flex-1">
         <TextField
           label="Stream name"
           name="name"
@@ -192,14 +192,16 @@ function StreamForm({ classLevelId, initialValue, pending, onCancel, onSubmit })
           defaultValue={initialValue?.name || ""}
         />
       </div>
-      {onCancel ? (
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          Cancel
+      <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+        {onCancel ? (
+          <Button type="button" variant="outline" size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="submit" size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={pending}>
+          {pending ? "Saving…" : initialValue ? "Save" : "Add stream"}
         </Button>
-      ) : null}
-      <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Saving…" : initialValue ? "Save" : "Add stream"}
-      </Button>
+      </div>
     </form>
   );
 }
@@ -434,14 +436,14 @@ export function AcademicsPage({ section = "years" }) {
               </p>
             </div>
           </div>
-          <nav aria-label="Admissions setup pages" className="relative flex flex-wrap gap-2">
+          <nav aria-label="Admissions setup pages" className="relative flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
             <Link
               to={isYearsPage ? "/admissions/classes" : "/admissions/academic-years"}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong sm:min-h-10"
             >
               {isYearsPage ? "Classes and streams" : "Academic years"}
             </Link>
-            <Link to="/admissions" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong">
+            <Link to="/admissions" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-strong sm:min-h-10">
               <ArrowLeft className="size-4" /> Student applications
             </Link>
           </nav>
@@ -823,12 +825,12 @@ export function AcademicsPage({ section = "years" }) {
                                   }
                                 />
                               ) : (
-                                <span className="inline-flex min-h-8 items-center overflow-hidden rounded-lg border border-line bg-surface">
+                                <span className="inline-flex min-h-11 items-center overflow-hidden rounded-lg border border-line bg-surface sm:min-h-8">
                                   <button
                                     type="button"
                                     aria-label={`Edit stream name ${stream.name}`}
                                     onClick={() => setEditingStream(stream)}
-                                    className="px-2.5 py-1 text-left text-xs font-semibold text-deep transition-colors hover:bg-mint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest"
+                                    className="px-3 py-2 text-left text-xs font-semibold text-deep transition-colors hover:bg-mint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest sm:px-2.5 sm:py-1"
                                   >
                                     {stream.name}
                                   </button>
@@ -843,7 +845,7 @@ export function AcademicsPage({ section = "years" }) {
                                         className: classLevel.name,
                                       })
                                     }
-                                    className="grid min-h-8 place-items-center border-l border-line px-2 text-muted transition-colors hover:bg-error-soft hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-error"
+                                    className="grid min-h-11 min-w-11 place-items-center border-l border-line px-2 text-muted transition-colors hover:bg-error-soft hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-error sm:min-h-8 sm:min-w-8"
                                   >
                                     <Trash2
                                       aria-hidden="true"
