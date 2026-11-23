@@ -1,4 +1,4 @@
-import argon2 from "argon2";
+import argon2 from "../../shared/argon2.js";
 import {
   createHash,
   createHmac,

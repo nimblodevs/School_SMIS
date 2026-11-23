@@ -4,6 +4,17 @@ export const schoolQueryKeys = {
   directory: (scope, filters) => ["schools", "directory", scope, filters],
   detail: (schoolId) => ["schools", "detail", schoolId],
   current: (schoolId) => ["schools", "current", schoolId],
-  overview: (schoolId) => ["schools", "overview", schoolId],
+  overview: (schoolId, branchId = "all") => [
+    "schools",
+    "overview",
+    schoolId,
+    branchId || "all",
+  ],
+  events: (schoolId, filters = {}) => [
+    "schools",
+    "events",
+    schoolId,
+    filters,
+  ],
   branches: (schoolId) => ["schools", schoolId, "branches"],
 };

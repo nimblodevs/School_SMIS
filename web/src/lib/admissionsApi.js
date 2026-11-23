@@ -1,4 +1,7 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
+// TODO(dev-mock): remove after development
+import { devMockSecondaryApis } from "../dev/devMockData.js";
+import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 const admissionsBaseUrl = `${apiBaseUrl}/admissions`;
@@ -79,6 +82,10 @@ function schoolHeaders(schoolId) {
 
 export const admissionsApi = {
   summary(schoolId, { signal } = {}) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockSecondaryApis.admissionsSummary());
+    }
     return request("/applications/summary", {
       headers: schoolHeaders(schoolId),
       signal,

@@ -149,7 +149,7 @@ function MoveToClassForm({ years, classes, currentPlacement, saving, onSubmitted
         <button
           type="submit"
           disabled={!canSubmit || saving}
-          className="min-h-10 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-deep disabled:opacity-50"
+          className="min-h-10 w-full rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
         >
           {saving
             ? "Saving…"
@@ -195,8 +195,10 @@ function StudentLifecycleForm({ status, saving, onSubmitted }) {
         <button
           type="submit"
           disabled={reason.trim().length < 3 || saving}
-          className={`min-h-10 rounded-xl px-4 text-sm font-bold text-white transition disabled:opacity-50 ${
-            isGraduation ? "bg-forest hover:bg-deep" : "bg-error hover:bg-error/90"
+          className={`min-h-10 rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 ${
+            isGraduation
+              ? "bg-forest text-on-forest hover:bg-forest-dark"
+              : "bg-error text-on-error hover:bg-error/90"
           }`}
         >
           {saving ? "Saving…" : isGraduation ? "Confirm graduation" : "Confirm withdrawal"}
@@ -396,7 +398,7 @@ export function StudentDetailsPage() {
             !student.isSuspended ? (
               <Link
                 to={`/transport?studentId=${student.id}`}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-3.5 text-sm font-bold text-on-forest transition hover:bg-deep"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-3.5 text-sm font-bold text-on-forest transition hover:bg-forest-dark"
               >
                 <BusFront aria-hidden="true" className="size-4" />
                 Assign transport
@@ -857,7 +859,7 @@ export function StudentDetailsPage() {
                 !student.isSuspended ? (
                   <Link
                     to={`/transport?studentId=${student.id}`}
-                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-bold text-white transition hover:bg-deep"
+                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-bold text-on-forest transition hover:bg-forest-dark"
                   >
                     <BusFront aria-hidden="true" className="size-3.5" />
                     Assign transport

@@ -5,9 +5,11 @@ import {
   ChevronDown,
   ChevronRight,
   Eye,
+  Menu,
   School,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { cn } from "../../lib/cn.js";
 import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
 import { mockSession } from "../../lib/mockSession.js";
 import { authApi } from "../../lib/authApi.js";
@@ -52,6 +54,11 @@ const pageTitles = {
   "/admissions/academics": "Academic years",
   "/admissions/academic-years": "Academic years",
   "/admissions/classes": "Classes and streams",
+  "/library": "Library",
+  "/transport": "Transport",
+  "/transport/fleet": "Manage fleet",
+  "/fees": "Fees",
+  "/fees/payments": "Payments",
   "/audit-logs": "Audit trail",
   "/profile": "My profile",
   "/auth": "Sign in",
@@ -65,7 +72,11 @@ const pageTitles = {
   "/auth/resend-otp": "Request a new code",
 };
 
-export function Navbar() {
+export function Navbar({
+  isMobileOpen = false,
+  onOpenMobile,
+  isCollapsed = false,
+}) {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const user = useAuth((state) => state.user);
@@ -265,23 +276,47 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-30 col-span-full border-b-0 bg-page">
       <div className="flex min-h-[4.5rem] items-stretch">
-        <Link
-          to="/"
-          aria-label="School SMIS home"
-          className="flex w-44 shrink-0 items-center gap-3 bg-sidebar px-4 text-white focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none md:w-[17rem] md:px-6"
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 bg-sidebar px-2 text-white transition-[width,padding] duration-200 motion-reduce:transition-none sm:gap-2 sm:px-3.5",
+            isCollapsed
+              ? "w-auto md:w-[4.5rem] md:justify-center md:px-0"
+              : "w-auto md:w-[17rem] md:px-5",
+          )}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-white text-forest shadow-[0_6px_14px_-7px_rgba(0,0,0,0.45)]">
-            <BookOpen aria-hidden="true" className="size-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-[15px] font-bold tracking-tight">
-              School<span className="text-mint-strong">SMIS</span>
+          {onOpenMobile ? (
+            <button
+              type="button"
+              onClick={onOpenMobile}
+              aria-expanded={isMobileOpen}
+              aria-controls="mobile-sidebar-drawer"
+              aria-label="Open navigation menu"
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none md:hidden"
+            >
+              <Menu aria-hidden="true" className="size-5" />
+            </button>
+          ) : null}
+          <Link
+            to="/"
+            aria-label="School SMIS home"
+            className={cn(
+              "flex min-w-0 items-center gap-3 rounded-xl py-1 pr-1 focus-visible:ring-4 focus-visible:ring-mint-strong/40 focus-visible:outline-none",
+              isCollapsed && "md:pr-0",
+            )}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-white text-forest shadow-[0_6px_14px_-7px_rgba(0,0,0,0.45)]">
+              <BookOpen aria-hidden="true" className="size-5" />
             </span>
-            <span className="hidden text-[10px] font-medium tracking-wide text-white/50 sm:block">
-              SCHOOL MANAGEMENT
+            <span className={cn("min-w-0", isCollapsed && "md:hidden")}>
+              <span className="block text-[15px] font-bold tracking-tight">
+                School<span className="text-mint-strong">SMIS</span>
+              </span>
+              <span className="hidden text-[10px] font-medium tracking-wide text-white/50 sm:block">
+                SCHOOL MANAGEMENT
+              </span>
             </span>
-          </span>
-        </Link>
+          </Link>
+        </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 sm:px-5 lg:px-8">
           <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">

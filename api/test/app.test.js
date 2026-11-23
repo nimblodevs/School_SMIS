@@ -183,4 +183,102 @@ describe("application configuration", () => {
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("BAD_REQUEST");
   });
+
+  it("handles X-Forwarded-For and Forwarded headers behind a proxy without express-rate-limit ValidationError", async () => {
+    const originalTrustProxy = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = "1";
+
+    const stderrChunks = [];
+    const originalWrite = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (chunk, ...args) => {
+      stderrChunks.push(String(chunk));
+      return originalWrite(chunk, ...args);
+    };
+
+    try {
+      const app = createApp();
+      expect(app.get("trust proxy")).toBe(1);
+
+      const meRes = await request(app)
+        .get("/api/v1/auth/me")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .set("Forwarded", 'for="203.0.113.10";proto=https');
+      const refreshRes = await request(app)
+        .post("/api/v1/auth/refresh")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .set("Forwarded", 'for="203.0.113.10";proto=https');
+
+      expect(meRes.status).toBe(401);
+      expect(refreshRes.status).toBe(400);
+      const stderrOutput = stderrChunks.join("");
+      expect(stderrOutput).not.toContain("ERR_ERL_UNEXPECTED_X_FORWARDED_FOR");
+      expect(stderrOutput).not.toContain("ERR_ERL_FORWARDED_HEADER");
+    } finally {
+      process.stderr.write = originalWrite;
+      if (originalTrustProxy === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = originalTrustProxy;
+    }
+  });
+
+  it("summarizes Drizzle query failures cleanly without exposing SQL text", async () => {
+    const { summarizeDatabaseError } = await import("../src/db/client.js");
+    const summary = summarizeDatabaseError(
+      new Error("Failed query: select 1\nparams: : Received network error"),
+    );
+
+    expect(summary).toBe("database endpoint unreachable");
+    expect(summary).not.toContain("Failed query");
+  });
+
+  it("skips object storage network verification for placeholder endpoints", async () => {
+    const { verifyBucketConnection } = await import(
+      "../src/shared/object-storage.js"
+    );
+    const keys = [
+      "AWS_ENDPOINT_URL_S3",
+      "NEON_OBJECT_STORAGE_BUCKET",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+    ];
+    const original = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+
+    process.env.AWS_ENDPOINT_URL_S3 = "https://example.storage.local";
+    process.env.NEON_OBJECT_STORAGE_BUCKET = "assets";
+    process.env.AWS_ACCESS_KEY_ID = "test-key";
+    process.env.AWS_SECRET_ACCESS_KEY = "test-secret";
+
+    try {
+      const result = await verifyBucketConnection();
+      expect(result).toEqual({
+        bucket: "assets",
+        skipped: true,
+        reason: "placeholder_endpoint",
+      });
+    } finally {
+      for (const [key, value] of Object.entries(original)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("degrades verifyEmailConnection cleanly for placeholder credentials", async () => {
+    const { verifyEmailConnection } = await import("../src/shared/email.js");
+    const keys = ["GMAIL_HOST", "GMAIL_USER", "GMAIL_PASSWORD", "SMTP_PORT"];
+    const original = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+
+    process.env.GMAIL_HOST = "smtp.gmail.com";
+    process.env.GMAIL_USER = "school@example.test";
+    process.env.GMAIL_PASSWORD = "app-password";
+    process.env.SMTP_PORT = "587";
+
+    try {
+      await expect(verifyEmailConnection()).resolves.toBe(false);
+    } finally {
+      for (const [key, value] of Object.entries(original)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
 });

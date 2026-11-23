@@ -25,6 +25,17 @@ export const listAuditLogsSchema = z
         "INVITE",
       ])
       .optional(),
+    category: z
+      .enum([
+        "all",
+        "library",
+        "admissions",
+        "settings",
+        "finance",
+        "users",
+        "security",
+      ])
+      .optional(),
     search: z.string().trim().max(120).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),

@@ -1,27 +1,41 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BadgeCheck,
   ChevronDown,
+  DatabaseZap,
   KeyRound,
   LogOut,
+  RotateCcw,
   School,
   UserRound,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/useAuth.js";
-import { notifyError } from "../../lib/notifications.js";
+import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { getMockSchoolAccount } from "../../lib/mockSchoolAccount.js";
 import { getCurrentSchool } from "../../lib/schoolApi.js";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
 import { schoolQueryKeys } from "../../lib/schoolQueryKeys.js";
+// TODO(dev-mock): remove after development
+import { resetDevMockStore } from "../../dev/devMockData.js";
+import {
+  isDevMockEnabled,
+  isDevMockUser,
+  isDevelopmentRuntime,
+  setDevMockEnabled,
+} from "../../dev/devMockState.js";
 
 export function ProfileMenu({ signedIn }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const logout = useAuth((state) => state.logout);
   const [isOpen, setIsOpen] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState("");
   const user = signedIn?.user;
+  const isDevEnv = isDevelopmentRuntime();
+  const isMockUser = isDevMockUser(user);
+  const isMockEnabled = isDevMockEnabled();
   const isSchoolAdmin = signedIn?.isSchoolAdmin;
   const schoolQuery = useQuery({
     queryKey: schoolQueryKeys.current(user?.schoolId),
@@ -181,6 +195,50 @@ export function ProfileMenu({ signedIn }) {
             className="size-3.5 -rotate-90 text-muted"
           />
         </Link>
+        {isDevEnv ? (
+          <>
+            <div className="mx-2 my-1 border-t border-line/80" />
+            {isMockUser ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetDevMockStore();
+                  void queryClient.invalidateQueries();
+                  setIsOpen(false);
+                  notifySuccess("Development mock data reset.");
+                }}
+                className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-deep transition hover:bg-mint/45 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                <span className="grid size-8 place-items-center rounded-xl bg-page text-forest">
+                  <RotateCcw aria-hidden="true" className="size-4" />
+                </span>
+                <span className="flex-1 text-left">Reset mock data</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setDevMockEnabled(!isMockEnabled);
+                  void queryClient.invalidateQueries();
+                  setIsOpen(false);
+                  notifySuccess(
+                    isMockEnabled
+                      ? "Development mock fallback disabled."
+                      : "Development mock fallback enabled.",
+                  );
+                }}
+                className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-deep transition hover:bg-mint/45 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                <span className="grid size-8 place-items-center rounded-xl bg-page text-forest">
+                  <DatabaseZap aria-hidden="true" className="size-4" />
+                </span>
+                <span className="flex-1 text-left">
+                  {isMockEnabled ? "Disable mock data" : "Enable mock data"}
+                </span>
+              </button>
+            )}
+          </>
+        ) : null}
         <div className="mx-2 my-1 border-t border-line/80" />
         <button
           type="button"
@@ -190,7 +248,7 @@ export function ProfileMenu({ signedIn }) {
           <span className="grid size-8 place-items-center rounded-xl bg-error-soft">
             <LogOut aria-hidden="true" className="size-4" />
           </span>
-          Log out
+          {isMockUser ? "Exit mock workspace" : "Log out"}
         </button>
       </div>
     </details>

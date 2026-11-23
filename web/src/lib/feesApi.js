@@ -1,4 +1,7 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
+// TODO(dev-mock): remove after development
+import { devMockSecondaryApis } from "../dev/devMockData.js";
+import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
@@ -46,6 +49,8 @@ async function request(
 }
 
 export async function listFeeSummary({ signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) return devMockSecondaryApis.feeSummary();
   const result = await request("/fees/summary", { signal });
   return result.data;
 }
@@ -55,6 +60,8 @@ export async function listFeeInvoices({
   pageSize = 10,
   signal,
 } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) return devMockSecondaryApis.feeInvoices();
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -68,6 +75,8 @@ export async function listFeePayments({
   pageSize = 10,
   signal,
 } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) return devMockSecondaryApis.feePayments();
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),

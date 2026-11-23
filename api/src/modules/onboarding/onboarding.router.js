@@ -1,9 +1,10 @@
 import { Router } from "express";
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { authenticate } from "../../middlewares/authMiddleware.js";
 import { authorizeRoles } from "../../middlewares/roleMiddleware.js";
 import { BadRequestError } from "../../shared/errors/AppError.js";
+import { clientIpKey } from "../../shared/http/rateLimitKey.js";
 import { OnboardingController } from "./onboarding.controller.js";
 
 const router = Router();
@@ -86,7 +87,7 @@ function parseWizardUpload(request, response, next) {
 const submitLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,
-  keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip),
+  keyGenerator: (req) => req.user?.id ?? clientIpKey(req),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
@@ -101,7 +102,7 @@ const submitLimiter = rateLimit({
 const publicOnboardingLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 3,
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
@@ -116,7 +117,7 @@ const publicOnboardingLimiter = rateLimit({
 const schoolCodePreviewLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 100,
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {

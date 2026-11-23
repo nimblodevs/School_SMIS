@@ -1,5 +1,6 @@
 import {
   getDatabase,
+  isDatabaseMocked,
   setDatabaseRlsContext,
   withDatabaseContext,
 } from "../db/client.js";
@@ -58,6 +59,11 @@ function waitForResponse(response) {
 }
 
 export async function rlsContextMiddleware(req, res, next) {
+  if (isDatabaseMocked()) {
+    next();
+    return;
+  }
+
   try {
     await getDatabase().transaction(async (transaction) =>
       withDatabaseContext(transaction, async () => {

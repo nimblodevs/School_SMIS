@@ -520,7 +520,7 @@ function AccountForm({
         <button
           type="submit"
           disabled={saving}
-          className="min-h-10 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-deep disabled:cursor-wait disabled:opacity-60"
+          className="min-h-10 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60"
         >
           {saving ? "Saving…" : isEditing ? "Save changes" : "Create account"}
         </button>

@@ -21,7 +21,7 @@ function getTestKeyPair() {
 const isProduction = (process.env.NODE_ENV || "development") === "production";
 
 const envSchema = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),

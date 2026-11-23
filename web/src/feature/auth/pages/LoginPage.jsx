@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Mail } from "lucide-react";
 import {
   Link,
@@ -9,6 +9,9 @@ import {
 import { Button } from "../../../components/ui/Button.jsx";
 import { InputField } from "../../../components/ui/InputField.jsx";
 import { useAuth } from "../../../lib/useAuth.js";
+import { useAuthStore } from "../../../lib/authStore.js";
+// TODO(dev-mock): remove after development
+import { detectDevelopmentRuntime } from "../../../dev/devMockState.js";
 import { AuthLayout } from "../AuthLayout.jsx";
 import { LOGIN_OTP_EXPIRES_AT_KEY } from "../loginOtpExpiry.js";
 import { useAuthFeedback } from "../useAuthFeedback.js";
@@ -16,12 +19,26 @@ import { useAuthFeedback } from "../useAuthFeedback.js";
 export function LoginPage() {
   const [error, setError] = useState("");
   const [isPending, setIsPending] = useState(false);
+  const [canUseDevMock, setCanUseDevMock] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const login = useAuth((state) => state.login);
+  const enterDevMockSession = useAuthStore(
+    (state) => state.enterDevMockSession,
+  );
   const initialEmail = searchParams.get("email") || "";
   useAuthFeedback({ error });
+
+  useEffect(() => {
+    let active = true;
+    void detectDevelopmentRuntime().then((isDev) => {
+      if (active) setCanUseDevMock(isDev);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <AuthLayout>
@@ -123,6 +140,22 @@ export function LoginPage() {
             <ArrowRight aria-hidden="true" className="size-5" />
           </Button>
         </form>
+        {canUseDevMock ? (
+          <div className="mt-4 border-t border-line-soft pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                void enterDevMockSession().then((mockUser) => {
+                  if (mockUser) navigate("/overview", { replace: true });
+                });
+              }}
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-soft px-4 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+            >
+              Continue with development mock data
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
       </div>
       <p className="mt-6 text-center text-xs leading-5 text-muted">
         New to School SMIS?  <Link

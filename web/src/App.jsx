@@ -8,9 +8,6 @@ import {
 } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell.jsx";
-import { Footer } from "./components/layout/footer.jsx";
-import { Navbar } from "./components/layout/navbar.jsx";
-import { Sidebar } from "./components/layout/sidebar.jsx";
 import { RequireAuth } from "./components/Auth/RequireAuth.jsx";
 import { AuthServiceError } from "./components/Auth/AuthServiceError.jsx";
 import { LoadingState } from "./components/ui/LoadingState.jsx";
@@ -167,21 +164,17 @@ const ParentDetailsPage = lazy(() =>
     default: module.ParentDetailsPage,
   })),
 );
+const LibraryPage = lazy(() =>
+  import("./feature/library/LibraryPage.jsx").then((module) => ({
+    default: module.LibraryPage,
+  })),
+);
 
 function OnboardingShell() {
   return (
-    <div className="mx-auto grid min-h-screen w-full max-w-screen-2xl grid-cols-1 grid-rows-[auto_auto_1fr_auto] bg-page md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr_auto]">
-      <Navbar />
-      <Sidebar />
-      <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <SchoolOnboardingPage />
-      </main>
-      <div
-        aria-hidden="true"
-        className="hidden bg-sidebar md:col-start-1 md:row-start-3 md:block"
-      />
-      <Footer className="md:col-start-2 md:row-start-3" />
-    </div>
+    <AppShell onboardingOnly>
+      <SchoolOnboardingPage />
+    </AppShell>
   );
 }
 
@@ -477,6 +470,27 @@ function TransportManageRoute() {
   );
 }
 
+function LibraryRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessLibrary =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "STUDENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("LIBRARY"));
+
+  return canAccessLibrary ? (
+    <LibraryPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -548,6 +562,7 @@ function App() {
             path="/transport/manage"
             element={<Navigate to="/transport/fleet" replace />}
           />
+          <Route path="/library" element={<LibraryRoute />} />
           <Route path="/admissions" element={<AdmissionsRoute />} />
           <Route path="/admissions/new" element={<AdmissionsRoute />} />
           <Route

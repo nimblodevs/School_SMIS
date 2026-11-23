@@ -113,7 +113,7 @@ export function ConfirmationDialog({
             disabled={isPending || confirmDisabled}
             className={
               isDestructive
-                ? "bg-error text-white hover:bg-error/90 focus-visible:ring-error"
+                ? "bg-error text-on-error hover:bg-error/90 focus-visible:ring-error"
                 : undefined
             }
           >

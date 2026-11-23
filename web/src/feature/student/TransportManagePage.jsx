@@ -234,7 +234,7 @@ function ResourceForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white transition hover:bg-deep disabled:opacity-50"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
         >
           {saving ? "Saving…" : <Check aria-hidden="true" className="size-4" />}
           {saving
@@ -353,7 +353,7 @@ export function TransportManagePage() {
             Transport register
           </Link>
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-2xl bg-forest text-white shadow-sm">
+            <span className="grid size-11 place-items-center rounded-2xl bg-forest text-on-forest shadow-sm">
               <BusFront aria-hidden="true" className="size-5" />
             </span>
             <div>
@@ -385,7 +385,7 @@ export function TransportManagePage() {
                     }
                     className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                       isRoute
-                        ? "bg-forest text-white hover:bg-deep"
+                        ? "bg-forest text-on-forest hover:bg-forest-dark"
                         : "border border-line bg-white text-forest hover:bg-mint/30"
                     }`}
                   >
@@ -409,7 +409,7 @@ export function TransportManagePage() {
             <button
               type="button"
               onClick={() => openCreateForm(resource)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white transition hover:bg-deep"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark"
             >
               <Plus aria-hidden="true" className="size-4" />
               Add {resourceTitles[resource]}
@@ -568,7 +568,7 @@ export function TransportManagePage() {
                 type="button"
                 onClick={() => openCreateForm(resource)}
                 disabled={resource === "routes" && !canCreateRoute}
-                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white transition hover:bg-deep disabled:opacity-50"
+                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
               >
                 <Plus aria-hidden="true" className="size-4" />
                 Add {resourceTitles[resource]}

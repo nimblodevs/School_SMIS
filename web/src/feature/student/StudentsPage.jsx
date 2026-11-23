@@ -119,7 +119,7 @@ function BulkPromotionForm({ years, classes, selectedCount, saving, onSubmit }) 
         <button
           type="submit"
           disabled={!academicYearId || !streamId || saving}
-          className="min-h-10 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-deep disabled:opacity-50"
+          className="min-h-10 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:opacity-50"
         >
           {saving ? "Promoting…" : `Promote ${selectedCount} students`}
         </button>
@@ -563,7 +563,7 @@ export function StudentsPage() {
               <button
                 type="button"
                 onClick={() => setIsPromotionOpen(true)}
-                className="min-h-9 rounded-lg bg-forest px-3.5 text-xs font-bold text-on-forest transition hover:bg-deep"
+                className="min-h-9 rounded-lg bg-forest px-3.5 text-xs font-bold text-on-forest transition hover:bg-forest-dark"
               >
                 Promote selected
               </button>

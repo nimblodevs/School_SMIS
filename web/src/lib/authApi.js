@@ -1,4 +1,4 @@
-import { fetchWithSessionRefresh } from './apiRequest.js';
+import { fetchWithSessionRefresh, hasSessionHint } from './apiRequest.js';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -61,7 +61,7 @@ export const authApi = {
   forgotPassword: (values) => request('/forgot-password', values),
   resetPassword: (values) => request('/reset-password', values),
   changePassword: (values) => request('/change-password', values, 'POST', {}, true),
-  currentUser: () => request('/me', undefined, 'GET', {}, true),
+  currentUser: () => request('/me', undefined, 'GET', {}, hasSessionHint()),
   updateMyProfile: (values) => request('/me', values, 'PATCH', {}, true),
   logout: () => request('/logout', undefined, 'POST', {}, true),
   impersonate: (userId) => request(`/impersonate/${encodeURIComponent(userId)}`, undefined, 'POST', {}, true),

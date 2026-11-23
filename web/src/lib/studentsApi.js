@@ -1,4 +1,7 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
+// TODO(dev-mock): remove after development
+import { devMockSecondaryApis } from "../dev/devMockData.js";
+import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 const studentsBaseUrl = `${apiBaseUrl}/students`;
@@ -59,6 +62,10 @@ export function listStudents(
   },
   { signal } = {},
 ) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockSecondaryApis.studentsList());
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),

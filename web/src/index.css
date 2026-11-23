@@ -1,63 +1,89 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
 
 @theme {
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "DM Serif Display", Georgia, serif;
 
-  --color-forest: #1a6b45;
-  --color-forest-dark: #145536;
-  --color-deep: #0d2f22;
-  --color-sidebar: #123b2b;
-  --color-mint: #e8f4ee;
-  --color-mint-soft: #edf6ef;
-  --color-mint-strong: #b7ddc6;
-  --color-success: #2f8f5b;
-  --color-accent: #d35e44;
-  --color-accent-dark: #b94c36;
-  --color-page: #f3f5f4;
-  --color-soft: #f8faf8;
-  --color-line: #d7ddd9;
-  --color-line-soft: #e8eee9;
-  --color-line-strong: #dfe7e1;
-  --color-muted: #6b746f;
-  --color-ink: #1c2420;
-  --color-error: #9b3d30;
-  --color-error-border: #efb5aa;
-  --color-error-soft: #fff2ef;
-  --color-surface: #ffffff;
+  /* 10% Brand & Purposeful Accent (Light Mode) */
+  --color-forest: #146343;
+  --color-forest-dark: #0e4d33;
   --color-on-forest: #ffffff;
-  --landing-glow-primary: rgba(183, 221, 198, 0.5);
-  --landing-glow-secondary: rgba(232, 244, 238, 0.7);
-  --landing-preview-glow: rgba(183, 221, 198, 0.55);
+  --color-mint: #e4f2ea;
+  --color-mint-soft: #eef7f2;
+  --color-mint-strong: #a7d7bc;
+  --color-accent: #c24b34;
+  --color-accent-dark: #a63c27;
+  --color-on-accent: #ffffff;
+
+  /* 60% Canvas & 30% Structural Surfaces (Light Mode) */
+  --color-page: #f4f7f5;
+  --color-surface: #ffffff;
+  --color-soft: #ecf2ee;
+  --color-sidebar: #0f3325;
+  --color-deep: #0b261b;
+  --color-ink: #141d19;
+  --color-muted: #526059;
+  --color-line: #d4dfd8;
+  --color-line-soft: #e5ece7;
+  --color-line-strong: #bccbc2;
+
+  /* Semantic Status (Light Mode) */
+  --color-success: #16794b;
+  --color-warning: #945800;
+  --color-warning-soft: #fef6e2;
+  --color-info: #1d5d8f;
+  --color-info-soft: #ebf4fc;
+  --color-error: #a82e24;
+  --color-on-error: #ffffff;
+  --color-error-border: #ecc0ba;
+  --color-error-soft: #fdf2f0;
+
+  --landing-glow-primary: rgba(167, 215, 188, 0.48);
+  --landing-glow-secondary: rgba(228, 242, 234, 0.72);
+  --landing-preview-glow: rgba(167, 215, 188, 0.52);
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --color-forest: #82d6a0;
-  --color-forest-dark: #9ae5b4;
-  --color-deep: #e8ecea;
-  --color-sidebar: #151a18;
-  --color-mint: #25342c;
-  --color-mint-soft: #202b25;
-  --color-mint-strong: #a0dfb4;
-  --color-success: #8bd9a3;
-  --color-accent: #ff9d83;
-  --color-accent-dark: #ffb09a;
-  --color-page: #121615;
-  --color-soft: #1a201e;
-  --color-line: #39413e;
-  --color-line-soft: #2b3330;
-  --color-line-strong: #454e4a;
-  --color-muted: #aab3af;
-  --color-ink: #e4e9e7;
-  --color-error: #ffaaa0;
-  --color-error-border: #84544e;
-  --color-error-soft: #392522;
-  --color-surface: #1e2522;
-  --color-on-forest: #142019;
-  --landing-glow-primary: rgba(85, 145, 105, 0.16);
-  --landing-glow-secondary: rgba(75, 110, 88, 0.12);
-  --landing-preview-glow: rgba(85, 145, 105, 0.14);
+
+  /* 10% Brand & Purposeful Accent (Dark Mode) */
+  --color-forest: #57c78e;
+  --color-forest-dark: #74d8a5;
+  --color-on-forest: #081c13;
+  --color-mint: #1d3127;
+  --color-mint-soft: #182720;
+  --color-mint-strong: #8ce0b4;
+  --color-accent: #f08c75;
+  --color-accent-dark: #f7a592;
+  --color-on-accent: #1f0a06;
+
+  /* 60% Canvas & 30% Structural Surfaces (Dark Mode) */
+  --color-page: #0d1311;
+  --color-surface: #151d1a;
+  --color-soft: #1c2622;
+  --color-sidebar: #101715;
+  --color-deep: #e7ecea;
+  --color-ink: #e7ecea;
+  --color-muted: #99a8a1;
+  --color-line: #2c3833;
+  --color-line-soft: #222c28;
+  --color-line-strong: #3b4a44;
+
+  /* Semantic Status (Dark Mode) */
+  --color-success: #68d39b;
+  --color-warning: #f2c166;
+  --color-warning-soft: #312716;
+  --color-info: #85c4f7;
+  --color-info-soft: #182938;
+  --color-error: #f29288;
+  --color-on-error: #260a08;
+  --color-error-border: #6e3934;
+  --color-error-soft: #2e1a19;
+
+  --landing-glow-primary: rgba(87, 199, 142, 0.14);
+  --landing-glow-secondary: rgba(65, 120, 92, 0.11);
+  --landing-preview-glow: rgba(87, 199, 142, 0.12);
 }
 
 html,
@@ -120,13 +146,13 @@ html[data-theme="dark"] [class~="text-[#63746a]"] {
 }
 
 html[data-theme="light"] .admission-status-success {
-  background-color: #e7f7ec;
-  color: #176139;
+  background-color: #e4f4eb;
+  color: #135d38;
 }
 
 html[data-theme="light"] .admission-status-danger {
-  background-color: #fff0ef;
-  color: #923d37;
+  background-color: #fdf2f0;
+  color: #a82e24;
 }
 
 @page {
@@ -161,7 +187,7 @@ html[data-theme="light"] .admission-status-danger {
     box-sizing: border-box !important;
     padding: 8mm !important;
     background: #fff !important;
-    color: #142019 !important;
+    color: #141d19 !important;
   }
 
   .fees-no-print {
@@ -170,46 +196,46 @@ html[data-theme="light"] .admission-status-danger {
 }
 
 html[data-theme="light"] .admission-status-warning {
-  background-color: #fff5dc;
-  color: #855800;
+  background-color: #fef6e2;
+  color: #945800;
 }
 
 html[data-theme="light"] .admission-status-returned {
-  background-color: #fff0e8;
-  color: #914522;
+  background-color: #fdf0ea;
+  color: #9c3f26;
 }
 
 html[data-theme="light"] .admission-status-pending {
-  background-color: #e9f4ff;
-  color: #245786;
+  background-color: #ebf4fc;
+  color: #1d5d8f;
 }
 
 html[data-theme="dark"] .admission-status-success {
-  background-color: #193526;
-  color: #a3e6b6;
+  background-color: #173325;
+  color: #9ae5b9;
 }
 
 html[data-theme="dark"] .admission-status-danger {
-  background-color: #3a2525;
-  color: #ffb4aa;
+  background-color: #361d1c;
+  color: #ffb4ab;
 }
 
 html[data-theme="dark"] .admission-status-warning {
-  background-color: #3a311e;
-  color: #f2d18a;
+  background-color: #312716;
+  color: #f2c166;
 }
 
 html[data-theme="dark"] .admission-status-returned {
-  background-color: #3a2b20;
-  color: #f2b28a;
+  background-color: #36241b;
+  color: #f5aa87;
 }
 
 html[data-theme="dark"] .admission-status-pending {
-  background-color: #202f3b;
-  color: #a8d7ff;
+  background-color: #182938;
+  color: #93cef8;
 }
 
 ::selection {
   background: var(--color-mint-strong);
-  color: var(--color-deep);
+  color: var(--color-on-forest);
 }

@@ -1,4 +1,10 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
+// TODO(dev-mock): remove after development
+import { devMockSchoolApi } from "../dev/devMockData.js";
+import {
+  isDevMockEnabled,
+  isDevMockSessionActive,
+} from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api";
 const accountStorageKey = "schoolSmisMockAccount";
@@ -43,6 +49,10 @@ export function listSchools({
   isActive,
   signal,
 } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockSchoolApi.listSchools());
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -56,6 +66,10 @@ export function listSchools({
 }
 
 export async function listSchoolBranches(schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.listBranches();
+  }
   const result = await request(
     `/schools/${encodeURIComponent(schoolId)}/branches`,
     { signal },
@@ -64,6 +78,10 @@ export async function listSchoolBranches(schoolId, { signal } = {}) {
 }
 
 export async function getSchool(schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getSchool();
+  }
   const result = await request(`/schools/${encodeURIComponent(schoolId)}`, {
     signal,
   });
@@ -71,21 +89,134 @@ export async function getSchool(schoolId, { signal } = {}) {
 }
 
 export async function getCurrentSchool({ signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getSchool();
+  }
   const result = await request("/schools/current", { signal });
   return result.data;
 }
 
-export async function getCurrentSchoolOverview({ signal } = {}) {
-  const result = await request("/schools/current/overview", { signal });
-  return result.data;
+export async function getCurrentSchoolOverview({ branchId, signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getOverview({ branchId });
+  }
+  const params = new URLSearchParams();
+  if (branchId && branchId !== "all") params.set("branchId", branchId);
+  const query = params.toString();
+  try {
+    const result = await request(
+      query ? `/schools/current/overview?${query}` : "/schools/current/overview",
+      { signal },
+    );
+    return result.data;
+  } catch (error) {
+    if (error?.name !== "AbortError" && isDevMockEnabled()) {
+      return devMockSchoolApi.getOverview({ branchId });
+    }
+    throw error;
+  }
 }
 
-export async function getSchoolOverview(schoolId, { signal } = {}) {
-  const result = await request(
-    `/schools/${encodeURIComponent(schoolId)}/overview`,
-    { signal },
-  );
-  return result.data;
+export async function getSchoolOverview(schoolId, { branchId, signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getOverview({ branchId });
+  }
+  const params = new URLSearchParams();
+  if (branchId && branchId !== "all") params.set("branchId", branchId);
+  const query = params.toString();
+  try {
+    const result = await request(
+      query
+        ? `/schools/${encodeURIComponent(schoolId)}/overview?${query}`
+        : `/schools/${encodeURIComponent(schoolId)}/overview`,
+      { signal },
+    );
+    return result.data;
+  } catch (error) {
+    if (error?.name !== "AbortError" && isDevMockEnabled()) {
+      return devMockSchoolApi.getOverview({ branchId });
+    }
+    throw error;
+  }
+}
+
+function buildEventsQuery({ date, fromDate, toDate, limit } = {}) {
+  const params = new URLSearchParams();
+  if (date) params.set("date", date);
+  if (fromDate) params.set("fromDate", fromDate);
+  if (toDate) params.set("toDate", toDate);
+  if (limit) params.set("limit", String(limit));
+  return params.toString();
+}
+
+export async function getCurrentSchoolEvents({
+  date,
+  fromDate,
+  toDate,
+  limit,
+  signal,
+} = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+  }
+  const query = buildEventsQuery({ date, fromDate, toDate, limit });
+  try {
+    const result = await request(
+      query ? `/schools/current/events?${query}` : "/schools/current/events",
+      { signal },
+    );
+    if (
+      isDevMockEnabled() &&
+      !date &&
+      Array.isArray(result.data?.events) &&
+      result.data.events.length === 0
+    ) {
+      return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+    }
+    return result.data;
+  } catch (error) {
+    if (error?.name !== "AbortError" && isDevMockEnabled()) {
+      return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+    }
+    throw error;
+  }
+}
+
+export async function getSchoolEvents(
+  schoolId,
+  { date, fromDate, toDate, limit, signal } = {},
+) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+  }
+  const query = buildEventsQuery({ date, fromDate, toDate, limit });
+  try {
+    const result = await request(
+      query
+        ? `/schools/${encodeURIComponent(schoolId)}/events?${query}`
+        : `/schools/${encodeURIComponent(schoolId)}/events`,
+      { signal },
+    );
+    if (
+      isDevMockEnabled() &&
+      !date &&
+      Array.isArray(result.data?.events) &&
+      result.data.events.length === 0
+    ) {
+      return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+    }
+    return result.data;
+  } catch (error) {
+    if (error?.name !== "AbortError" && isDevMockEnabled()) {
+      return devMockSchoolApi.getEvents({ date, fromDate, toDate, limit });
+    }
+    throw error;
+  }
 }
 
 export async function previewSchoolCode(schoolName, { signal } = {}) {

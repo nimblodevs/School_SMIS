@@ -74,14 +74,49 @@ export function assertAuthenticationEmailConfigured() {
     }
 }
 
+function isPlaceholderEmailConfig({ host, user, password }) {
+    const normalizedHost = String(host || '').toLowerCase();
+    const normalizedUser = String(user || '').toLowerCase();
+    const normalizedPassword = String(password || '').toLowerCase();
+    if (
+        normalizedHost.startsWith('example.') ||
+        normalizedHost.endsWith('.local') ||
+        normalizedHost.endsWith('.invalid') ||
+        normalizedHost.endsWith('.test')
+    ) {
+        return true;
+    }
+    if (
+        normalizedUser.endsWith('@example.com') ||
+        normalizedUser.endsWith('@example.test') ||
+        normalizedUser.endsWith('.local')
+    ) {
+        return true;
+    }
+    return (
+        normalizedPassword.includes('placeholder') ||
+        normalizedPassword.includes('changeme') ||
+        normalizedPassword === 'app-password'
+    );
+}
+
 export async function verifyEmailConnection() {
-    const { host, port, user } = getAuthenticationEmailConfig();
+    const config = getAuthenticationEmailConfig();
+    const { host, port } = config;
     try {
         assertAuthenticationEmailConfigured();
     } catch (error) {
-        logger.warn(
-            { host, port, user, code: error.code },
-            'Email connection skipped: not configured',
+        logger.info(
+            { host, port, code: error.code },
+            'Email verification skipped: SMTP/Gmail credentials not configured',
+        );
+        return false;
+    }
+
+    if (isPlaceholderEmailConfig(config)) {
+        logger.info(
+            { host, port },
+            'Email verification skipped: placeholder SMTP/Gmail credentials configured',
         );
         return false;
     }
@@ -94,7 +129,14 @@ export async function verifyEmailConnection() {
         );
         return true;
     } catch (error) {
-        logger.error({ err: error, host, port, user }, 'Email connection failed');
+        authenticationTransporter = undefined;
+        const code =
+            error?.code ||
+            (error?.responseCode ? `SMTP_${error.responseCode}` : 'VERIFY_FAILED');
+        logger.warn(
+            { host, port, code },
+            'Email connection unavailable — check SMTP/Gmail credentials before sending email',
+        );
         return false;
     }
 }

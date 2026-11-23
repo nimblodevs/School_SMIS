@@ -90,6 +90,7 @@ function parseBranchUpload(request, response, next) {
 
 router.use(authenticate);
 router.get("/current/overview", SchoolController.currentOverview);
+router.get("/current/events", SchoolController.currentEvents);
 router.get("/current", SchoolController.current);
 router.post(
   "/:schoolId/logo",
@@ -130,6 +131,7 @@ router.get(
   authorizeRoles("ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"),
   SchoolController.getOverview,
 );
+router.get("/:schoolId/events", SchoolController.getEvents);
 router.get(
   "/:schoolId",
   authorizeRoles("ADMIN", "SUPER_ADMIN"),

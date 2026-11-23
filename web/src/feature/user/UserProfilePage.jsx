@@ -195,7 +195,7 @@ export function UserProfilePage() {
                 updateMutation.isPending ||
                 (!profile && !values.phone.trim() && !user.phone)
               }
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest shadow-lg shadow-forest/15 transition hover:bg-deep disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest shadow-lg shadow-forest/15 transition hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60"
             >
               <Save aria-hidden="true" className="size-4" />
               {updateMutation.isPending ? "Saving…" : "Save changes"}

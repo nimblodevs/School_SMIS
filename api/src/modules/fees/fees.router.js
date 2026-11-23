@@ -7,6 +7,7 @@ import {
   authorizeModule,
   requirePermission,
 } from "../../middlewares/roleMiddleware.js";
+import { clientIpKey } from "../../shared/http/rateLimitKey.js";
 import { FeesController } from "./fees.controller.js";
 
 const router = Router();
@@ -14,6 +15,7 @@ const router = Router();
 const mpesaCallbackRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 120,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
@@ -21,6 +23,7 @@ const mpesaCallbackRateLimit = rateLimit({
 const mpesaTransactionStatusRateLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: 5,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });

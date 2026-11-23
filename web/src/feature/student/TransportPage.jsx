@@ -259,7 +259,7 @@ function TransportAssignmentForm({
         <button
           type="submit"
           disabled={!canSubmit || saving}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-deep disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? (
             "Saving…"
@@ -387,7 +387,7 @@ export function TransportPage() {
           <button
             type="button"
             onClick={openNewAssignment}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest shadow-sm transition hover:bg-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest shadow-sm transition hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint"
           >
             <Plus aria-hidden="true" className="size-4" />
             Assign transport
@@ -654,7 +654,7 @@ export function TransportPage() {
                       onClick={() => setPage(pageNumber)}
                       className={`grid size-9 place-items-center rounded-lg text-xs font-bold transition ${
                         pageNumber === page
-                          ? "bg-forest text-white"
+                          ? "bg-forest text-on-forest"
                           : "border border-line text-deep hover:bg-page"
                       }`}
                     >
@@ -700,7 +700,7 @@ export function TransportPage() {
                 <button
                   type="button"
                   onClick={openNewAssignment}
-                  className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white transition hover:bg-deep"
+                  className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-on-forest transition hover:bg-forest-dark"
                 >
                   <Plus aria-hidden="true" className="size-4" />
                   Assign transport

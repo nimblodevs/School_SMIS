@@ -1,4 +1,4 @@
-import argon2 from "argon2";
+import argon2 from "../src/shared/argon2.js";
 import { createHash } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";

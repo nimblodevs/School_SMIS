@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import argon2 from 'argon2';
+import argon2 from '../src/shared/argon2.js';
 import { pathToFileURL } from 'node:url';
 import { inArray, sql } from 'drizzle-orm';
 import { closeDatabase, getDatabase } from '../src/db/client.js';

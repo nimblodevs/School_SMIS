@@ -2,7 +2,15 @@ import { ForbiddenError } from "../shared/errors/AppError.js";
 
 // Default modules per role. Extended per-school via StaffModuleAccess for STAFF.
 const ROLE_DEFAULT_MODULES = {
-  TEACHER: ["STUDENTS", "ATTENDANCE", "TIMETABLE", "EXAMS", "CBC", "REPORTS"],
+  TEACHER: [
+    "STUDENTS",
+    "ATTENDANCE",
+    "TIMETABLE",
+    "EXAMS",
+    "CBC",
+    "REPORTS",
+    "LIBRARY",
+  ],
   BURSAR: ["FEES", "REPORTS", "FINANCE"],
   MANAGER: [
     "STUDENTS",
@@ -14,6 +22,7 @@ const ROLE_DEFAULT_MODULES = {
     "REPORTS",
     "FINANCE",
     "PAYROLL",
+    "LIBRARY",
   ],
   ADMIN: "*",
   BRANCH_ADMIN: [
@@ -23,7 +32,9 @@ const ROLE_DEFAULT_MODULES = {
     "EXAMS",
     "CBC",
     "REPORTS",
+    "LIBRARY",
   ],
+  STUDENT: ["LIBRARY"],
   SUPER_ADMIN: "*",
 };
 
@@ -48,6 +59,7 @@ const MODULE_PERMISSIONS = {
     "payroll:process",
     "payroll:approve",
   ],
+  LIBRARY: ["library:read", "library:create", "library:update"],
 };
 
 const ROLE_PERMISSIONS = {
@@ -73,6 +85,9 @@ const ROLE_PERMISSIONS = {
     "users:read",
     "users:create",
     "users:update",
+    "library:read",
+    "library:create",
+    "library:update",
   ],
   MANAGER: [
     "students:read",
@@ -100,6 +115,9 @@ const ROLE_PERMISSIONS = {
     "payroll:process",
     "payroll:approve",
     "reports:read",
+    "library:read",
+    "library:create",
+    "library:update",
   ],
   BURSAR: [
     "fees:read",
@@ -122,9 +140,10 @@ const ROLE_PERMISSIONS = {
     "cbc:create",
     "cbc:update",
     "reports:read",
+    "library:read",
   ],
   STAFF: [],
-  STUDENT: ["students:read"],
+  STUDENT: ["students:read", "library:read"],
   PARENT: ["students:read"],
 };
 

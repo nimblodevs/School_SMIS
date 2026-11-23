@@ -48,6 +48,7 @@ export const staffModuleEnum = pgEnum("StaffModule", [
   "CBC",
   "FEES",
   "REPORTS",
+  "LIBRARY",
 ]);
 export const auditActionEnum = pgEnum("AuditAction", [
   "CREATE",
@@ -261,6 +262,25 @@ export const resignationStatusEnum = pgEnum("ResignationStatus", [
   "APPROVED",
   "REJECTED",
   "COMPLETED",
+]);
+export const libraryBookCopyStatusEnum = pgEnum("LibraryBookCopyStatus", [
+  "AVAILABLE",
+  "ISSUED",
+  "RESERVED",
+  "LOST",
+  "DAMAGED",
+  "MAINTENANCE",
+]);
+export const libraryLoanStatusEnum = pgEnum("LibraryLoanStatus", [
+  "ISSUED",
+  "RETURNED",
+  "OVERDUE",
+  "LOST",
+]);
+export const libraryBorrowerTypeEnum = pgEnum("LibraryBorrowerType", [
+  "STUDENT",
+  "TEACHER",
+  "STAFF",
 ]);
 
 export const schools = pgTable(
@@ -3778,6 +3798,250 @@ export const resignationRecords = pgTable(
     index("resignation_records_school_status_idx").on(
       table.schoolId,
       table.status,
+    ),
+  ],
+);
+
+export const libraryCategories = pgTable(
+  "library_categories",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    code: text("code"),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("library_categories_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("library_categories_school_name_unique").on(
+      table.schoolId,
+      table.name,
+    ),
+    index("library_categories_school_active_idx").on(
+      table.schoolId,
+      table.isActive,
+    ),
+  ],
+);
+
+export const libraryBooks = pgTable(
+  "library_books",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id"),
+    categoryId: uuid("category_id"),
+    title: text("title").notNull(),
+    subtitle: text("subtitle"),
+    author: text("author").notNull(),
+    isbn: text("isbn"),
+    publisher: text("publisher"),
+    publicationYear: integer("publication_year"),
+    edition: text("edition"),
+    subjectArea: text("subject_area"),
+    gradeLevel: text("grade_level"),
+    shelfLocation: text("shelf_location"),
+    totalCopies: integer("total_copies").notNull().default(1),
+    availableCopies: integer("available_copies").notNull().default(1),
+    dailyFineAmount: numeric("daily_fine_amount", {
+      precision: 10,
+      scale: 2,
+    })
+      .notNull()
+      .default("20.00"),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("library_books_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.branchId, table.schoolId],
+      foreignColumns: [schoolBranches.id, schoolBranches.schoolId],
+      name: "library_books_branch_school_fk",
+    }),
+    foreignKey({
+      columns: [table.categoryId, table.schoolId],
+      foreignColumns: [libraryCategories.id, libraryCategories.schoolId],
+      name: "library_books_category_school_fk",
+    }),
+    uniqueIndex("library_books_school_isbn_unique")
+      .on(table.schoolId, table.isbn)
+      .where(sql`${table.isbn} IS NOT NULL`),
+    check(
+      "library_books_copies_non_negative_check",
+      sql`${table.totalCopies} >= 0 AND ${table.availableCopies} >= 0 AND ${table.availableCopies} <= ${table.totalCopies}`,
+    ),
+    check(
+      "library_books_daily_fine_non_negative_check",
+      sql`${table.dailyFineAmount} >= 0`,
+    ),
+    index("library_books_school_title_idx").on(table.schoolId, table.title),
+    index("library_books_school_category_idx").on(
+      table.schoolId,
+      table.categoryId,
+    ),
+  ],
+);
+
+export const libraryBookCopies = pgTable(
+  "library_book_copies",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id").notNull(),
+    branchId: uuid("branch_id"),
+    accessionNumber: text("accession_number").notNull(),
+    barcode: text("barcode"),
+    status: libraryBookCopyStatusEnum("status").notNull().default("AVAILABLE"),
+    conditionNote: text("condition_note"),
+    acquiredDate: date("acquired_date"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("library_book_copies_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.bookId, table.schoolId],
+      foreignColumns: [libraryBooks.id, libraryBooks.schoolId],
+      name: "library_book_copies_book_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.branchId, table.schoolId],
+      foreignColumns: [schoolBranches.id, schoolBranches.schoolId],
+      name: "library_book_copies_branch_school_fk",
+    }),
+    uniqueIndex("library_book_copies_school_accession_unique").on(
+      table.schoolId,
+      table.accessionNumber,
+    ),
+    index("library_book_copies_school_book_status_idx").on(
+      table.schoolId,
+      table.bookId,
+      table.status,
+    ),
+  ],
+);
+
+export const libraryLoans = pgTable(
+  "library_loans",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id"),
+    bookId: uuid("book_id").notNull(),
+    copyId: uuid("copy_id").notNull(),
+    borrowerType: libraryBorrowerTypeEnum("borrower_type").notNull(),
+    studentId: uuid("student_id"),
+    teacherId: uuid("teacher_id"),
+    staffId: uuid("staff_id"),
+    issuedById: uuid("issued_by_id")
+      .notNull()
+      .references(() => users.id),
+    returnedById: uuid("returned_by_id").references(() => users.id),
+    issuedAt: timestamp("issued_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    dueDate: date("due_date").notNull(),
+    returnedAt: timestamp("returned_at", { withTimezone: true }),
+    renewalsCount: integer("renewals_count").notNull().default(0),
+    status: libraryLoanStatusEnum("status").notNull().default("ISSUED"),
+    fineAmount: numeric("fine_amount", { precision: 10, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    finePaid: boolean("fine_paid").notNull().default(false),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.branchId, table.schoolId],
+      foreignColumns: [schoolBranches.id, schoolBranches.schoolId],
+      name: "library_loans_branch_school_fk",
+    }),
+    foreignKey({
+      columns: [table.bookId, table.schoolId],
+      foreignColumns: [libraryBooks.id, libraryBooks.schoolId],
+      name: "library_loans_book_school_fk",
+    }),
+    foreignKey({
+      columns: [table.copyId, table.schoolId],
+      foreignColumns: [libraryBookCopies.id, libraryBookCopies.schoolId],
+      name: "library_loans_copy_school_fk",
+    }),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "library_loans_student_school_fk",
+    }),
+    foreignKey({
+      columns: [table.teacherId, table.schoolId],
+      foreignColumns: [teachers.id, teachers.schoolId],
+      name: "library_loans_teacher_school_fk",
+    }),
+    foreignKey({
+      columns: [table.staffId, table.schoolId],
+      foreignColumns: [staff.id, staff.schoolId],
+      name: "library_loans_staff_school_fk",
+    }),
+    check(
+      "library_loans_single_borrower_check",
+      sql`(CASE WHEN ${table.studentId} IS NULL THEN 0 ELSE 1 END + CASE WHEN ${table.teacherId} IS NULL THEN 0 ELSE 1 END + CASE WHEN ${table.staffId} IS NULL THEN 0 ELSE 1 END) = 1`,
+    ),
+    check(
+      "library_loans_amounts_non_negative_check",
+      sql`${table.fineAmount} >= 0 AND ${table.renewalsCount} >= 0`,
+    ),
+    uniqueIndex("library_loans_active_copy_unique")
+      .on(table.copyId)
+      .where(sql`${table.status} IN ('ISSUED', 'OVERDUE')`),
+    index("library_loans_school_status_due_idx").on(
+      table.schoolId,
+      table.status,
+      table.dueDate,
+    ),
+    index("library_loans_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+    ),
+    index("library_loans_school_teacher_idx").on(
+      table.schoolId,
+      table.teacherId,
     ),
   ],
 );

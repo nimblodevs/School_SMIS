@@ -440,6 +440,12 @@ export class AdmissionService {
       schoolId,
       entityType: "AdmissionApplication",
       entityId: applicationId,
+      metadata: {
+        applicationNo: application.applicationNo,
+        applicantName: [application.firstName, application.lastName]
+          .filter(Boolean)
+          .join(" "),
+      },
       ...auditContext,
     });
     return application;
@@ -491,7 +497,13 @@ export class AdmissionService {
       schoolId,
       entityType: "AdmissionApplication",
       entityId: applicationId,
-      metadata: { status: result.status },
+      metadata: {
+        status: result.status,
+        applicationNo: result.applicationNo,
+        applicantName: [result.firstName, result.lastName]
+          .filter(Boolean)
+          .join(" "),
+      },
       ...auditContext,
     });
     return result;
@@ -682,7 +694,13 @@ export class AdmissionService {
       schoolId,
       entityType: "Student",
       entityId: student.id,
-      metadata: { admissionApplicationId: applicationId },
+      metadata: {
+        admissionApplicationId: applicationId,
+        admissionNo: student.admissionNo,
+        studentName: [student.firstName, student.lastName]
+          .filter(Boolean)
+          .join(" "),
+      },
       ...auditContext,
     });
     return student;

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import { createHash } from "node:crypto";
 import { AuthController } from "./auth.controller.js";
 import { authenticate } from "../../middlewares/authMiddleware.js";
@@ -9,9 +9,9 @@ import {
 } from "../../middlewares/roleMiddleware.js";
 import { resolveSchoolContext } from "../../middlewares/schoolContextMiddleware.js";
 import { env } from "../../config/env.js";
+import { clientIpKey as ipKey } from "../../shared/http/rateLimitKey.js";
 
 const router = Router();
-const ipKey = (req) => ipKeyGenerator(req.ip);
 const hashedKey = (kind, value) =>
   `${kind}:${createHash("sha256").update(value).digest("hex")}`;
 

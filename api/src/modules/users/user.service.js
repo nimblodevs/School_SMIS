@@ -1,4 +1,4 @@
-import argon2 from "argon2";
+import argon2 from "../../shared/argon2.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, asc, count, eq, ilike, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
 import { getDatabase } from "../../db/client.js";

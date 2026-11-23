@@ -185,11 +185,25 @@ export class FeesService {
         totalInvoiced: sql`coalesce(sum(${invoices.amount}), 0)::numeric`,
         totalCollected: sql`coalesce(sum(${invoices.amountPaid}), 0)::numeric`,
         totalOutstanding: sql`coalesce(sum(${invoices.balance}), 0)::numeric`,
+        priorInvoicesOutstandingNow: sql`coalesce(sum(case when ${invoices.issuedAt} < date_trunc('month', now()) and ${invoices.status} != 'PAID' and ${invoices.balance} > 0 then ${invoices.balance} else 0 end), 0)::numeric`,
         overdueInvoices: sql`count(*) filter (where ${invoices.status} != 'PAID' and ${invoices.balance} > 0 and ${invoices.dueDate} is not null and ${invoices.dueDate} < current_date)::int`,
         dueSoonInvoices: sql`count(*) filter (where ${invoices.status} != 'PAID' and ${invoices.balance} > 0 and ${invoices.dueDate} is not null and ${invoices.dueDate} <= current_date + interval '30 days')::int`,
       })
       .from(invoices)
       .where(eq(invoices.schoolId, schoolId));
+
+    const [priorAllocationSummary] = await database
+      .select({
+        allocatedThisMonthOnPriorInvoices: sql`coalesce(sum(case when ${invoices.issuedAt} < date_trunc('month', now()) and ${paymentAllocations.allocatedAt} >= date_trunc('month', now()) then ${paymentAllocations.amount} else 0 end), 0)::numeric`,
+      })
+      .from(paymentAllocations)
+      .innerJoin(invoices, eq(invoices.id, paymentAllocations.invoiceId))
+      .where(
+        and(
+          eq(paymentAllocations.schoolId, schoolId),
+          eq(paymentAllocations.status, "ACTIVE"),
+        ),
+      );
 
     const [paymentSummary] = await database
       .select({
@@ -233,16 +247,78 @@ export class FeesService {
       .orderBy(desc(payments.transactionDate))
       .limit(8);
 
+    const totalOutstanding = toNumber(invoiceSummary?.totalOutstanding);
+    const previousOutstanding =
+      toNumber(invoiceSummary?.priorInvoicesOutstandingNow) +
+      toNumber(priorAllocationSummary?.allocatedThisMonthOnPriorInvoices);
+    const outstandingDelta =
+      Math.round((totalOutstanding - previousOutstanding) * 100) / 100;
+    const rawPercent =
+      previousOutstanding > 0
+        ? ((totalOutstanding - previousOutstanding) / previousOutstanding) * 100
+        : null;
+    const roundedPercent =
+      rawPercent === null ? null : Math.round(rawPercent * 10) / 10;
+    const percentChange =
+      roundedPercent === null
+        ? null
+        : Number.isInteger(roundedPercent)
+          ? roundedPercent
+          : Number(roundedPercent.toFixed(1));
+    const outstandingDirection =
+      outstandingDelta > 0 ? "up" : outstandingDelta < 0 ? "down" : "flat";
+
     return {
       summary: {
         totalInvoices: Number(invoiceSummary?.totalInvoices ?? 0),
         totalInvoiced: toNumber(invoiceSummary?.totalInvoiced),
         totalCollected: toNumber(invoiceSummary?.totalCollected),
-        totalOutstanding: toNumber(invoiceSummary?.totalOutstanding),
+        totalOutstanding,
         dueSoonInvoices: Number(invoiceSummary?.dueSoonInvoices ?? 0),
         overdueInvoices: Number(invoiceSummary?.overdueInvoices ?? 0),
         totalPayments: toNumber(paymentSummary?.totalPayments),
         paymentCount: Number(paymentSummary?.paymentCount ?? 0),
+        outstandingTrend:
+          previousOutstanding <= 0 && totalOutstanding <= 0
+            ? {
+                direction: "flat",
+                tone: "neutral",
+                percentChange: 0,
+                delta: 0,
+                previousValue: 0,
+                label: "0% from last month",
+                periodLabel: "from last month",
+                newLabel: "new balances this month",
+                unit: "currency",
+              }
+            : previousOutstanding <= 0
+              ? {
+                  direction: "up",
+                  tone: "negative",
+                  percentChange: null,
+                  delta: outstandingDelta,
+                  previousValue: 0,
+                  label: `+${outstandingDelta} new balances this month`,
+                  periodLabel: "from last month",
+                  newLabel: "new balances this month",
+                  unit: "currency",
+                }
+              : {
+                  direction: outstandingDirection,
+                  tone:
+                    outstandingDirection === "down"
+                      ? "positive"
+                      : outstandingDirection === "up"
+                        ? "negative"
+                        : "neutral",
+                  percentChange,
+                  delta: outstandingDelta,
+                  previousValue: previousOutstanding,
+                  label: `${percentChange > 0 ? "+" : ""}${percentChange}% from last month`,
+                  periodLabel: "from last month",
+                  newLabel: "new balances this month",
+                  unit: "currency",
+                },
       },
       invoices: recentInvoices.map((invoice) => ({
         ...invoice,

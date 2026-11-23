@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import cors from "cors";
 import express from "express";
 import rateLimit from "express-rate-limit";
@@ -16,8 +18,11 @@ import auditModuleRouter from "./modules/audit/audit.router.js";
 import admissionModuleRouter from "./modules/admissions/admission.router.js";
 import feesModuleRouter from "./modules/fees/fees.router.js";
 import studentModuleRouter from "./modules/students/students.router.js";
+import attendanceModuleRouter from "./modules/attendance/attendance.router.js";
+import libraryModuleRouter from "./modules/library/library.router.js";
 import { rlsContextMiddleware } from "./middlewares/rlsContextMiddleware.js";
 import { AppError } from "./shared/errors/AppError.js";
+import { clientIpKey } from "./shared/http/rateLimitKey.js";
 
 const logger = pino({
   level: process.env.LOG_LEVEL || "info",
@@ -52,7 +57,11 @@ const openApiDocument = swaggerJSDoc({
 
 function getTrustedProxySetting() {
   const value = process.env.TRUST_PROXY?.trim();
-  if (!value) return undefined;
+  if (!value) {
+    // Cloud Run and reverse-proxy previews sit behind 1 proxy hop and send
+    // X-Forwarded-For / Forwarded headers. Keep explicit TRUST_PROXY=false honored.
+    return process.env.K_SERVICE || env.NODE_ENV !== "test" ? 1 : undefined;
+  }
 
   if (value.toLowerCase() === "false") return false;
   if (value.toLowerCase() === "true") {
@@ -91,11 +100,24 @@ export function createApp(options = {}) {
   const trustedProxySetting = getTrustedProxySetting();
   if (trustedProxySetting !== undefined)
     app.set("trust proxy", trustedProxySetting);
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      frameguard: false,
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (
+          !origin ||
+          !process.env.WEB_ORIGIN ||
+          allowedOrigins.includes(origin) ||
+          origin.endsWith(".run.app") ||
+          origin.startsWith("http://localhost:") ||
+          origin.startsWith("http://127.0.0.1:")
+        ) {
           callback(null, true);
           return;
         }
@@ -140,7 +162,11 @@ export function createApp(options = {}) {
   );
 
   app.get("/api/health", (_request, response) => {
-    response.json({ status: "ok", service: "school-smis-api" });
+    response.json({
+      status: "ok",
+      service: "school-smis-api",
+      ...(env.NODE_ENV === "development" ? { mode: "development" } : {}),
+    });
   });
   app.get("/api/openapi.json", (_request, response) =>
     response.json(openApiDocument),
@@ -151,7 +177,8 @@ export function createApp(options = {}) {
 
   const authRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 20,
+    limit: 60,
+    keyGenerator: clientIpKey,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
@@ -169,6 +196,29 @@ export function createApp(options = {}) {
   app.use("/api/v1/admissions", admissionModuleRouter);
   app.use("/api/v1/fees", feesModuleRouter);
   app.use("/api/v1/students", studentModuleRouter);
+  app.use("/api/v1/attendance", attendanceModuleRouter);
+  app.use("/api/v1/library", libraryModuleRouter);
+
+  app.use("/api", (request, response) => {
+    response.status(404).json({
+      error: {
+        code: "NOT_FOUND",
+        message: `No API route for ${request.method} ${request.originalUrl}.`,
+      },
+    });
+  });
+
+  const webDistDir = path.resolve(import.meta.dirname, "../../web/dist");
+  if (fs.existsSync(webDistDir)) {
+    app.use(express.static(webDistDir));
+    app.use((request, response, next) => {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        next();
+        return;
+      }
+      response.sendFile(path.join(webDistDir, "index.html"));
+    });
+  }
 
   app.use((request, response) => {
     response.status(404).json({
@@ -180,15 +230,26 @@ export function createApp(options = {}) {
   });
 
   app.use((error, request, response, _next) => {
-    const logDetails = {
-      err: error,
-      method: request.method,
-      path: sanitizeRequestPath(request.path),
-    };
     if (error instanceof AppError && error.statusCode < 500) {
-      requestLogger.warn(logDetails, "API request rejected");
+      requestLogger.warn(
+        {
+          method: request.method,
+          path: sanitizeRequestPath(request.path),
+          statusCode: error.statusCode,
+          code: error.code,
+          message: error.message,
+        },
+        "API request rejected",
+      );
     } else {
-      requestLogger.error(logDetails, "API request failed");
+      requestLogger.error(
+        {
+          err: error,
+          method: request.method,
+          path: sanitizeRequestPath(request.path),
+        },
+        "API request failed",
+      );
     }
     if (response.headersSent) return;
 

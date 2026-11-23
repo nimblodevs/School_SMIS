@@ -1,8 +1,30 @@
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
+const sessionHintKey = 'schoolSmisHasSession';
 
 let sessionRefresh;
 
+export function hasSessionHint() {
+  try {
+    return window.localStorage.getItem(sessionHintKey) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setSessionHint(active) {
+  try {
+    if (active) {
+      window.localStorage.setItem(sessionHintKey, 'true');
+    } else {
+      window.localStorage.removeItem(sessionHintKey);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
 function expireSession() {
+  setSessionHint(false);
   window.dispatchEvent(new Event('schoolSmisSessionExpired'));
 }
 

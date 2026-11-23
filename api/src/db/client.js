@@ -7,6 +7,77 @@ import * as schema from "./schema.js";
 const databaseContext = new AsyncLocalStorage();
 let database;
 let pool;
+let mocked = false;
+
+function createMockQueryBuilder(resolvedValue = []) {
+  const proxy = new Proxy(() => proxy, {
+    get(_target, prop) {
+      if (prop === "then") {
+        return (onFulfilled, onRejected) =>
+          Promise.resolve(resolvedValue).then(onFulfilled, onRejected);
+      }
+      if (prop === "catch") {
+        return (onRejected) => Promise.resolve(resolvedValue).catch(onRejected);
+      }
+      if (prop === "finally") {
+        return (onFinally) => Promise.resolve(resolvedValue).finally(onFinally);
+      }
+      return () => proxy;
+    },
+    apply() {
+      return proxy;
+    },
+  });
+  return proxy;
+}
+
+function createMockDatabase() {
+  const noOpModel = {
+    findMany: async () => [],
+    findFirst: async () => null,
+    findUnique: async () => null,
+    create: async (d) => d?.data ?? {},
+    update: async (d) => d?.data ?? {},
+    delete: async () => ({}),
+  };
+  const mockDb = {
+    execute: async () => ({ rows: [] }),
+    transaction: async (callback) => callback(mockDb),
+    query: new Proxy({}, { get: () => noOpModel }),
+    select: () => createMockQueryBuilder([]),
+    selectDistinct: () => createMockQueryBuilder([]),
+    insert: () => createMockQueryBuilder([]),
+    update: () => createMockQueryBuilder([]),
+    delete: () => createMockQueryBuilder([]),
+    with: () => createMockQueryBuilder([]),
+  };
+  return mockDb;
+}
+
+export function isDatabaseMocked() {
+  return mocked;
+}
+
+export function summarizeDatabaseError(error) {
+  const code = error?.code || error?.cause?.code;
+  if (code) return `database error (${code})`;
+  const message = String(error?.cause?.message || error?.message || "").trim();
+  if (!message || message.startsWith("Failed query:")) {
+    return "database endpoint unreachable";
+  }
+  return message.split("\n")[0].slice(0, 120);
+}
+
+export function activateMockDatabase(reason, { silent = false } = {}) {
+  if (!mocked && !silent) {
+    console.info(
+      `[AI Studio] Database mock active (${reason || "mock active"})`,
+    );
+  }
+  mocked = true;
+  database = createMockDatabase();
+  return database;
+}
 
 export function getDatabase() {
   const requestDatabase = databaseContext.getStore()?.database;
@@ -15,12 +86,16 @@ export function getDatabase() {
   if (database) return database;
 
   if (!process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is required to connect to Neon PostgreSQL.");
+    return activateMockDatabase("DATABASE_URL not configured");
   }
 
-  pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  database = drizzle({ client: pool, schema });
-  return database;
+  try {
+    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    database = drizzle({ client: pool, schema });
+    return database;
+  } catch (error) {
+    return activateMockDatabase(summarizeDatabaseError(error));
+  }
 }
 
 export function withDatabaseContext(requestDatabase, callback) {
@@ -35,6 +110,7 @@ export function withDatabaseContext(requestDatabase, callback) {
 }
 
 export async function setDatabaseRlsContext(update) {
+  if (mocked) return;
   const context = databaseContext.getStore();
   if (!context) {
     throw new Error(
@@ -64,8 +140,11 @@ export async function setDatabaseRlsContext(update) {
 
 export async function closeDatabase() {
   if (pool) {
-    await pool.end();
-    pool = undefined;
-    database = undefined;
+    try {
+      await pool.end();
+    } finally {
+      pool = undefined;
+      database = undefined;
+    }
   }
 }

@@ -8,12 +8,18 @@ import {
   getTableColumns,
   ilike,
   inArray,
+  isNull,
   or,
   sql,
 } from "drizzle-orm";
 import { getDatabase } from "../../db/client.js";
 import {
+  admissionApplications,
+  invoices,
+  libraryBooks,
+  libraryLoans,
   parents,
+  paymentAllocations,
   schoolBranches,
   schoolDocuments,
   schoolOwnerships,
@@ -25,6 +31,7 @@ import {
   users,
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
+import { fetchSchoolUpcomingEvents } from "./school-events.js";
 import {
   isSchoolContactEmailConflict,
   unwrapDatabaseError,
@@ -263,6 +270,307 @@ async function schoolCount(db, schoolId) {
   return Object.fromEntries(
     Object.entries(counts).map(([key, value]) => [key, Number(value)]),
   );
+}
+
+export function buildSummaryTrend(
+  currentValue,
+  previousValue,
+  {
+    polarity = "up-good",
+    unit = "count",
+    periodLabel = "from last month",
+    newLabel = "new this month",
+  } = {},
+) {
+  const current = Number(currentValue ?? 0);
+  const previous = Number(previousValue ?? 0);
+  const delta = Math.round((current - previous) * 100) / 100;
+
+  if (previous <= 0) {
+    if (current <= 0) {
+      return {
+        direction: "flat",
+        tone: "neutral",
+        percentChange: 0,
+        delta: 0,
+        previousValue: 0,
+        label: `0% ${periodLabel}`,
+        periodLabel,
+        newLabel,
+        unit,
+      };
+    }
+    return {
+      direction: "up",
+      tone:
+        polarity === "neutral"
+          ? "neutral"
+          : polarity === "up-good"
+            ? "positive"
+            : "negative",
+      percentChange: null,
+      delta,
+      previousValue: 0,
+      label:
+        unit === "count" ? `+${delta} ${newLabel}` : `+${delta} ${newLabel}`,
+      periodLabel,
+      newLabel,
+      unit,
+    };
+  }
+
+  const rawPercent = ((current - previous) / previous) * 100;
+  const roundedPercent = Math.round(rawPercent * 10) / 10;
+  const percentChange = Number.isInteger(roundedPercent)
+    ? roundedPercent
+    : Number(roundedPercent.toFixed(1));
+  const direction = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+  let tone = "neutral";
+  if (direction !== "flat" && polarity !== "neutral") {
+    const isUp = direction === "up";
+    tone =
+      (polarity === "up-good" && isUp) || (polarity === "down-good" && !isUp)
+        ? "positive"
+        : "negative";
+  }
+  const sign = percentChange > 0 ? "+" : "";
+
+  return {
+    direction,
+    tone,
+    percentChange,
+    delta,
+    previousValue: previous,
+    label: `${sign}${percentChange}% ${periodLabel}`,
+    periodLabel,
+    newLabel,
+    unit,
+  };
+}
+
+async function schoolOverviewSummary(db, schoolId, branchId = null) {
+  const studentWhere = branchId
+    ? and(eq(students.schoolId, schoolId), eq(students.branchId, branchId))
+    : eq(students.schoolId, schoolId);
+  const teacherWhere = branchId
+    ? and(eq(teachers.schoolId, schoolId), eq(teachers.branchId, branchId))
+    : eq(teachers.schoolId, schoolId);
+  const staffWhere = branchId
+    ? and(eq(staff.schoolId, schoolId), eq(staff.branchId, branchId))
+    : eq(staff.schoolId, schoolId);
+  const userWhere = branchId
+    ? and(
+        eq(users.schoolId, schoolId),
+        eq(users.branchId, branchId),
+        eq(users.isActive, true),
+      )
+    : and(eq(users.schoolId, schoolId), eq(users.isActive, true));
+  const invoiceWhere = branchId
+    ? and(eq(invoices.schoolId, schoolId), eq(students.branchId, branchId))
+    : eq(invoices.schoolId, schoolId);
+  const allocationWhere = branchId
+    ? and(
+        eq(paymentAllocations.schoolId, schoolId),
+        eq(paymentAllocations.status, "ACTIVE"),
+        eq(students.branchId, branchId),
+      )
+    : and(
+        eq(paymentAllocations.schoolId, schoolId),
+        eq(paymentAllocations.status, "ACTIVE"),
+      );
+
+  const libraryBookWhere = branchId
+    ? and(
+        eq(libraryBooks.schoolId, schoolId),
+        eq(libraryBooks.isActive, true),
+        or(eq(libraryBooks.branchId, branchId), isNull(libraryBooks.branchId)),
+      )
+    : and(eq(libraryBooks.schoolId, schoolId), eq(libraryBooks.isActive, true));
+  const libraryLoanWhere = branchId
+    ? and(
+        eq(libraryLoans.schoolId, schoolId),
+        or(eq(libraryLoans.branchId, branchId), isNull(libraryLoans.branchId)),
+      )
+    : eq(libraryLoans.schoolId, schoolId);
+
+  const [
+    [studentStats],
+    [teacherStats],
+    [staffStats],
+    [userStats],
+    [admissionStats],
+    [feeStats],
+    [priorAllocationStats],
+    [libraryBookStats],
+    [libraryLoanStats],
+  ] = await Promise.all([
+    db
+      .select({
+        totalStudents: sql`count(*)::int`,
+        activeStudents: sql`count(*) filter (where ${students.isActive} = true and ${students.lifecycleStatus} = 'ACTIVE' and ${students.isSuspended} = false)::int`,
+        previousMonthStudents: sql`count(*) filter (where ${students.admissionDate} < date_trunc('month', now())::date or ${students.createdAt} < date_trunc('month', now()))::int`,
+      })
+      .from(students)
+      .where(studentWhere),
+    db
+      .select({
+        totalTeachers: sql`count(*)::int`,
+        activeTeachers: sql`count(*) filter (where ${users.isActive} = true)::int`,
+        previousMonthActiveTeachers: sql`count(*) filter (where ${users.isActive} = true and coalesce(${teachers.hireDate}, ${teachers.createdAt}) < date_trunc('month', now()))::int`,
+      })
+      .from(teachers)
+      .leftJoin(users, eq(users.id, teachers.userId))
+      .where(teacherWhere),
+    db
+      .select({
+        totalStaff: sql`count(*)::int`,
+      })
+      .from(staff)
+      .where(staffWhere),
+    db
+      .select({
+        activeUsers: sql`count(*)::int`,
+      })
+      .from(users)
+      .where(userWhere),
+    db
+      .select({
+        totalAdmissions: sql`count(*)::int`,
+        pendingAdmissions: sql`count(*) filter (where ${admissionApplications.status} in ('SUBMITTED', 'RESUBMITTED', 'UNDER_REVIEW'))::int`,
+        previousMonthPendingAdmissions: sql`count(*) filter (where ${admissionApplications.createdAt} < date_trunc('month', now()) and (${admissionApplications.status} in ('SUBMITTED', 'RESUBMITTED', 'UNDER_REVIEW') or ${admissionApplications.reviewedAt} >= date_trunc('month', now())))::int`,
+      })
+      .from(admissionApplications)
+      .where(eq(admissionApplications.schoolId, schoolId)),
+    db
+      .select({
+        pendingCount: sql`count(*) filter (where ${invoices.status} != 'PAID' and ${invoices.balance} > 0)::int`,
+        overdueCount: sql`count(*) filter (where ${invoices.status} != 'PAID' and ${invoices.balance} > 0 and ${invoices.dueDate} is not null and ${invoices.dueDate} < current_date)::int`,
+        outstandingAmount: sql`coalesce(sum(case when ${invoices.status} != 'PAID' and ${invoices.balance} > 0 then ${invoices.balance} else 0 end), 0)::numeric`,
+        priorInvoicesOutstandingNow: sql`coalesce(sum(case when ${invoices.issuedAt} < date_trunc('month', now()) and ${invoices.status} != 'PAID' and ${invoices.balance} > 0 then ${invoices.balance} else 0 end), 0)::numeric`,
+        collectedAmount: sql`coalesce(sum(${invoices.amountPaid}), 0)::numeric`,
+      })
+      .from(invoices)
+      .leftJoin(students, eq(students.id, invoices.studentId))
+      .where(invoiceWhere),
+    db
+      .select({
+        allocatedThisMonthOnPriorInvoices: sql`coalesce(sum(case when ${invoices.issuedAt} < date_trunc('month', now()) and ${paymentAllocations.allocatedAt} >= date_trunc('month', now()) then ${paymentAllocations.amount} else 0 end), 0)::numeric`,
+      })
+      .from(paymentAllocations)
+      .innerJoin(invoices, eq(invoices.id, paymentAllocations.invoiceId))
+      .leftJoin(students, eq(students.id, invoices.studentId))
+      .where(allocationWhere),
+    db
+      .select({
+        totalTitles: sql`count(*)::int`,
+        totalCopies: sql`coalesce(sum(${libraryBooks.totalCopies}), 0)::int`,
+        availableCopies: sql`coalesce(sum(${libraryBooks.availableCopies}), 0)::int`,
+        previousMonthCopies: sql`coalesce(sum(case when ${libraryBooks.createdAt} < date_trunc('month', now()) then ${libraryBooks.totalCopies} else 0 end), 0)::int`,
+      })
+      .from(libraryBooks)
+      .where(libraryBookWhere),
+    db
+      .select({
+        booksIssued: sql`count(*) filter (where ${libraryLoans.status} in ('ISSUED', 'OVERDUE'))::int`,
+        overdueReturns: sql`count(*) filter (where ${libraryLoans.status} = 'OVERDUE' or (${libraryLoans.status} = 'ISSUED' and ${libraryLoans.dueDate} < current_date))::int`,
+      })
+      .from(libraryLoans)
+      .where(libraryLoanWhere),
+  ]);
+
+  const totalStudents = Number(studentStats?.totalStudents ?? 0);
+  const previousMonthStudents = Number(studentStats?.previousMonthStudents ?? 0);
+  const activeTeachers = Number(teacherStats?.activeTeachers ?? 0);
+  const previousMonthActiveTeachers = Number(
+    teacherStats?.previousMonthActiveTeachers ?? 0,
+  );
+  const pendingAdmissions = Number(admissionStats?.pendingAdmissions ?? 0);
+  const previousMonthPendingAdmissions = Number(
+    admissionStats?.previousMonthPendingAdmissions ?? 0,
+  );
+  const totalLibraryCopies = Number(libraryBookStats?.totalCopies ?? 0);
+  const previousMonthLibraryCopies = Number(
+    libraryBookStats?.previousMonthCopies ?? 0,
+  );
+  const outstandingAmount =
+    Number.parseFloat(feeStats?.outstandingAmount ?? "0") || 0;
+  const previousMonthOutstanding =
+    (Number.parseFloat(feeStats?.priorInvoicesOutstandingNow ?? "0") || 0) +
+    (Number.parseFloat(
+      priorAllocationStats?.allocatedThisMonthOnPriorInvoices ?? "0",
+    ) || 0);
+
+  const pendingFeeTrend = buildSummaryTrend(
+    outstandingAmount,
+    previousMonthOutstanding,
+    {
+      polarity: "down-good",
+      unit: "currency",
+      newLabel: "new balances this month",
+    },
+  );
+
+  const libraryTrend = buildSummaryTrend(
+    totalLibraryCopies,
+    previousMonthLibraryCopies,
+    {
+      polarity: "up-good",
+      unit: "count",
+      newLabel: "copies added this month",
+    },
+  );
+
+  return {
+    totalStudents,
+    activeStudents: Number(studentStats?.activeStudents ?? 0),
+    totalTeachers: Number(teacherStats?.totalTeachers ?? 0),
+    activeTeachers,
+    totalStaff: Number(staffStats?.totalStaff ?? 0),
+    activeUsers: Number(userStats?.activeUsers ?? 0),
+    pendingAdmissions,
+    totalAdmissions: Number(admissionStats?.totalAdmissions ?? 0),
+    library: {
+      totalTitles: Number(libraryBookStats?.totalTitles ?? 0),
+      totalCopies: totalLibraryCopies,
+      availableCopies: Number(libraryBookStats?.availableCopies ?? 0),
+      booksIssued: Number(libraryLoanStats?.booksIssued ?? 0),
+      overdueReturns: Number(libraryLoanStats?.overdueReturns ?? 0),
+    },
+    pendingFeePayments: {
+      pendingCount: Number(feeStats?.pendingCount ?? 0),
+      overdueCount: Number(feeStats?.overdueCount ?? 0),
+      outstandingAmount,
+      collectedAmount: Number.parseFloat(feeStats?.collectedAmount ?? "0") || 0,
+      trend: pendingFeeTrend,
+    },
+    trends: {
+      totalStudents: buildSummaryTrend(totalStudents, previousMonthStudents, {
+        polarity: "up-good",
+        unit: "count",
+        newLabel: "new this month",
+      }),
+      activeTeachers: buildSummaryTrend(
+        activeTeachers,
+        previousMonthActiveTeachers,
+        {
+          polarity: "up-good",
+          unit: "count",
+          newLabel: "added this month",
+        },
+      ),
+      pendingFeePayments: pendingFeeTrend,
+      pendingAdmissions: buildSummaryTrend(
+        pendingAdmissions,
+        previousMonthPendingAdmissions,
+        {
+          polarity: "neutral",
+          unit: "count",
+          newLabel: "new this month",
+        },
+      ),
+      library: libraryTrend,
+    },
+  };
 }
 
 export class SchoolService {
@@ -725,7 +1033,7 @@ export class SchoolService {
     };
   }
 
-  static async getOverview(schoolId, actor) {
+  static async getOverview(schoolId, actor, { branchId } = {}) {
     if (!["ADMIN", "BRANCH_ADMIN", "SUPER_ADMIN"].includes(actor.role)) {
       throw new ForbiddenError(
         "Only school and branch administrators can access school details",
@@ -790,8 +1098,33 @@ export class SchoolService {
       throw new NotFoundError("The assigned branch could not be found");
     }
 
+    const requestedBranchId =
+      branchId && branchId !== "all" && branches.some((b) => b.id === branchId)
+        ? branchId
+        : null;
+    const scopedBranchId =
+      actor.role === "BRANCH_ADMIN" ? actor.branchId : requestedBranchId;
+    const summaryMetrics = await schoolOverviewSummary(
+      database,
+      schoolId,
+      scopedBranchId,
+    );
+
+    const counts = {
+      students: summaryMetrics.totalStudents,
+      teachers: summaryMetrics.totalTeachers,
+      activeTeachers: summaryMetrics.activeTeachers,
+      staff: summaryMetrics.totalStaff,
+      users: summaryMetrics.activeUsers,
+      branches: branches.length,
+    };
+
     const result = {
-      ...schoolView(school, { branches: branches.length }, branches),
+      ...schoolView(school, counts, branches),
+      summary: {
+        ...summaryMetrics,
+        branchCount: branches.length,
+      },
       primaryAdmin:
         actor.role === "BRANCH_ADMIN"
           ? {
@@ -811,6 +1144,30 @@ export class SchoolService {
     }
 
     return result;
+  }
+
+  static async getUpcomingEvents(
+    schoolId,
+    actor,
+    { date, fromDate, toDate, limit } = {},
+  ) {
+    if (actor.role !== "SUPER_ADMIN" && actor.schoolId !== schoolId) {
+      throw new ForbiddenError("You do not have access to this school");
+    }
+    const database = getDatabase();
+    const [school] = await database
+      .select({ id: schools.id })
+      .from(schools)
+      .where(eq(schools.id, schoolId))
+      .limit(1);
+    if (!school) throw new NotFoundError("School not found");
+
+    return fetchSchoolUpcomingEvents(database, schoolId, {
+      date,
+      fromDate,
+      toDate,
+      limit,
+    });
   }
 
   static async update(schoolId, input, actor, { ipAddress, userAgent } = {}) {

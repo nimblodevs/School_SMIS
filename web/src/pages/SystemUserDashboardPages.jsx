@@ -1,8 +1,17 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, ChartColumnBig, ClipboardCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, ChartColumnBig, ClipboardCheck, Minus, Sparkles, TrendingDown, TrendingUp, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
+import { RecentAttendance } from "../components/dashboard/RecentAttendance.jsx";
+import { UpcomingEvents } from "../components/dashboard/UpcomingEvents.jsx";
 import { PageContainer } from "../components/layout/PageContainer.jsx";
-import { listSchools, getCurrentSchoolOverview } from "../lib/schoolApi.js";
+import { getRecentAttendanceSummary } from "../lib/attendanceApi.js";
+import {
+  getCurrentSchoolEvents,
+  getCurrentSchoolOverview,
+  listSchools,
+} from "../lib/schoolApi.js";
+import { schoolQueryKeys } from "../lib/schoolQueryKeys.js";
 import { useAuth } from "../lib/useAuth.js";
 
 const dashboardConfig = {
@@ -321,24 +330,37 @@ function buildLiveMetrics({ role, school, platformSchools }) {
     ];
   }
 
-  const studentCount = count(schoolCounts.students);
-  const teacherCount = count(schoolCounts.teachers);
-  const staffCount = count(schoolCounts.staff);
-  const userCount = count(schoolCounts.users);
+  const summary = school?.summary ?? {};
+  const studentCount = count(summary.totalStudents ?? schoolCounts.students);
+  const teacherCount = count(
+    summary.activeTeachers ?? schoolCounts.activeTeachers ?? schoolCounts.teachers,
+  );
+  const staffCount = count(summary.totalStaff ?? schoolCounts.staff);
+  const userCount = count(summary.activeUsers ?? schoolCounts.users);
+  const pendingAdmissions = count(summary.pendingAdmissions);
+  const pendingFeeAmount = Number(
+    summary.pendingFeePayments?.outstandingAmount ?? 0,
+  );
+  const pendingFeeInvoices = count(summary.pendingFeePayments?.pendingCount);
+  const collectedFeeAmount = Number(
+    summary.pendingFeePayments?.collectedAmount ?? 0,
+  );
+
+  const trends = summary.trends ?? {};
 
   switch (role) {
     case "ADMIN":
       return [
-        { label: "Students", value: formatMetricValue(studentCount), detail: "Across active records" },
-        { label: "Teachers", value: formatMetricValue(teacherCount), detail: "Assigned to classes" },
-        { label: "Branches", value: formatMetricValue(branchCount), detail: "Operational campuses" },
-        { label: "Accounts", value: formatMetricValue(userCount), detail: "School-wide users" },
+        { label: "Total students", value: formatMetricValue(studentCount), detail: "Across active records", trend: trends.totalStudents },
+        { label: "Active teachers", value: formatMetricValue(teacherCount), detail: "Assigned to classes", trend: trends.activeTeachers },
+        { label: "Pending fees", value: "KSh " + formatMetricValue(pendingFeeAmount), detail: `${formatMetricValue(pendingFeeInvoices)} open invoices`, trend: trends.pendingFeePayments },
+        { label: "Admissions", value: formatMetricValue(pendingAdmissions), detail: "Awaiting review", trend: trends.pendingAdmissions },
       ];
     case "BRANCH_ADMIN":
       return [
-        { label: "Students", value: formatMetricValue(studentCount), detail: "In this branch" },
-        { label: "Teachers", value: formatMetricValue(teacherCount), detail: "Assigned staff" },
-        { label: "Open issues", value: formatMetricValue(Math.max(0, staffCount - teacherCount)), detail: "Needs action" },
+        { label: "Total students", value: formatMetricValue(studentCount), detail: "In this branch", trend: trends.totalStudents },
+        { label: "Active teachers", value: formatMetricValue(teacherCount), detail: "Assigned staff", trend: trends.activeTeachers },
+        { label: "Pending fees", value: "KSh " + formatMetricValue(pendingFeeAmount), detail: `${formatMetricValue(pendingFeeInvoices)} open invoices`, trend: trends.pendingFeePayments },
         { label: "Branches", value: formatMetricValue(branchCount), detail: "Active locations" },
       ];
     case "MANAGER":
@@ -351,7 +373,7 @@ function buildLiveMetrics({ role, school, platformSchools }) {
     case "TEACHER":
       return [
         { label: "Classes", value: formatMetricValue(Math.max(1, Math.round(teacherCount / 3))), detail: "Assigned" },
-        { label: "Students", value: formatMetricValue(studentCount), detail: "Across classes" },
+        { label: "Students", value: formatMetricValue(studentCount), detail: "Across classes", trend: trends.totalStudents },
         { label: "Assessments", value: formatMetricValue(Math.max(1, Math.round(studentCount / 60))), detail: "Due soon" },
         { label: "Attendance", value: formatMetricValue(96), detail: "Current month" },
       ];
@@ -364,10 +386,10 @@ function buildLiveMetrics({ role, school, platformSchools }) {
       ];
     case "BURSAR":
       return [
-        { label: "Fee collections", value: "KSh " + formatMetricValue(Math.max(1, Math.round(studentCount * 1200))), detail: "This term" },
-        { label: "Pending invoices", value: formatMetricValue(Math.max(1, Math.round(studentCount / 15))), detail: "Need follow-up" },
+        { label: "Fee collections", value: "KSh " + formatMetricValue(collectedFeeAmount), detail: "Recorded payments" },
+        { label: "Pending fee balance", value: "KSh " + formatMetricValue(pendingFeeAmount), detail: `${formatMetricValue(pendingFeeInvoices)} open invoices`, trend: trends.pendingFeePayments },
         { label: "Accounts", value: formatMetricValue(userCount), detail: "Linked to school" },
-        { label: "Reconciliations", value: formatMetricValue(Math.max(1, Math.round(staffCount / 12))), detail: "Open" },
+        { label: "Students", value: formatMetricValue(studentCount), detail: "Enrolled learners", trend: trends.totalStudents },
       ];
     case "PARENT":
       return [
@@ -388,23 +410,53 @@ function buildLiveMetrics({ role, school, platformSchools }) {
   }
 }
 
-function getIconForMetric(index) {
-  const icons = [UsersRound, ChartColumnBig, ClipboardCheck, Building2];
-  return icons[index % icons.length];
+const METRIC_ICONS = [UsersRound, ChartColumnBig, ClipboardCheck, Building2];
+
+function MetricIcon({ index }) {
+  const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
+  return <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />;
 }
 
-function DashboardMetricCard({ label, value, detail, index }) {
-  const Icon = getIconForMetric(index);
+function MetricTrend({ trend }) {
+  if (!trend?.label) return null;
+  const TrendIcon =
+    trend.direction === "up"
+      ? TrendingUp
+      : trend.direction === "down"
+        ? TrendingDown
+        : Minus;
+  const toneClass =
+    trend.tone === "positive"
+      ? "text-forest"
+      : trend.tone === "negative"
+        ? "text-error"
+        : "text-muted";
+  const label =
+    typeof trend.percentChange === "number"
+      ? trend.label
+      : trend.unit === "currency" && typeof trend.delta === "number"
+        ? `+KSh ${formatMetricValue(trend.delta)} ${trend.newLabel || "this month"}`
+        : trend.label;
 
+  return (
+    <p className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium tabular-nums ${toneClass}`}>
+      <TrendIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span>{label}</span>
+    </p>
+  );
+}
+
+function DashboardMetricCard({ label, value, detail, trend, index }) {
   return (
     <article className="rounded-2xl border border-line bg-white p-5 shadow-[0_12px_35px_-28px_rgba(13,47,34,0.35)]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-deep">{value}</p>
+          <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-deep">{value}</p>
+          <MetricTrend trend={trend} />
         </div>
         <span className="flex size-10 items-center justify-center rounded-xl bg-mint text-forest">
-          <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
+          <MetricIcon index={index} />
         </span>
       </div>
       <p className="mt-2 text-xs text-muted">{detail}</p>
@@ -449,6 +501,60 @@ export function SystemUserDashboardPage({ role }) {
       })
     : config.metrics;
 
+  const canViewAttendance =
+    Boolean(user?.schoolId) &&
+    resolvedRole !== "SUPER_ADMIN" &&
+    (["ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER"].includes(resolvedRole) ||
+      (resolvedRole === "STAFF" &&
+        user?.modulePermissions?.includes("ATTENDANCE")));
+
+  const recentAttendanceQuery = useQuery({
+    queryKey: [
+      "system-user-recent-attendance",
+      resolvedRole,
+      user?.schoolId,
+      user?.branchId || "all",
+    ],
+    queryFn: ({ signal }) =>
+      getRecentAttendanceSummary({
+        branchId:
+          resolvedRole === "BRANCH_ADMIN" ? user?.branchId : undefined,
+        signal,
+      }),
+    enabled: canViewAttendance,
+    staleTime: 60_000,
+  });
+
+  const [eventDateFilter, setEventDateFilter] = useState("");
+  const [eventRangeWindow, setEventRangeWindow] = useState("all");
+  const canViewEvents = Boolean(user?.schoolId) && resolvedRole !== "SUPER_ADMIN";
+  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
+  const eventToDate =
+    !eventDateFilter && eventRangeWindow !== "all"
+      ? new Date(
+          new Date(`${todayIso}T00:00:00.000Z`).getTime() +
+            (eventRangeWindow === "7d" ? 7 : 30) * 86_400_000,
+        )
+          .toISOString()
+          .slice(0, 10)
+      : undefined;
+
+  const upcomingEventsQuery = useQuery({
+    queryKey: schoolQueryKeys.events(user?.schoolId, {
+      role: resolvedRole,
+      date: eventDateFilter || null,
+      range: eventDateFilter ? "date" : eventRangeWindow,
+    }),
+    queryFn: ({ signal }) =>
+      getCurrentSchoolEvents(
+        eventDateFilter
+          ? { date: eventDateFilter, signal }
+          : { fromDate: todayIso, toDate: eventToDate, signal },
+      ),
+    enabled: canViewEvents,
+    staleTime: 60_000,
+  });
+
   return (
     <PageContainer width="wide" className="space-y-6 pb-10">
       <section className="rounded-3xl border border-line bg-white p-6 shadow-[0_20px_55px_-35px_rgba(13,47,34,0.38)] sm:p-8">
@@ -470,6 +576,38 @@ export function SystemUserDashboardPage({ role }) {
           <DashboardMetricCard key={`${config.badge}-${metric.label}`} {...metric} index={index} />
         ))}
       </section>
+
+      {canViewAttendance ? (
+        <RecentAttendance
+          attendance={recentAttendanceQuery.data}
+          user={user}
+          hasSchool={Boolean(user?.schoolId)}
+          isLoading={recentAttendanceQuery.isLoading}
+          isError={recentAttendanceQuery.isError}
+          errorMessage={recentAttendanceQuery.error?.message}
+          onRetry={() => void recentAttendanceQuery.refetch()}
+          onRefresh={() => void recentAttendanceQuery.refetch()}
+          isRefreshing={recentAttendanceQuery.isFetching}
+        />
+      ) : null}
+
+      {canViewEvents ? (
+        <UpcomingEvents
+          eventsData={upcomingEventsQuery.data}
+          selectedDate={eventDateFilter}
+          onDateChange={setEventDateFilter}
+          rangeWindow={eventRangeWindow}
+          onRangeChange={setEventRangeWindow}
+          user={user}
+          hasSchool={Boolean(user?.schoolId)}
+          isLoading={upcomingEventsQuery.isLoading}
+          isError={upcomingEventsQuery.isError}
+          errorMessage={upcomingEventsQuery.error?.message}
+          onRetry={() => void upcomingEventsQuery.refetch()}
+          onRefresh={() => void upcomingEventsQuery.refetch()}
+          isRefreshing={upcomingEventsQuery.isFetching}
+        />
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
@@ -502,7 +640,7 @@ export function SystemUserDashboardPage({ role }) {
 
         <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-forest text-white">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-forest text-on-forest">
               <ClipboardCheck aria-hidden="true" className="size-[18px]" />
             </span>
             <div>

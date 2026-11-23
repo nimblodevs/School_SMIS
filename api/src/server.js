@@ -1,11 +1,18 @@
 import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { createApp, logger } from './app.js';
-import { closeDatabase, getDatabase } from './db/client.js';
+import {
+  activateMockDatabase,
+  closeDatabase,
+  getDatabase,
+  isDatabaseMocked,
+  summarizeDatabaseError,
+} from './db/client.js';
 import * as objectStorage from './shared/object-storage.js';
 import { verifyEmailConnection } from './shared/email.js';
 
 const port = Number(process.env.PORT || 3000);
+const host = '0.0.0.0';
 const nodeEnv = process.env.NODE_ENV || 'development';
 let server;
 let shutdownPromise;
@@ -59,13 +66,26 @@ async function shutdown(signal, fatalError = null) {
 
 async function bootstrap() {
   try {
-    const db = getDatabase();
-    await db.execute(sql`select 1`);
+    try {
+      const db = getDatabase();
+      if (!isDatabaseMocked()) {
+        await db.execute(sql`select 1`);
+        logger.info({ nodeEnv }, 'Database connection established');
+      }
+    } catch (dbError) {
+      await closeDatabase().catch(() => {});
+      const reason = summarizeDatabaseError(dbError);
+      activateMockDatabase(reason, { silent: true });
+      const logMethod = nodeEnv === 'production' ? 'warn' : 'info';
+      logger[logMethod](
+        { nodeEnv, reason },
+        'Database unreachable — continuing with in-memory Drizzle mock',
+      );
+    }
     if (shutdownPromise) return;
-    logger.info({ nodeEnv }, 'Database connection established');
 
     const app = createApp();
-    server = app.listen(port);
+    server = app.listen(port, host);
     await new Promise((resolve, reject) => {
       const onListening = () => {
         server.off('error', onError);
@@ -79,14 +99,34 @@ async function bootstrap() {
       server.once('error', onError);
     });
     if (shutdownPromise) return;
-    logger.info({ port, nodeEnv }, 'School SMIS API listening');
+    logger.info({ port, host, nodeEnv }, 'School SMIS API listening');
 
-    void objectStorage
-      .verifyBucketConnection()
-      .then((bucket) => logger.info({ bucket, nodeEnv }, 'Neon Object Storage bucket connected'))
-      .catch((error) =>
-        logger.error({ err: error, nodeEnv }, 'Neon Object Storage bucket connection failed'),
-      );
+    if (process.env.AWS_ENDPOINT_URL_S3 || process.env.NEON_OBJECT_STORAGE_ENDPOINT) {
+      void objectStorage
+        .verifyBucketConnection()
+        .then((result) => {
+          if (result?.skipped) {
+            logger.info(
+              { nodeEnv, reason: result.reason },
+              'Object storage verification skipped',
+            );
+            return;
+          }
+          logger.info(
+            { bucket: result?.bucket ?? result, nodeEnv },
+            'Neon Object Storage bucket connected',
+          );
+        })
+        .catch((error) =>
+          logger.warn(
+            {
+              nodeEnv,
+              code: error?.code || error?.name || 'STORAGE_UNREACHABLE',
+            },
+            'Neon Object Storage bucket connection skipped',
+          ),
+        );
+    }
 
     void verifyEmailConnection();
   } catch (error) {

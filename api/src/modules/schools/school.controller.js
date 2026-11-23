@@ -138,9 +138,12 @@ export class SchoolController {
         throw new BadRequestError(
           "The current user is not assigned to a school",
         );
+      const branchId =
+        typeof req.query.branchId === "string" ? req.query.branchId : undefined;
       const school = await SchoolService.getOverview(
         req.user.schoolId,
         req.user,
+        { branchId },
       );
       return res.json({ success: true, data: school });
     } catch (error) {
@@ -156,11 +159,70 @@ export class SchoolController {
           "Validation error",
           validation.error.format(),
         );
+      const branchId =
+        typeof req.query.branchId === "string" ? req.query.branchId : undefined;
       const school = await SchoolService.getOverview(
         validation.data.schoolId,
         req.user,
+        { branchId },
       );
       return res.json({ success: true, data: school });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async currentEvents(req, res, next) {
+    try {
+      if (!req.user.schoolId) {
+        throw new BadRequestError(
+          "The current user is not assigned to a school",
+        );
+      }
+      const events = await SchoolService.getUpcomingEvents(
+        req.user.schoolId,
+        req.user,
+        {
+          date: typeof req.query.date === "string" ? req.query.date : undefined,
+          fromDate:
+            typeof req.query.fromDate === "string"
+              ? req.query.fromDate
+              : undefined,
+          toDate:
+            typeof req.query.toDate === "string" ? req.query.toDate : undefined,
+          limit: req.query.limit,
+        },
+      );
+      return res.json({ success: true, data: events });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getEvents(req, res, next) {
+    try {
+      const validation = schoolIdSchema.safeParse(req.params);
+      if (!validation.success) {
+        throw new BadRequestError(
+          "Validation error",
+          validation.error.format(),
+        );
+      }
+      const events = await SchoolService.getUpcomingEvents(
+        validation.data.schoolId,
+        req.user,
+        {
+          date: typeof req.query.date === "string" ? req.query.date : undefined,
+          fromDate:
+            typeof req.query.fromDate === "string"
+              ? req.query.fromDate
+              : undefined,
+          toDate:
+            typeof req.query.toDate === "string" ? req.query.toDate : undefined,
+          limit: req.query.limit,
+        },
+      );
+      return res.json({ success: true, data: events });
     } catch (error) {
       next(error);
     }

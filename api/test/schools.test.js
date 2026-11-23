@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import {
   SchoolService,
+  buildSummaryTrend,
   standaloneCampusBranch,
 } from "../src/modules/schools/school.service.js";
+import {
+  buildUpcomingEventsPayload,
+  normalizeEventDate,
+} from "../src/modules/schools/school-events.js";
 import {
   schoolBranchSchema,
   updateSchoolSchema,
@@ -271,5 +276,131 @@ describe("schools API", () => {
     expect(adding.status).toBe(401);
     expect(uploadingLogo.status).toBe(401);
     expect(removingLogo.status).toBe(401);
+  });
+
+  it("computes positive, negative, flat, and zero-baseline summary trends", () => {
+    expect(buildSummaryTrend(105, 100, { polarity: "up-good" })).toMatchObject({
+      direction: "up",
+      tone: "positive",
+      percentChange: 5,
+      delta: 5,
+      label: "+5% from last month",
+    });
+
+    expect(
+      buildSummaryTrend(80000, 100000, {
+        polarity: "down-good",
+        unit: "currency",
+      }),
+    ).toMatchObject({
+      direction: "down",
+      tone: "positive",
+      percentChange: -20,
+      delta: -20000,
+      label: "-20% from last month",
+    });
+
+    expect(
+      buildSummaryTrend(120000, 100000, {
+        polarity: "down-good",
+        unit: "currency",
+      }),
+    ).toMatchObject({
+      direction: "up",
+      tone: "negative",
+      percentChange: 20,
+      label: "+20% from last month",
+    });
+
+    expect(
+      buildSummaryTrend(4, 0, { polarity: "up-good", newLabel: "new this month" }),
+    ).toMatchObject({
+      direction: "up",
+      tone: "positive",
+      percentChange: null,
+      delta: 4,
+      label: "+4 new this month",
+    });
+
+    expect(buildSummaryTrend(50, 50, { polarity: "up-good" })).toMatchObject({
+      direction: "flat",
+      tone: "neutral",
+      percentChange: 0,
+      delta: 0,
+      label: "0% from last month",
+    });
+  });
+
+  it("requires authentication for current and school upcoming events", async () => {
+    const app = createApp();
+    const [currentRes, schoolRes] = await Promise.all([
+      request(app).get("/api/v1/schools/current/events"),
+      request(app).get(
+        "/api/v1/schools/c6e0288a-1395-5bd4-9dfd-d7c24508f550/events",
+      ),
+    ]);
+
+    expect(currentRes.status).toBe(401);
+    expect(schoolRes.status).toBe(401);
+  });
+
+  it("validates, filters by date, and chronologically orders upcoming school events", () => {
+    expect(normalizeEventDate("2026-11-24")).toBe("2026-11-24");
+    expect(() => normalizeEventDate("2026-13-01")).toThrow(
+      "date must be a valid calendar date.",
+    );
+
+    const sampleEvents = [
+      {
+        id: "exam:1",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "End Term Exam · Mathematics",
+        subtitle: "Term 3",
+        date: "2026-11-28",
+      },
+      {
+        id: "term-end:1",
+        category: "ACTIVITY",
+        categoryLabel: "School term",
+        title: "Term 3 closes",
+        subtitle: "2026 Academic Year",
+        date: "2026-11-24",
+      },
+      {
+        id: "assessment:1",
+        category: "ACTIVITY",
+        categoryLabel: "Science project",
+        title: "Science Fair Exhibition",
+        subtitle: "Integrated Science",
+        date: "2026-11-24",
+      },
+      {
+        id: "exam:past",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "Midterm Exam",
+        subtitle: "Term 3",
+        date: "2026-11-10",
+      },
+    ];
+
+    const upcoming = buildUpcomingEventsPayload({
+      events: sampleEvents,
+      fromDate: "2026-11-21",
+    });
+    expect(upcoming.counts).toEqual({ total: 3, exams: 1, activities: 2 });
+    expect(upcoming.events.map((item) => item.id)).toEqual([
+      "assessment:1",
+      "term-end:1",
+      "exam:1",
+    ]);
+
+    const exactDay = buildUpcomingEventsPayload({
+      events: sampleEvents,
+      date: "2026-11-28",
+    });
+    expect(exactDay.counts).toEqual({ total: 1, exams: 1, activities: 0 });
+    expect(exactDay.events[0].id).toBe("exam:1");
   });
 });

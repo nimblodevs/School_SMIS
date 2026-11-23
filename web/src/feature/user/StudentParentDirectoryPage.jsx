@@ -445,7 +445,7 @@ function PersonForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-deep disabled:opacity-60"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving ? "Creating…" : `Create ${isStudent ? "student" : "parent"}`}
@@ -585,7 +585,7 @@ export function EditParentForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-deep disabled:opacity-60"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-bold text-on-forest hover:bg-forest-dark disabled:opacity-60"
         >
           <Check aria-hidden="true" className="size-4" />
           {saving ? "Saving…" : "Save changes"}

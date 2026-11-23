@@ -52,8 +52,8 @@ function SummaryCard({ title, value, hint, icon: Icon, tone = "mint" }) {
   const tones = {
     mint: "bg-mint text-forest",
     green: "bg-forest text-on-forest",
-    amber: "bg-[#fff4d6] text-[#9c6700]",
-    red: "bg-[#fde7e9] text-[#b42318]",
+    amber: "bg-warning-soft text-warning",
+    red: "bg-error-soft text-error",
   };
 
   return (
@@ -122,11 +122,11 @@ function StatusBadge({ status, overdue = false }) {
   const normalized = String(status || "UNKNOWN").toUpperCase();
   const label = overdue ? "Overdue" : normalized.replaceAll("_", " ");
   const classes = overdue
-    ? "bg-[#fde7e9] text-[#b42318]"
+    ? "bg-error-soft text-error"
     : normalized === "PAID" || normalized === "COMPLETED"
-      ? "bg-mint/15 text-forest"
+      ? "bg-mint text-forest"
       : normalized === "PARTIALLY_PAID" || normalized === "PENDING"
-        ? "bg-[#fff4d6] text-[#9c6700]"
+        ? "bg-warning-soft text-warning"
         : "bg-soft text-muted";
 
   return (

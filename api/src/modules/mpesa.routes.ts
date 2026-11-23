@@ -24,28 +24,33 @@ import {
   requireMpesaApiKey,
   requireMpesaCallbackIp,
 } from "../../middlewares/mpesa.middleware.js";
+import { clientIpKey } from "../shared/http/rateLimitKey.js";
 
 const apiLimiter = rateLimit({
   windowMs: 60_000,
   limit: 30,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
 const stkLimiter = rateLimit({
   windowMs: 60_000,
   limit: 5,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
 const reversalLimiter = rateLimit({
   windowMs: 60_000,
   limit: 3,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
 const callbackLimiter = rateLimit({
   windowMs: 60_000,
   limit: 120,
+  keyGenerator: clientIpKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
