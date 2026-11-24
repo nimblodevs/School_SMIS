@@ -140,6 +140,7 @@ const dashboardConfig = {
       { label: "Attendance", value: "94%", detail: "Current month" },
     ],
     quickActions: [
+      { label: "Co-curricular", to: "/cocurricular/patron", description: "Manage your clubs, attendance & events" },
       { label: "Students", to: "/students", description: "View your class records" },
       { label: "Admissions", to: "/admissions", description: "Review student entries" },
       { label: "Profile", to: "/profile", description: "Manage your account" },
@@ -224,6 +225,7 @@ const dashboardConfig = {
       { label: "Tasks", value: "1", detail: "Needs attention" },
     ],
     quickActions: [
+      { label: "Co-curricular", to: "/cocurricular", description: "View clubs, schedules & achievements" },
       { label: "Profile", to: "/profile", description: "Update your contact details" },
       { label: "Students", to: "/students", description: "Review linked learner records" },
       { label: "School profile", to: "/school/view", description: "View school information" },
@@ -252,6 +254,7 @@ const dashboardConfig = {
       { label: "Progress", value: "A-", detail: "Overall trend" },
     ],
     quickActions: [
+      { label: "Co-curricular", to: "/cocurricular", description: "View your clubs, teams & awards" },
       { label: "Profile", to: "/profile", description: "Review your profile" },
       { label: "Students", to: "/students", description: "See student details" },
       { label: "School profile", to: "/school/view", description: "View school information" },

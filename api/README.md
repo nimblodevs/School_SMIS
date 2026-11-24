@@ -49,6 +49,7 @@ The API exposes modular administration routes:
 - `/api/v1/schools` — current-school lookup, school profile and settings management, and platform administration.
 - `/api/v1/users` — teacher and staff account provisioning.
 - `/api/v1/students` — student records, academic-year promotion, internal branch transfers, withdrawal and graduation history, and student transport assignments. `GET /transport/manage` lists routes, vehicles, drivers, and shifts; `POST` and `PATCH /transport/manage/:resource[/resourceId]` manage those school-scoped records. Student assignment uses `POST /transport` with a managed `routeId`. The management endpoints require `students:read` or `students:update`; migration `0026_productive_pride.sql` applies tenant RLS policies to the new transport tables.
+- `/api/v1/activities`, `/api/v1/sessions`, `/api/v1/events`, `/api/v1/parent/children`, `/api/v1/reports/cocurricular` — co-curricular clubs, sports teams, patron/coach assignments (`TEACHER` manages assigned activities; `STAFF` requires `COCURRICULAR` module access), term memberships with non-blocking session clash warnings, separate session attendance, events & trips with guardian consent and email announcements, achievements, and student/parent read views. Migration `0031_far_union_jack.sql` applies tenant RLS policies to the nine co-curricular tables (`BURSAR` has no access).
 
 Authentication and authorization requirements differ by endpoint; consult the module READMEs and route definitions before integrating a client.
 

@@ -19,6 +19,8 @@ export {
   devMockAuditApi,
   devMockLibraryApi,
 } from "./devMockLibraryAndAudit.js";
+export { devMockCocurricularApi } from "./devMockCocurricular.js";
+export { devMockVisitorsApi } from "./devMockVisitors.js";
 
 import { devMockAdmissionsApi } from "./devMockAcademicsAndAdmissions.js";
 import { devMockFeesApi } from "./devMockFees.js";

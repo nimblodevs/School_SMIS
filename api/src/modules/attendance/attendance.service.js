@@ -173,7 +173,7 @@ export class AttendanceService {
           presentCount: sql`count(*) filter (where ${attendance.status} = 'PRESENT')::int`,
           absentCount: sql`count(*) filter (where ${attendance.status} = 'ABSENT')::int`,
           lateCount: sql`count(*) filter (where ${attendance.status} = 'LATE')::int`,
-          excusedCount: sql`count(*) filter (where ${attendance.status} = 'EXCUSED')::int`,
+          excusedCount: sql`count(*) filter (where ${attendance.status} in ('EXCUSED', 'LEFT_EARLY'))::int`,
           lastMarkedAt: sql`max(${attendance.createdAt})`,
         })
         .from(attendance)

@@ -139,6 +139,10 @@ const envSchema = z.object({
   OBJECT_STORAGE_BUCKET: z.string().default("assets"),
   OTEL_SERVICE_NAME: z.string().default("school-smis-api"),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+  SMS_PROVIDER: z.string().default("stub"),
+  SMS_API_KEY: z.string().optional(),
+  SMS_SENDER_ID: z.string().default("SchoolSMIS"),
+  SMS_WEBHOOK_URL: z.string().url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

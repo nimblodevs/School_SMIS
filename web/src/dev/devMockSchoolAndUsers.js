@@ -1058,8 +1058,18 @@ export const devMockAuthApi = {
     }
     const actorId = store.impersonation.actorUser.id;
     const school = findSchool(store, target.schoolId);
+    const linkedStudent =
+      target.role === "STUDENT"
+        ? store.students.find((s) => s.userId === target.id) || null
+        : null;
+    const linkedParent =
+      target.role === "PARENT"
+        ? store.parents.find((p) => p.userId === target.id) || null
+        : null;
     const impersonatedUser = {
       ...target,
+      ...(linkedStudent ? { student: linkedStudent } : {}),
+      ...(linkedParent ? { parent: linkedParent } : {}),
       school: {
         id: school.id,
         name: school.schoolName,

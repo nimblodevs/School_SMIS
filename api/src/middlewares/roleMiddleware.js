@@ -10,6 +10,8 @@ const ROLE_DEFAULT_MODULES = {
     "CBC",
     "REPORTS",
     "LIBRARY",
+    "COCURRICULAR",
+    "VISITORS",
   ],
   BURSAR: ["FEES", "REPORTS", "FINANCE"],
   MANAGER: [
@@ -23,6 +25,8 @@ const ROLE_DEFAULT_MODULES = {
     "FINANCE",
     "PAYROLL",
     "LIBRARY",
+    "COCURRICULAR",
+    "VISITORS",
   ],
   ADMIN: "*",
   BRANCH_ADMIN: [
@@ -33,8 +37,11 @@ const ROLE_DEFAULT_MODULES = {
     "CBC",
     "REPORTS",
     "LIBRARY",
+    "COCURRICULAR",
+    "VISITORS",
   ],
-  STUDENT: ["LIBRARY"],
+  STUDENT: ["LIBRARY", "COCURRICULAR"],
+  PARENT: ["COCURRICULAR", "VISITORS"],
   SUPER_ADMIN: "*",
 };
 
@@ -60,6 +67,20 @@ const MODULE_PERMISSIONS = {
     "payroll:approve",
   ],
   LIBRARY: ["library:read", "library:create", "library:update"],
+  COCURRICULAR: [
+    "cocurricular:read",
+    "cocurricular:create",
+    "cocurricular:update",
+    "cocurricular:delete",
+  ],
+  VISITORS: [
+    "visitors:read",
+    "visitors:create",
+    "visitors:update",
+    "visitors:pre_register",
+    "visitors:authorize_pickup",
+    "visitors:reports",
+  ],
 };
 
 const ROLE_PERMISSIONS = {
@@ -88,6 +109,16 @@ const ROLE_PERMISSIONS = {
     "library:read",
     "library:create",
     "library:update",
+    "cocurricular:read",
+    "cocurricular:create",
+    "cocurricular:update",
+    "cocurricular:delete",
+    "visitors:read",
+    "visitors:create",
+    "visitors:update",
+    "visitors:pre_register",
+    "visitors:authorize_pickup",
+    "visitors:reports",
   ],
   MANAGER: [
     "students:read",
@@ -118,6 +149,19 @@ const ROLE_PERMISSIONS = {
     "library:read",
     "library:create",
     "library:update",
+    "cocurricular:read",
+    "cocurricular:create",
+    "cocurricular:update",
+    "cocurricular:delete",
+    "visitors:read",
+    "visitors:create",
+    "visitors:update",
+    "visitors:delete",
+    "visitors:blacklist",
+    "visitors:view_full_id",
+    "visitors:pre_register",
+    "visitors:authorize_pickup",
+    "visitors:reports",
   ],
   BURSAR: [
     "fees:read",
@@ -141,10 +185,16 @@ const ROLE_PERMISSIONS = {
     "cbc:update",
     "reports:read",
     "library:read",
+    "cocurricular:read",
+    "cocurricular:manage_assigned",
+    "visitors:read",
+    "visitors:pre_register",
+    "visitors:approve_own",
+    "visitors:authorize_pickup",
   ],
   STAFF: [],
-  STUDENT: ["students:read", "library:read"],
-  PARENT: ["students:read"],
+  STUDENT: ["students:read", "library:read", "cocurricular:read"],
+  PARENT: ["students:read", "cocurricular:read", "visitors:parent_guardians"],
 };
 
 function normalizeRole(role) {
@@ -232,6 +282,8 @@ export const authorizeModule = (requiredModule) => {
     );
   };
 };
+
+export const requireModuleAccess = authorizeModule;
 
 export const isSuperAdmin = (req, res, next) => {
   if (!req.user)

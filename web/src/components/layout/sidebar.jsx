@@ -3,9 +3,11 @@ import {
   ArrowDown,
   Baby,
   Banknote,
+  BarChart3,
   BookMarked,
   BookOpen,
   BusFront,
+  ClipboardCheck,
   ClipboardList,
   FileClock,
   LayoutGrid,
@@ -14,6 +16,7 @@ import {
   ReceiptText,
   School,
   Sparkles,
+  Trophy,
   UserPlus,
   UsersRound,
   WalletCards,
@@ -69,6 +72,28 @@ const navigationGroups = [
         label: "Library",
         to: "/library",
         icon: BookMarked,
+      },
+      {
+        label: "Co-curricular",
+        icon: Trophy,
+        children: [
+          {
+            label: "Activities",
+            to: "/cocurricular",
+            icon: Trophy,
+            exact: true,
+          },
+          {
+            label: "Patron dashboard",
+            to: "/cocurricular/patron",
+            icon: ClipboardCheck,
+          },
+          {
+            label: "Reports",
+            to: "/cocurricular/reports",
+            icon: BarChart3,
+          },
+        ],
       },
       {
         label: "Transport",
@@ -196,13 +221,16 @@ function SidebarSubmenu({
   const { pathname } = useLocation();
   const isUsersMenu = item.label === "Users";
   const isFeesMenu = item.label === "Fees";
+  const isCocurricularMenu = item.label === "Co-curricular";
   const isOnMenuPath = isUsersMenu
     ? ["/users", "/parents", "/students"].some(
         (path) => pathname === path || pathname.startsWith(`${path}/`),
       )
     : isFeesMenu
       ? pathname === "/fees" || pathname.startsWith("/fees/")
-      : pathname === "/onboarding" || pathname.startsWith("/school/");
+      : isCocurricularMenu
+        ? pathname === "/cocurricular" || pathname.startsWith("/cocurricular/")
+        : pathname === "/onboarding" || pathname.startsWith("/school/");
   const isOpen = expanded || isOnMenuPath;
   const isFlyoutOpen = collapsed && activeFlyout === item.label;
   const submenuId = `${item.label.toLowerCase()}-subnavigation${isMobile ? "-mobile" : ""}`;
@@ -220,7 +248,7 @@ function SidebarSubmenu({
         }
         return canManageUsers;
       }
-      if (isFeesMenu) return true;
+      if (isFeesMenu || isCocurricularMenu) return true;
       if (child.label === "School directory") return canViewDirectory;
       return canUpdateSchool;
     })
@@ -447,6 +475,18 @@ export function Sidebar({
       "STUDENT",
     ].includes(user?.role) ||
     (user?.role === "STAFF" && user?.modulePermissions?.includes("LIBRARY"));
+  const canAccessCocurricular =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "STUDENT",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("COCURRICULAR"));
   const isSchoolProfile = pathname === "/school/profile";
 
   const handleDesktopNavigate = () => {
@@ -513,6 +553,26 @@ export function Sidebar({
                 }
                 if (item.label === "Library" && !canAccessLibrary) {
                   return null;
+                }
+                if (item.label === "Co-curricular" && !canAccessCocurricular) {
+                  return null;
+                }
+                if (
+                  item.label === "Co-curricular" &&
+                  ["STUDENT", "PARENT"].includes(user?.role) &&
+                  !hasDevelopmentPageAccess
+                ) {
+                  return (
+                    <SidebarLink
+                      key={item.label}
+                      label="Co-curricular"
+                      to="/cocurricular"
+                      icon={Trophy}
+                      collapsed={desktopCollapsed}
+                      isMobile={isMobile}
+                      onNavigate={onNavigate}
+                    />
+                  );
                 }
                 if (item.label === "Audit logs" && !canReadAuditLogs) {
                   return null;

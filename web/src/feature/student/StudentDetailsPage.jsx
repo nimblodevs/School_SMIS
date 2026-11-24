@@ -12,6 +12,7 @@ import {
   Pencil,
   PhoneCall,
   ShieldCheck,
+  Trophy,
   UsersRound,
 } from "lucide-react";
 import { LoadingState } from "../../components/ui/LoadingState.jsx";
@@ -20,6 +21,7 @@ import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog.jsx";
 import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
 import { academicsApi } from "../../lib/admissionsApi.js";
+import { getStudentActivities } from "../../lib/cocurricularApi.js";
 import { listSchoolBranches } from "../../lib/schoolApi.js";
 import {
   getStudent,
@@ -270,6 +272,13 @@ export function StudentDetailsPage() {
     queryFn: () => academicsApi.listClasses(selectedSchoolId),
     enabled: Boolean(selectedSchoolId && studentId),
   });
+  const cocurricularQuery = useQuery({
+    queryKey: ["cocurricular", "student-activities", selectedSchoolId, studentId],
+    queryFn: ({ signal }) =>
+      getStudentActivities(studentId, { schoolId: selectedSchoolId, signal }),
+    enabled: Boolean(selectedSchoolId && studentId && student),
+  });
+  const cocurricularData = cocurricularQuery.data;
   const years = yearsQuery.data?.data?.items || [];
   const classes = classesQuery.data?.data?.items || [];
   const currentPlacement =
@@ -554,6 +563,7 @@ export function StudentDetailsPage() {
               ["overview", "Overview"],
               ["parent-guardian", "Parent/Guardian"],
               ["academic", "Academic"],
+              ["cocurricular", "Co-curricular"],
               ["transport", "Transport"],
               ["fees", "Fees"],
               ["documents", "Documents"],
@@ -917,6 +927,113 @@ export function StudentDetailsPage() {
               </div>
             </section>
           </div>
+
+          <section
+            id="cocurricular"
+            className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-semibold text-deep">
+                  <Trophy aria-hidden="true" className="size-4 text-forest" />
+                  {cocurricularData?.reportCardSection?.sectionTitle ||
+                    "Co-curricular participation & achievements"}
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  Report card section pulled from club/sport memberships,
+                  session attendance, and awards.
+                </p>
+              </div>
+              <Link
+                to="/cocurricular"
+                className="inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30"
+              >
+                Open Co-curricular
+              </Link>
+            </div>
+
+            {cocurricularQuery.isPending ? (
+              <p className="mt-4 text-xs text-muted">
+                Loading co-curricular records…
+              </p>
+            ) : cocurricularData ? (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-line/70 bg-page/60 p-4">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-muted">
+                      Memberships
+                    </h3>
+                    <span className="text-xs font-semibold tabular-nums text-forest">
+                      Attendance:{" "}
+                      {cocurricularData.reportCardSection?.attendanceRate ?? 0}% (
+                      {cocurricularData.reportCardSection?.sessionsAttended || 0}
+                      /
+                      {cocurricularData.reportCardSection?.sessionsRecorded || 0})
+                    </span>
+                  </div>
+                  {cocurricularData.memberships?.length ? (
+                    <ul className="mt-3 space-y-2 text-xs">
+                      {cocurricularData.memberships.map((m) => (
+                        <li
+                          key={m.id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="font-semibold text-deep">
+                            {m.activityName} · {m.role}
+                          </span>
+                          <span className="text-muted">
+                            {m.termName} ({m.status})
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted">
+                      Not enrolled in any clubs or sports yet.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-line/70 bg-page/60 p-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-muted">
+                    Report card achievements
+                  </h3>
+                  {cocurricularData.achievements?.length ? (
+                    <ul className="mt-3 space-y-2 text-xs">
+                      {cocurricularData.achievements.map((ach) => (
+                        <li
+                          key={ach.id}
+                          className="flex items-baseline justify-between gap-2"
+                        >
+                          <div>
+                            <p className="font-semibold text-deep">
+                              {ach.title}
+                            </p>
+                            <p className="text-muted">
+                              {[ach.activityName, ach.level, ach.position]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          </div>
+                          <span className="shrink-0 tabular-nums text-muted">
+                            {formatDate(ach.date)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted">
+                      No co-curricular achievements recorded yet.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-muted">
+                Co-curricular participation records are not available yet.
+              </p>
+            )}
+          </section>
 
           <div className="grid gap-4 md:grid-cols-2">
             <section

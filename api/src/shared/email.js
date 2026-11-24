@@ -269,3 +269,174 @@ export async function sendFeeReminder({ provider, to, subject, text }) {
 
     return providerTransporter.sendMail({ from: config.from, to, subject, text });
 }
+
+export async function sendActivityEventNoticeEmail({
+    to,
+    recipientName,
+    activityName,
+    eventTitle,
+    eventType,
+    eventDate,
+    venue,
+    opponentOrHost,
+    notes,
+}) {
+    const config = getAuthenticationEmailConfig();
+    if (!config.host || !config.port || !config.user || !config.password || !config.from || isPlaceholderEmailConfig(config)) {
+        logger.info(
+            { to, eventTitle, eventType },
+            'Co-curricular event notice email skipped: SMTP not configured or placeholder',
+        );
+        return { delivered: false, skipped: true };
+    }
+
+    const isTrip = eventType === 'TRIP';
+    const subject = isTrip
+        ? `Trip notice & consent request: ${eventTitle} (${activityName})`
+        : `Co-curricular event notice: ${eventTitle} (${activityName})`;
+    const lines = [
+        `Hello ${recipientName || 'Parent / Guardian'},`,
+        '',
+        `This is a notice regarding an upcoming ${String(eventType || 'event').toLowerCase()} for ${activityName}:`,
+        `Event: ${eventTitle}`,
+        `Date: ${eventDate}`,
+        `Venue: ${venue}`,
+        opponentOrHost ? `Opponent / Host: ${opponentOrHost}` : null,
+        isTrip ? 'Guardian consent is required for learners participating in this trip.' : null,
+        notes ? `Notes: ${notes}` : null,
+    ].filter(Boolean);
+
+    try {
+        await getAuthenticationTransporter().sendMail({
+            from: config.from,
+            to,
+            subject,
+            text: lines.join('\n'),
+        });
+        return { delivered: true, skipped: false };
+    } catch (error) {
+        logger.warn(
+            { err: error?.message, to, eventTitle },
+            'Co-curricular event notice email delivery failed',
+        );
+        return { delivered: false, skipped: false, error: error?.message };
+    }
+}
+
+async function sendOptionalNoticeEmail({ to, subject, text, context }) {
+    if (!to) {
+        return { delivered: false, skipped: true, reason: 'No recipient email' };
+    }
+    const config = getAuthenticationEmailConfig();
+    if (!config.host || !config.port || !config.user || !config.password || !config.from || isPlaceholderEmailConfig(config)) {
+        logger.info(
+            { to, subject, ...context },
+            'Notification email skipped: SMTP not configured or placeholder',
+        );
+        return { delivered: false, skipped: true };
+    }
+
+    try {
+        await getAuthenticationTransporter().sendMail({
+            from: config.from,
+            to,
+            subject,
+            text,
+        });
+        return { delivered: true, skipped: false };
+    } catch (error) {
+        logger.warn(
+            { err: error?.message, to, subject, ...context },
+            'Notification email delivery failed',
+        );
+        return { delivered: false, skipped: false, error: error?.message };
+    }
+}
+
+export async function sendVisitorArrivalHostEmail({
+    to,
+    hostName,
+    visitorName,
+    purposeLabel,
+    company,
+    badgeNumber,
+    checkInAt,
+}) {
+    const lines = [
+        `Hello ${hostName || 'Staff Member'},`,
+        '',
+        `Your visitor has checked in at reception:`,
+        `Visitor: ${visitorName}`,
+        company ? `Organisation: ${company}` : null,
+        `Purpose: ${purposeLabel || 'Visit'}`,
+        badgeNumber ? `Badge Number: ${badgeNumber}` : null,
+        checkInAt ? `Check-in Time: ${new Date(checkInAt).toISOString()}` : null,
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Visitor arrival: ${visitorName}${badgeNumber ? ` (Badge ${badgeNumber})` : ''}`,
+        text: lines.join('\n'),
+        context: { type: 'visitor_arrival', visitorName, badgeNumber },
+    });
+}
+
+export async function sendBlacklistAttemptAlertEmail({
+    to,
+    adminName,
+    visitorName,
+    idNumberMasked,
+    reason,
+    attemptedByName,
+    attemptedAt,
+}) {
+    const lines = [
+        `Hello ${adminName || 'Administrator'},`,
+        '',
+        'SECURITY ALERT: A watchlisted / blacklisted visitor attempted to check in.',
+        `Visitor: ${visitorName}`,
+        idNumberMasked ? `ID Number: ${idNumberMasked}` : null,
+        `Watchlist Reason: ${reason || 'Flagged on school watchlist'}`,
+        attemptedByName ? `Gate Staff: ${attemptedByName}` : null,
+        attemptedAt ? `Time: ${new Date(attemptedAt).toISOString()}` : null,
+        '',
+        'Check-in was automatically blocked.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Security alert: Blocked check-in attempt (${visitorName})`,
+        text: lines.join('\n'),
+        context: { type: 'visitor_blacklist_alert', visitorName },
+    });
+}
+
+export async function sendStudentPickupNotificationEmail({
+    to,
+    parentName,
+    studentName,
+    pickedUpByName,
+    pickedUpByRelation,
+    reason,
+    verifiedAgainst,
+    releasedAt,
+}) {
+    const lines = [
+        `Hello ${parentName || 'Parent / Guardian'},`,
+        '',
+        `This is to notify you that ${studentName} has been released early from school.`,
+        `Collected by: ${pickedUpByName} (${pickedUpByRelation})`,
+        `Reason: ${String(reason || 'OTHER').replaceAll('_', ' ')}`,
+        `Verification: ${verifiedAgainst === 'ONE_TIME_AUTHORIZATION' ? 'Staff one-time authorization' : 'Authorized guardian list'}`,
+        releasedAt ? `Release Time: ${new Date(releasedAt).toISOString()}` : null,
+        '',
+        'If you did not authorize this collection, please contact the school office immediately.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Student pickup notice: ${studentName}`,
+        text: lines.join('\n'),
+        context: { type: 'student_pickup', studentName, pickedUpByName },
+    });
+}

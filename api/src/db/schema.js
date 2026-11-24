@@ -49,6 +49,8 @@ export const staffModuleEnum = pgEnum("StaffModule", [
   "FEES",
   "REPORTS",
   "LIBRARY",
+  "COCURRICULAR",
+  "VISITORS",
 ]);
 export const auditActionEnum = pgEnum("AuditAction", [
   "CREATE",
@@ -130,6 +132,7 @@ export const attendanceStatusEnum = pgEnum("AttendanceStatus", [
   "ABSENT",
   "LATE",
   "EXCUSED",
+  "LEFT_EARLY",
 ]);
 export const assessmentTypeEnum = pgEnum("AssessmentType", [
   "DIAGNOSTIC",
@@ -4042,6 +4045,793 @@ export const libraryLoans = pgTable(
     index("library_loans_school_teacher_idx").on(
       table.schoolId,
       table.teacherId,
+    ),
+  ],
+);
+
+// Co-curricular (Clubs & Sports) enums and tables
+
+export const activityTypeEnum = pgEnum("ActivityType", [
+  "CLUB",
+  "SPORT",
+  "ARTS",
+  "OTHER",
+]);
+
+export const activityStatusEnum = pgEnum("ActivityStatus", [
+  "ACTIVE",
+  "INACTIVE",
+]);
+
+export const activityStaffRoleEnum = pgEnum("ActivityStaffRole", [
+  "PATRON",
+  "COACH",
+  "ASSISTANT",
+]);
+
+export const activityMemberRoleEnum = pgEnum("ActivityMemberRole", [
+  "MEMBER",
+  "CAPTAIN",
+  "OFFICIAL",
+]);
+
+export const activityMembershipStatusEnum = pgEnum(
+  "ActivityMembershipStatus",
+  ["ACTIVE", "WITHDRAWN"],
+);
+
+export const activitySessionAttendanceStatusEnum = pgEnum(
+  "ActivitySessionAttendanceStatus",
+  ["PRESENT", "ABSENT", "EXCUSED"],
+);
+
+export const activityEventTypeEnum = pgEnum("ActivityEventType", [
+  "MATCH",
+  "COMPETITION",
+  "TRIP",
+  "PERFORMANCE",
+]);
+
+export const activityEventLevelEnum = pgEnum("ActivityEventLevel", [
+  "INTRA_SCHOOL",
+  "INTER_SCHOOL",
+  "COUNTY",
+  "NATIONAL",
+]);
+
+export const activities = pgTable(
+  "activities",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: activityTypeEnum("type").notNull(),
+    description: text("description"),
+    status: activityStatusEnum("status").notNull().default("ACTIVE"),
+    maxMembers: integer("max_members"),
+    minClassLevelId: uuid("min_class_level_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("activities_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("activities_school_name_unique").on(table.schoolId, table.name),
+    foreignKey({
+      columns: [table.minClassLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "activities_min_class_level_school_fk",
+    }),
+    check(
+      "activities_max_members_positive_check",
+      sql`${table.maxMembers} IS NULL OR ${table.maxMembers} > 0`,
+    ),
+    index("activities_school_type_status_idx").on(
+      table.schoolId,
+      table.type,
+      table.status,
+    ),
+  ],
+);
+
+export const activityTerms = pgTable(
+  "activity_terms",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").notNull(),
+    academicYearId: uuid("academic_year_id").notNull(),
+    termId: uuid("term_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "activity_terms_activity_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.academicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "activity_terms_academic_year_school_fk",
+    }),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "activity_terms_term_school_fk",
+    }),
+    uniqueIndex("activity_terms_activity_term_unique").on(
+      table.activityId,
+      table.termId,
+    ),
+    index("activity_terms_school_term_idx").on(table.schoolId, table.termId),
+  ],
+);
+
+export const activityStaff = pgTable(
+  "activity_staff",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").notNull(),
+    teacherId: uuid("teacher_id"),
+    staffId: uuid("staff_id"),
+    role: activityStaffRoleEnum("role").notNull().default("PATRON"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "activity_staff_activity_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.teacherId, table.schoolId],
+      foreignColumns: [teachers.id, teachers.schoolId],
+      name: "activity_staff_teacher_school_fk",
+    }),
+    foreignKey({
+      columns: [table.staffId, table.schoolId],
+      foreignColumns: [staff.id, staff.schoolId],
+      name: "activity_staff_staff_school_fk",
+    }),
+    check(
+      "activity_staff_single_employee_check",
+      sql`(CASE WHEN ${table.teacherId} IS NULL THEN 0 ELSE 1 END + CASE WHEN ${table.staffId} IS NULL THEN 0 ELSE 1 END) = 1`,
+    ),
+    uniqueIndex("activity_staff_teacher_unique")
+      .on(table.activityId, table.teacherId)
+      .where(sql`${table.teacherId} IS NOT NULL`),
+    uniqueIndex("activity_staff_staff_unique")
+      .on(table.activityId, table.staffId)
+      .where(sql`${table.staffId} IS NOT NULL`),
+    index("activity_staff_school_activity_idx").on(
+      table.schoolId,
+      table.activityId,
+    ),
+  ],
+);
+
+export const activityMemberships = pgTable(
+  "activity_memberships",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    termId: uuid("term_id").notNull(),
+    role: activityMemberRoleEnum("role").notNull().default("MEMBER"),
+    status: activityMembershipStatusEnum("status").notNull().default("ACTIVE"),
+    joinedAt: timestamp("joined_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "activity_memberships_activity_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "activity_memberships_student_school_fk",
+    }),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "activity_memberships_term_school_fk",
+    }),
+    uniqueIndex("activity_memberships_activity_student_term_unique").on(
+      table.activityId,
+      table.studentId,
+      table.termId,
+    ),
+    index("activity_memberships_school_activity_term_idx").on(
+      table.schoolId,
+      table.activityId,
+      table.termId,
+    ),
+    index("activity_memberships_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+    ),
+  ],
+);
+
+export const activitySessions = pgTable(
+  "activity_sessions",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").notNull(),
+    termId: uuid("term_id"),
+    date: date("date").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    venue: text("venue").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("activity_sessions_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "activity_sessions_activity_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "activity_sessions_term_school_fk",
+    }),
+    check(
+      "activity_sessions_time_range_check",
+      sql`${table.endTime} > ${table.startTime}`,
+    ),
+    index("activity_sessions_school_activity_date_idx").on(
+      table.schoolId,
+      table.activityId,
+      table.date,
+    ),
+  ],
+);
+
+export const activitySessionAttendance = pgTable(
+  "activity_session_attendance",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    status: activitySessionAttendanceStatusEnum("status").notNull(),
+    markedById: uuid("marked_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    markedAt: timestamp("marked_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.sessionId, table.schoolId],
+      foreignColumns: [activitySessions.id, activitySessions.schoolId],
+      name: "activity_session_attendance_session_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "activity_session_attendance_student_school_fk",
+    }),
+    uniqueIndex("activity_session_attendance_session_student_unique").on(
+      table.sessionId,
+      table.studentId,
+    ),
+    index("activity_session_attendance_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+    ),
+  ],
+);
+
+export const activityEvents = pgTable(
+  "activity_events",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").notNull(),
+    termId: uuid("term_id"),
+    title: text("title").notNull(),
+    type: activityEventTypeEnum("type").notNull(),
+    date: date("date").notNull(),
+    venue: text("venue").notNull(),
+    opponentOrHost: text("opponent_or_host"),
+    level: activityEventLevelEnum("level").notNull().default("INTRA_SCHOOL"),
+    result: text("result"),
+    notes: text("notes"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("activity_events_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "activity_events_activity_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "activity_events_term_school_fk",
+    }),
+    index("activity_events_school_activity_date_idx").on(
+      table.schoolId,
+      table.activityId,
+      table.date,
+    ),
+  ],
+);
+
+export const eventParticipants = pgTable(
+  "event_participants",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    roleOrPosition: text("role_or_position"),
+    guardianConsent: boolean("guardian_consent").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.eventId, table.schoolId],
+      foreignColumns: [activityEvents.id, activityEvents.schoolId],
+      name: "event_participants_event_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "event_participants_student_school_fk",
+    }),
+    uniqueIndex("event_participants_event_student_unique").on(
+      table.eventId,
+      table.studentId,
+    ),
+    index("event_participants_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+    ),
+  ],
+);
+
+export const achievements = pgTable(
+  "achievements",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id"),
+    activityId: uuid("activity_id"),
+    eventId: uuid("event_id"),
+    termId: uuid("term_id"),
+    title: text("title").notNull(),
+    level: activityEventLevelEnum("level").notNull().default("INTRA_SCHOOL"),
+    position: text("position"),
+    date: date("date").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "achievements_student_school_fk",
+    }),
+    foreignKey({
+      columns: [table.activityId, table.schoolId],
+      foreignColumns: [activities.id, activities.schoolId],
+      name: "achievements_activity_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.eventId, table.schoolId],
+      foreignColumns: [activityEvents.id, activityEvents.schoolId],
+      name: "achievements_event_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "achievements_term_school_fk",
+    }),
+    check(
+      "achievements_recipient_check",
+      sql`${table.studentId} IS NOT NULL OR ${table.activityId} IS NOT NULL`,
+    ),
+    index("achievements_school_student_date_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.date,
+    ),
+    index("achievements_school_activity_idx").on(
+      table.schoolId,
+      table.activityId,
+    ),
+  ],
+);
+
+// ============================================================================
+// VISITOR MANAGEMENT MODULE
+// ============================================================================
+
+export const visitorIdTypeEnum = pgEnum("VisitorIdType", [
+  "NATIONAL_ID",
+  "PASSPORT",
+  "DL",
+  "OTHER",
+]);
+
+export const visitStatusEnum = pgEnum("VisitStatus", [
+  "EXPECTED",
+  "CHECKED_IN",
+  "CHECKED_OUT",
+  "DENIED",
+  "NO_SHOW",
+  "CANCELLED",
+]);
+
+export const pickupReasonEnum = pgEnum("PickupReason", [
+  "SICK",
+  "APPOINTMENT",
+  "FAMILY",
+  "OTHER",
+]);
+
+export const pickupVerificationEnum = pgEnum("PickupVerificationType", [
+  "AUTHORIZED_GUARDIAN",
+  "ONE_TIME_AUTHORIZATION",
+]);
+
+export const visitorSettings = pgTable(
+  "visitor_settings",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    noShowWindowMinutes: integer("no_show_window_minutes").notNull().default(60),
+    retentionDays: integer("retention_days").notNull().default(365),
+    eodFlagHour: integer("eod_flag_hour").notNull().default(18),
+    badgePrefix: text("badge_prefix").notNull().default("VIS"),
+    nextBadgeSequence: integer("next_badge_sequence").notNull().default(1),
+    updatedBy: uuid("updated_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("visitor_settings_school_unique").on(table.schoolId),
+    check(
+      "visitor_settings_no_show_positive_check",
+      sql`${table.noShowWindowMinutes} >= 5 AND ${table.noShowWindowMinutes} <= 1440`,
+    ),
+    check(
+      "visitor_settings_retention_positive_check",
+      sql`${table.retentionDays} >= 30 AND ${table.retentionDays} <= 3650`,
+    ),
+    check(
+      "visitor_settings_eod_hour_check",
+      sql`${table.eodFlagHour} >= 0 AND ${table.eodFlagHour} <= 23`,
+    ),
+  ],
+);
+
+export const visitors = pgTable(
+  "visitors",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    idType: visitorIdTypeEnum("id_type").notNull().default("NATIONAL_ID"),
+    idNumber: text("id_number").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email"),
+    company: text("company"),
+    photoUrl: text("photo_url"),
+    isBlacklisted: boolean("is_blacklisted").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("visitors_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("visitors_school_id_number_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.idNumber}))`,
+    ),
+    index("visitors_school_name_idx").on(table.schoolId, table.fullName),
+    index("visitors_school_phone_idx").on(table.schoolId, table.phone),
+  ],
+);
+
+export const visitPurposes = pgTable(
+  "visit_purposes",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    label: text("label").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    isSystem: boolean("is_system").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("visit_purposes_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("visit_purposes_school_name_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.name}))`,
+    ),
+    index("visit_purposes_school_active_idx").on(table.schoolId, table.isActive),
+  ],
+);
+
+export const visits = pgTable(
+  "visits",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    visitorId: uuid("visitor_id").notNull(),
+    purposeId: uuid("purpose_id").notNull(),
+    hostStaffId: uuid("host_staff_id"),
+    hostStudentId: uuid("host_student_id"),
+    status: visitStatusEnum("status").notNull().default("EXPECTED"),
+    expectedAt: timestamp("expected_at", { withTimezone: true }),
+    checkInAt: timestamp("check_in_at", { withTimezone: true }),
+    checkOutAt: timestamp("check_out_at", { withTimezone: true }),
+    badgeNumber: text("badge_number"),
+    vehiclePlate: text("vehicle_plate"),
+    itemsDeclared: text("items_declared"),
+    notes: text("notes"),
+    denialReason: text("denial_reason"),
+    flaggedUnclosedAt: timestamp("flagged_unclosed_at", { withTimezone: true }),
+    noShowMarkedAt: timestamp("no_show_marked_at", { withTimezone: true }),
+    hostNotifiedAt: timestamp("host_notified_at", { withTimezone: true }),
+    preRegisteredBy: uuid("pre_registered_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    checkedInBy: uuid("checked_in_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    checkedOutBy: uuid("checked_out_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    deniedBy: uuid("denied_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("visits_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.visitorId, table.schoolId],
+      foreignColumns: [visitors.id, visitors.schoolId],
+      name: "visits_visitor_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.purposeId, table.schoolId],
+      foreignColumns: [visitPurposes.id, visitPurposes.schoolId],
+      name: "visits_purpose_school_fk",
+    }),
+    foreignKey({
+      columns: [table.hostStaffId, table.schoolId],
+      foreignColumns: [users.id, users.schoolId],
+      name: "visits_host_staff_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.hostStudentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "visits_host_student_school_fk",
+    }).onDelete("set null"),
+    index("visits_school_check_in_idx").on(table.schoolId, table.checkInAt),
+    index("visits_school_status_idx").on(table.schoolId, table.status),
+    index("visits_school_expected_idx").on(table.schoolId, table.expectedAt),
+    index("visits_school_visitor_idx").on(table.schoolId, table.visitorId),
+  ],
+);
+
+export const visitorBlacklist = pgTable(
+  "visitor_blacklist",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    visitorId: uuid("visitor_id").notNull(),
+    reason: text("reason").notNull(),
+    addedBy: uuid("added_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    addedAt: timestamp("added_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    removedBy: uuid("removed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.visitorId, table.schoolId],
+      foreignColumns: [visitors.id, visitors.schoolId],
+      name: "visitor_blacklist_visitor_school_fk",
+    }).onDelete("cascade"),
+    index("visitor_blacklist_school_visitor_idx").on(
+      table.schoolId,
+      table.visitorId,
+      table.removedAt,
+    ),
+  ],
+);
+
+export const authorizedGuardians = pgTable(
+  "authorized_guardians",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    fullName: text("full_name").notNull(),
+    relationship: text("relationship").notNull(),
+    idNumber: text("id_number").notNull(),
+    phone: text("phone").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("authorized_guardians_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "authorized_guardians_student_school_fk",
+    }).onDelete("cascade"),
+    index("authorized_guardians_school_student_active_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.isActive,
+    ),
+  ],
+);
+
+export const studentPickups = pgTable(
+  "student_pickups",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    visitId: uuid("visit_id"),
+    reason: pickupReasonEnum("reason").notNull(),
+    authorizedBy: uuid("authorized_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    pickedUpByName: text("picked_up_by_name").notNull(),
+    pickedUpByRelation: text("picked_up_by_relation").notNull(),
+    pickedUpByIdNumber: text("picked_up_by_id_number"),
+    pickedUpByPhone: text("picked_up_by_phone"),
+    verifiedAgainst: pickupVerificationEnum("verified_against").notNull(),
+    authorizedGuardianId: uuid("authorized_guardian_id"),
+    oneTimeAuthNotes: text("one_time_auth_notes"),
+    parentContacted: boolean("parent_contacted").notNull().default(false),
+    markAttendanceLeftEarly: boolean("mark_attendance_left_early")
+      .notNull()
+      .default(false),
+    parentNotifiedAt: timestamp("parent_notified_at", { withTimezone: true }),
+    notificationChannels: jsonb("notification_channels"),
+    releasedAt: timestamp("released_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "student_pickups_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.visitId, table.schoolId],
+      foreignColumns: [visits.id, visits.schoolId],
+      name: "student_pickups_visit_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.authorizedGuardianId, table.schoolId],
+      foreignColumns: [authorizedGuardians.id, authorizedGuardians.schoolId],
+      name: "student_pickups_guardian_school_fk",
+    }).onDelete("set null"),
+    index("student_pickups_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.releasedAt,
     ),
   ],
 );

@@ -181,6 +181,40 @@ export function describeAuditActivity(log) {
     };
   }
 
+  if (entityType.startsWith("cocurricular_")) {
+    const verb =
+      action === "CREATE"
+        ? "created"
+        : action === "DELETE"
+          ? "removed"
+          : "updated";
+    const labels = {
+      cocurricular_activity: "Activity",
+      cocurricular_staff: "Activity patron assignment",
+      cocurricular_membership: "Activity membership",
+      cocurricular_session: "Activity session",
+      cocurricular_attendance: "Session attendance",
+      cocurricular_event: "Activity event",
+      cocurricular_event_participant: "Event participant",
+      cocurricular_achievement: "Co-curricular achievement",
+    };
+    const parts = [
+      metadata.activityName,
+      metadata.studentName,
+      metadata.eventTitle,
+      metadata.title,
+      metadata.venue,
+      metadata.date,
+    ].filter(Boolean);
+    return {
+      category: "cocurricular",
+      categoryLabel: "Co-curricular",
+      title: `${labels[entityType] || "Co-curricular record"} ${verb}`,
+      description: parts.join(" · ") || "Clubs and sports record updated",
+      href: metadata.activityId ? `/cocurricular/${metadata.activityId}` : "/cocurricular",
+    };
+  }
+
   if (
     entityType === "AdmissionApplication" ||
     entityType === "AdmissionApplicationDocument"
@@ -363,6 +397,17 @@ function buildCategoryFilter(category) {
         "library_book",
         "library_copy",
         "library_category",
+      ]);
+    case "cocurricular":
+      return inArray(auditLogs.entityType, [
+        "cocurricular_activity",
+        "cocurricular_staff",
+        "cocurricular_membership",
+        "cocurricular_session",
+        "cocurricular_attendance",
+        "cocurricular_event",
+        "cocurricular_event_participant",
+        "cocurricular_achievement",
       ]);
     case "admissions":
       return inArray(auditLogs.entityType, [

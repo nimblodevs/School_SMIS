@@ -54,6 +54,15 @@ import {
 } from "../../lib/feesApi.js";
 import { listAuditLogs } from "../../lib/auditApi.js";
 import { listLibraryBooks } from "../../lib/libraryApi.js";
+import {
+  addActivityMember,
+  createActivity,
+  getCocurricularReports,
+  getParentChildActivities,
+  listActivities,
+  notifyActivityEvent,
+  recordSessionAttendance,
+} from "../../lib/cocurricularApi.js";
 
 describe("Development mock data layer across all SMIS modules", () => {
   beforeEach(() => {
@@ -359,5 +368,51 @@ describe("Development mock data layer across all SMIS modules", () => {
 
     const books = await listLibraryBooks({ page: 1, pageSize: 10 });
     expect(books.items.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("supports co-curricular activities, member capacity/clashes, attendance, event notices, parent portal, and reports", async () => {
+    const listed = await listActivities();
+    expect(listed.items.length).toBeGreaterThanOrEqual(3);
+
+    const created = await createActivity({
+      name: "Chess & Strategy Club",
+      type: "CLUB",
+      status: "ACTIVE",
+      maxMembers: 2,
+      termIds: ["dev-term-2026-3"],
+    });
+    expect(created.name).toBe("Chess & Strategy Club");
+
+    const addRes = await addActivityMember(created.id, {
+      studentId: "dev-stu-1",
+      termId: "dev-term-2026-3",
+      role: "CAPTAIN",
+    });
+    expect(addRes.membership.role).toBe("CAPTAIN");
+
+    await expect(
+      addActivityMember(created.id, {
+        studentId: "dev-stu-1",
+        termId: "dev-term-2026-3",
+      }),
+    ).rejects.toThrow(/already a member/i);
+
+    const att = await recordSessionAttendance("dev-ses-1", [
+      { studentId: "dev-stu-1", status: "PRESENT" },
+      { studentId: "dev-stu-2", status: "ABSENT" },
+    ]);
+    expect(att.summary.total).toBeGreaterThanOrEqual(2);
+
+    const notified = await notifyActivityEvent("dev-act-1", "dev-evt-1");
+    expect(notified.deliveredCount).toBeGreaterThanOrEqual(1);
+
+    const childView = await getParentChildActivities("dev-stu-1");
+    expect(childView.reportCardSection.sectionTitle).toBe(
+      "Co-curricular participation & achievements",
+    );
+
+    const report = await getCocurricularReports({ termId: "dev-term-2026-3" });
+    expect(report.byActivity.length).toBeGreaterThanOrEqual(4);
+    expect(Array.isArray(report.studentsWithoutActivity)).toBe(true);
   });
 });

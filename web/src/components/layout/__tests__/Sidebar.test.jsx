@@ -51,6 +51,13 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: /expand sidebar/i })).toBeInTheDocument();
 
     const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    const cocurricularBtn = within(desktopNav).getByRole('button', { name: 'Co-curricular' });
+    await user.click(cocurricularBtn);
+    expect(screen.getByRole('region', { name: 'Co-curricular submenu' })).toBeInTheDocument();
+    expect(within(desktopNav).getByRole('link', { name: 'Activities' })).toHaveAttribute('href', '/cocurricular');
+    expect(within(desktopNav).getByRole('link', { name: 'Patron dashboard' })).toHaveAttribute('href', '/cocurricular/patron');
+    expect(within(desktopNav).getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/cocurricular/reports');
+
     const usersBtn = within(desktopNav).getByRole('button', { name: 'Users' });
     await user.click(usersBtn);
 

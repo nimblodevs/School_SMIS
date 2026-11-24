@@ -283,6 +283,38 @@ const LibraryIssueBookPage = lazyWithRetry(
     })),
   "LibraryIssueBookPage",
 );
+const CocurricularPage = lazyWithRetry(
+  () =>
+    import("./feature/cocurricular/CocurricularPage.jsx").then((module) => ({
+      default: module.CocurricularPage,
+    })),
+  "CocurricularPage",
+);
+const CocurricularPatronPage = lazyWithRetry(
+  () =>
+    import("./feature/cocurricular/CocurricularPatronPage.jsx").then(
+      (module) => ({
+        default: module.CocurricularPatronPage,
+      }),
+    ),
+  "CocurricularPatronPage",
+);
+const CocurricularReportsPage = lazyWithRetry(
+  () =>
+    import("./feature/cocurricular/CocurricularReportsPage.jsx").then(
+      (module) => ({
+        default: module.CocurricularReportsPage,
+      }),
+    ),
+  "CocurricularReportsPage",
+);
+const ActivityDetailPage = lazyWithRetry(
+  () =>
+    import("./feature/cocurricular/ActivityDetailPage.jsx").then((module) => ({
+      default: module.ActivityDetailPage,
+    })),
+  "ActivityDetailPage",
+);
 
 function OnboardingShell() {
   return (
@@ -619,6 +651,42 @@ function LibraryManageRoute({ children }) {
   );
 }
 
+function CocurricularRoute({ section = "activities", detail = false }) {
+  const user = useAuth((state) => state.user);
+  const canAccessCocurricular =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "STUDENT",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("COCURRICULAR"));
+
+  if (!canAccessCocurricular) {
+    return <Navigate to="/overview" replace />;
+  }
+  if (detail) {
+    return <ActivityDetailPage />;
+  }
+  const isPortalRole =
+    !canAccessAllPagesInDevelopment(user) &&
+    ["STUDENT", "PARENT"].includes(user?.role);
+  if (isPortalRole && section !== "activities") {
+    return <Navigate to="/cocurricular" replace />;
+  }
+  if (section === "patron") {
+    return <CocurricularPatronPage />;
+  }
+  if (section === "reports") {
+    return <CocurricularReportsPage />;
+  }
+  return <CocurricularPage />;
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -713,6 +781,22 @@ function App() {
             <Route
               path="/library/books/:bookId/edit"
               element={<LibraryManageRoute />}
+            />
+            <Route
+              path="/cocurricular"
+              element={<CocurricularRoute section="activities" />}
+            />
+            <Route
+              path="/cocurricular/patron"
+              element={<CocurricularRoute section="patron" />}
+            />
+            <Route
+              path="/cocurricular/reports"
+              element={<CocurricularRoute section="reports" />}
+            />
+            <Route
+              path="/cocurricular/:activityId"
+              element={<CocurricularRoute detail />}
             />
             <Route path="/admissions" element={<AdmissionsRoute />} />
             <Route path="/admissions/new" element={<AdmissionsRoute />} />

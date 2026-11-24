@@ -320,6 +320,13 @@ export function ParentDetailsPage() {
                     Parents directory
                     <ArrowRight aria-hidden="true" className="size-3.5" />
                   </Link>
+                  <Link
+                    to="/cocurricular"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-forest hover:bg-mint/30 sm:min-h-9"
+                  >
+                    Co-curricular
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Link>
                 </div>
               </div>
 

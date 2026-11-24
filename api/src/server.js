@@ -10,6 +10,8 @@ import {
 } from './db/client.js';
 import * as objectStorage from './shared/object-storage.js';
 import { verifyEmailConnection } from './shared/email.js';
+import { schools } from './db/schema.js';
+import { VisitorsService } from './modules/visitors/visitors.service.js';
 
 const port = Number(process.env.PORT || 3000);
 const host = '0.0.0.0';
@@ -17,6 +19,7 @@ const nodeEnv = process.env.NODE_ENV || 'development';
 let server;
 let shutdownPromise;
 let shutdownFailure = false;
+let visitorLifecycleTimer;
 
 async function shutdown(signal, fatalError = null) {
   if (fatalError) shutdownFailure = true;
@@ -24,6 +27,10 @@ async function shutdown(signal, fatalError = null) {
 
   shutdownPromise = (async () => {
     logger.info({ signal }, 'API shutdown started');
+    if (visitorLifecycleTimer) {
+      clearInterval(visitorLifecycleTimer);
+      visitorLifecycleTimer = undefined;
+    }
     let failed = shutdownFailure;
 
     if (server) {
@@ -129,6 +136,21 @@ async function bootstrap() {
     }
 
     void verifyEmailConnection();
+
+    if (nodeEnv !== 'test' && !isDatabaseMocked()) {
+      const runScheduledVisitorJobs = async () => {
+        try {
+          const schoolRows = await getDatabase().select({ id: schools.id }).from(schools);
+          for (const school of schoolRows) {
+            await VisitorsService.syncLifecycleJobs(school.id);
+          }
+        } catch (jobError) {
+          logger.warn({ err: jobError?.message }, 'Visitor lifecycle sweep skipped');
+        }
+      };
+      visitorLifecycleTimer = setInterval(runScheduledVisitorJobs, 15 * 60 * 1000);
+      visitorLifecycleTimer.unref?.();
+    }
   } catch (error) {
     logger.fatal({ err: error, nodeEnv }, 'Failed to start API server');
     await shutdown('startup failure', error);

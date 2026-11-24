@@ -14,7 +14,7 @@ This folder contains the School SMIS web application. It is built with:
 - React Hook Form + Zod for forms
 - Axios + Sonner + Lucide React
 
-The app includes public pages, auth flows, onboarding, dashboard, school/profile pages, directory views, and user/student modules.
+The app includes public pages, auth flows, onboarding, dashboard, school/profile pages, directory views, user/student modules, library, and co-curricular management (`/cocurricular`, `/cocurricular/patron`, `/cocurricular/reports`, `/cocurricular/:activityId` with role and `COCURRICULAR` staff-module gating).
 
 ## Important files
 
