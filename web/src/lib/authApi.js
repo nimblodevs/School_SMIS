@@ -1,4 +1,7 @@
 import { fetchWithSessionRefresh, hasSessionHint } from './apiRequest.js';
+// TODO(dev-mock): remove after development
+import { devMockAuthApi } from '../dev/devMockData.js';
+import { isDevMockSessionActive } from '../dev/devMockState.js';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -61,12 +64,40 @@ export const authApi = {
   forgotPassword: (values) => request('/forgot-password', values),
   resetPassword: (values) => request('/reset-password', values),
   changePassword: (values) => request('/change-password', values, 'POST', {}, true),
-  currentUser: () => request('/me', undefined, 'GET', {}, hasSessionHint()),
-  updateMyProfile: (values) => request('/me', values, 'PATCH', {}, true),
+  currentUser: () => {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAuthApi.currentUser());
+    }
+    return request('/me', undefined, 'GET', {}, hasSessionHint());
+  },
+  updateMyProfile: (values) => {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAuthApi.updateMyProfile(values));
+    }
+    return request('/me', values, 'PATCH', {}, true);
+  },
   logout: () => request('/logout', undefined, 'POST', {}, true),
-  impersonate: (userId) => request(`/impersonate/${encodeURIComponent(userId)}`, undefined, 'POST', {}, true),
-  stopImpersonation: () => request('/stop-impersonation', undefined, 'POST', {}, true),
+  impersonate: (userId) => {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAuthApi.impersonate(userId));
+    }
+    return request(`/impersonate/${encodeURIComponent(userId)}`, undefined, 'POST', {}, true);
+  },
+  stopImpersonation: () => {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAuthApi.stopImpersonation());
+    }
+    return request('/stop-impersonation', undefined, 'POST', {}, true);
+  },
   listImpersonationUsers: (schoolId, branchId = 'all', search = '') => {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAuthApi.listImpersonationUsers(schoolId, branchId, search));
+    }
     const params = new URLSearchParams({ page: '1', pageSize: '100' });
     if (branchId !== 'all') params.set('branchId', branchId);
     if (search.trim()) params.set('search', search.trim());

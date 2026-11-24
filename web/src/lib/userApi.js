@@ -1,4 +1,7 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
+// TODO(dev-mock): remove after development
+import { devMockUserApi } from "../dev/devMockData.js";
+import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -53,6 +56,21 @@ export function listUsers(
   },
   { signal } = {},
 ) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(
+      devMockUserApi.listUsers({
+        schoolId,
+        branchId,
+        role,
+        relation,
+        isActive,
+        search,
+        page,
+        pageSize,
+      }),
+    );
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -69,6 +87,10 @@ export function listUsers(
 }
 
 export function createUser(role, body) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.createUser(role, body));
+  }
   const endpoint =
     role === "BRANCH_ADMIN"
       ? "branch-admins"
@@ -79,6 +101,10 @@ export function createUser(role, body) {
 }
 
 export function getUserDetails(userId, schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.getUserDetails(userId, schoolId));
+  }
   return request(`/users/${encodeURIComponent(userId)}`, {
     headers: schoolId ? { "x-school-id": schoolId } : {},
     signal,
@@ -86,10 +112,18 @@ export function getUserDetails(userId, schoolId, { signal } = {}) {
 }
 
 export function createStudent(body) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.createStudent(body));
+  }
   return request("/users/students", { method: "POST", body });
 }
 
 export function createParent(body) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.createParent(body));
+  }
   return request("/users/parents", { method: "POST", body });
 }
 
@@ -105,6 +139,20 @@ export function listParents(
   },
   { signal } = {},
 ) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(
+      devMockUserApi.listParents({
+        schoolId,
+        search,
+        relation,
+        isActive,
+        branchId,
+        page,
+        pageSize,
+      }),
+    );
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -120,6 +168,10 @@ export function listParents(
 }
 
 export function getParent(parentId, schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.getParent(parentId, schoolId));
+  }
   return request(`/users/parents/${encodeURIComponent(parentId)}`, {
     headers: schoolId ? { "x-school-id": schoolId } : {},
     signal,
@@ -127,6 +179,10 @@ export function getParent(parentId, schoolId, { signal } = {}) {
 }
 
 export function updateParent(parentId, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.updateParent(parentId, body, schoolId));
+  }
   return request(`/users/parents/${encodeURIComponent(parentId)}`, {
     method: "PATCH",
     body,
@@ -135,6 +191,10 @@ export function updateParent(parentId, body, schoolId) {
 }
 
 export function updateUser(userId, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.updateUser(userId, body, schoolId));
+  }
   return request(`/users/${encodeURIComponent(userId)}`, {
     method: "PATCH",
     body,
@@ -143,9 +203,17 @@ export function updateUser(userId, body, schoolId) {
 }
 
 export function setUserActive(userId, isActive, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockUserApi.setUserActive(userId, isActive, schoolId));
+  }
   return request(`/users/${encodeURIComponent(userId)}/status`, {
     method: "PATCH",
     body: { isActive },
-    headers: schoolId ? { "x-school-id": schoolId } : {},
+    headers: schoolHeadersOrEmpty(schoolId),
   });
+}
+
+function schoolHeadersOrEmpty(schoolId) {
+  return schoolId ? { "x-school-id": schoolId } : {};
 }

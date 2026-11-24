@@ -1,6 +1,6 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
 // TODO(dev-mock): remove after development
-import { devMockSecondaryApis } from "../dev/devMockData.js";
+import { devMockFeesApi } from "../dev/devMockData.js";
 import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
@@ -50,7 +50,7 @@ async function request(
 
 export async function listFeeSummary({ signal } = {}) {
   // TODO(dev-mock): remove after development
-  if (isDevMockSessionActive()) return devMockSecondaryApis.feeSummary();
+  if (isDevMockSessionActive()) return devMockFeesApi.feeSummary();
   const result = await request("/fees/summary", { signal });
   return result.data;
 }
@@ -61,7 +61,9 @@ export async function listFeeInvoices({
   signal,
 } = {}) {
   // TODO(dev-mock): remove after development
-  if (isDevMockSessionActive()) return devMockSecondaryApis.feeInvoices();
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.feeInvoices({ page, pageSize });
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -76,7 +78,9 @@ export async function listFeePayments({
   signal,
 } = {}) {
   // TODO(dev-mock): remove after development
-  if (isDevMockSessionActive()) return devMockSecondaryApis.feePayments();
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.feePayments({ page, pageSize });
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -93,6 +97,16 @@ export async function createFeePayment({
   idempotencyKey,
   signal,
 }) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.createFeePayment({
+      invoiceId,
+      amount,
+      method,
+      reference,
+      idempotencyKey,
+    });
+  }
   const result = await request("/fees/payments", {
     method: "POST",
     body: {
@@ -116,6 +130,15 @@ export async function initiateMpesaStkPush({
   idempotencyKey,
   signal,
 }) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.initiateMpesaStkPush({
+      invoiceId,
+      amount,
+      phoneNumber,
+      idempotencyKey,
+    });
+  }
   const result = await request("/fees/mpesa/stk-push", {
     method: "POST",
     body: { invoiceId, amount, phoneNumber },
@@ -128,6 +151,10 @@ export async function initiateMpesaStkPush({
 }
 
 export async function getMpesaStkStatus({ requestId, signal }) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.getMpesaStkStatus({ requestId });
+  }
   const result = await request(
     `/fees/mpesa/requests/${encodeURIComponent(requestId)}`,
     { signal },
@@ -136,6 +163,10 @@ export async function getMpesaStkStatus({ requestId, signal }) {
 }
 
 export async function getActiveMpesaStkRequest({ invoiceId, signal }) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockFeesApi.getActiveMpesaStkRequest({ invoiceId });
+  }
   const result = await request(
     `/fees/mpesa/invoices/${encodeURIComponent(invoiceId)}/active-request`,
     { signal },

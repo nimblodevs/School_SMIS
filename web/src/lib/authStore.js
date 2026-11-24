@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { authApi, AuthApiError } from './authApi.js';
 import { hasSessionHint, setSessionHint } from './apiRequest.js';
 // TODO(dev-mock): remove after development
-import { DEV_MOCK_USER } from '../dev/devMockData.js';
+import { DEV_MOCK_USER, devMockAuthApi } from '../dev/devMockData.js';
 import {
   detectDevelopmentRuntime,
   isDevMockEnabled,
@@ -25,7 +25,8 @@ export const useAuthStore = create((set, get) => ({
       const isDev = await detectDevelopmentRuntime();
       if (isDev && isDevMockEnabled() && !hasSessionHint()) {
         setDevMockSessionActive(true);
-        set({ user: DEV_MOCK_USER, initializationError: '' });
+        const mockUser = devMockAuthApi.currentUser().data.user || DEV_MOCK_USER;
+        set({ user: mockUser, initializationError: '' });
         return;
       }
 
@@ -101,8 +102,12 @@ export const useAuthStore = create((set, get) => ({
     try {
       const result = await authApi.currentUser();
       const user = result.data.user || result.data;
-      setSessionHint(true);
-      setDevMockSessionActive(false);
+      if (isDevMockUser(user)) {
+        setDevMockSessionActive(true);
+      } else {
+        setSessionHint(true);
+        setDevMockSessionActive(false);
+      }
       set({ user, initializationError: '' });
       return user;
     } catch (error) {

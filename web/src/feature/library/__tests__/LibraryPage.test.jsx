@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../test/renderWithProviders.jsx';
 
@@ -135,8 +136,48 @@ vi.mock('../../../lib/libraryApi.js', () => ({
     items: [],
     pagination: { page: 1, pageSize: 15, total: 0, totalPages: 1 },
   })),
-  listLibraryBorrowers: vi.fn(async () => ({ borrowers: [] })),
-  getLibraryBook: vi.fn(),
+  listLibraryBorrowers: vi.fn(async ({ type = 'STUDENT', search = '' } = {}) => {
+    const allBorrowers = {
+      STUDENT: [
+        { id: 'stu-1', fullName: 'Amina Hassan', identifier: 'ADM-2026-014' },
+        { id: 'stu-2', fullName: 'Brian Kamau', identifier: 'ADM-2026-021' },
+      ],
+      TEACHER: [
+        { id: 'tch-1', fullName: 'Samuel Ochieng', identifier: 'EMP-104' },
+      ],
+      STAFF: [
+        { id: 'stf-1', fullName: 'Beatrice Muthoni', identifier: 'STF-009' },
+      ],
+    };
+    const q = search.trim().toLowerCase();
+    const rows = (allBorrowers[type] || []).filter((person) =>
+      q
+        ? `${person.fullName} ${person.identifier}`.toLowerCase().includes(q)
+        : true,
+    );
+    return { borrowers: rows };
+  }),
+  getLibraryBook: vi.fn(async (bookId) => {
+    const match = catalogFixture.find((item) => item.id === bookId);
+    if (!match) return null;
+    return {
+      ...match,
+      publisher: 'East African Educational Publishers',
+      publicationYear: 2024,
+      edition: '3rd Edition',
+      dailyFineAmount: 25,
+      description: 'Core curriculum reference for junior secondary learners.',
+      copies: [
+        {
+          id: `${bookId}-copy-1`,
+          accessionNumber: 'LIB-101-01',
+          status: 'AVAILABLE',
+          acquiredDate: '2026-09-01',
+          conditionNote: 'Good condition',
+        },
+      ],
+    };
+  }),
   createLibraryBook: vi.fn(),
   updateLibraryBook: vi.fn(),
   addLibraryBookCopies: vi.fn(),
@@ -149,7 +190,24 @@ vi.mock('../../../lib/libraryApi.js', () => ({
   markLibraryFinePaid: vi.fn(),
 }));
 
+import { LibraryBookFormPage } from '../LibraryBookFormPage.jsx';
+import { LibraryIssueBookPage } from '../LibraryIssueBookPage.jsx';
 import { LibraryPage } from '../LibraryPage.jsx';
+
+function renderLibraryRoutes(initialRoute = '/library') {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/library" element={<LibraryPage />} />
+      <Route path="/library/new" element={<LibraryBookFormPage />} />
+      <Route path="/library/issue" element={<LibraryIssueBookPage />} />
+      <Route
+        path="/library/books/:bookId/edit"
+        element={<LibraryBookFormPage />}
+      />
+    </Routes>,
+    { route: initialRoute },
+  );
+}
 
 describe('LibraryPage search and filtering bar', () => {
   beforeEach(() => {
@@ -231,5 +289,375 @@ describe('LibraryPage search and filtering bar', () => {
 
     await user.keyboard('/');
     expect(searchInput).toHaveFocus();
+  });
+
+  it('opens Book Details when clicking a book title', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<LibraryPage />);
+
+    const bookTitleButton = await screen.findByRole('button', {
+      name: 'Discovering Mathematics Grade 7',
+    });
+    await user.click(bookTitleButton);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', {
+        name: 'Discovering Mathematics Grade 7',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        'East African Educational Publishers',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('3rd Edition')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Core curriculum reference for junior secondary learners.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('LIB-101-01')).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('navigates to Add Book page with validation, copy stepper preview, live catalog preview, and submission', async () => {
+    const { createLibraryBook } = await import('../../../lib/libraryApi.js');
+    createLibraryBook.mockClear();
+    createLibraryBook.mockResolvedValueOnce({ id: 'book-new', title: 'Civic Studies Form 1' });
+
+    const user = userEvent.setup();
+    renderLibraryRoutes('/library');
+
+    const addLink = await screen.findByRole('link', { name: /add book/i });
+    await user.click(addLink);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Add book to library' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const titleInput = screen.getByLabelText(/book title/i);
+    expect(titleInput).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Add to catalog' }));
+    expect(screen.getByText('Enter the book title.')).toBeInTheDocument();
+    expect(screen.getByText("Enter the author's name.")).toBeInTheDocument();
+    expect(createLibraryBook).not.toHaveBeenCalled();
+
+    await user.type(titleInput, 'Civic Studies Form 1');
+    await user.type(screen.getByLabelText(/author/i), 'Grace Wanjiku');
+    await user.type(screen.getByLabelText(/isbn/i), '978-9966-10-400-1');
+    await user.selectOptions(screen.getByLabelText(/category/i), 'cat-1');
+    await user.type(screen.getByLabelText(/shelf location/i), 'Shelf D-03');
+
+    await user.click(screen.getByRole('button', { name: 'Increase initial copies' }));
+    await user.click(screen.getByRole('button', { name: 'Increase initial copies' }));
+    expect(screen.getByText('3 available copies')).toBeInTheDocument();
+    expect(screen.getByText('LIB-01 – LIB-03')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/accession prefix/i));
+    await user.type(screen.getByLabelText(/accession prefix/i), 'civ');
+    expect(screen.getByText('CIV-01 – CIV-03')).toBeInTheDocument();
+    expect(screen.getByText('3 / 3 available')).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/notes \/ description/i),
+      'Introductory civics textbook.',
+    );
+    expect(screen.getByText('29 / 1000')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add to catalog' }));
+
+    await waitFor(() => {
+      expect(createLibraryBook).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Civic Studies Form 1',
+          author: 'Grace Wanjiku',
+          isbn: '978-9966-10-400-1',
+          categoryId: 'cat-1',
+          shelfLocation: 'Shelf D-03',
+          initialCopies: 3,
+          accessionPrefix: 'CIV',
+          dailyFineAmount: 20,
+          description: 'Introductory civics textbook.',
+        }),
+        { schoolId: 'school-1' },
+      );
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Library management' }),
+    ).toBeInTheDocument();
+  });
+
+  it('supports batch cataloging on Add Book page when "Add another book after saving" is checked', async () => {
+    const { createLibraryBook } = await import('../../../lib/libraryApi.js');
+    createLibraryBook.mockClear();
+    createLibraryBook.mockResolvedValueOnce({ id: 'book-batch-1', title: 'Atlas One' });
+
+    const user = userEvent.setup();
+    renderLibraryRoutes('/library/new');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Add book to library' }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/book title/i), 'Atlas One');
+    await user.type(screen.getByLabelText(/author/i), 'Jane Doe');
+    await user.selectOptions(screen.getByLabelText(/category/i), 'cat-2');
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /add another book after saving/i,
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add to catalog' }));
+
+    await waitFor(() => {
+      expect(createLibraryBook).toHaveBeenCalledTimes(1);
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Add book to library' }),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/book title/i)).toHaveValue('');
+      expect(screen.getByLabelText(/author/i)).toHaveValue('');
+    });
+    expect(screen.getByLabelText(/category/i)).toHaveValue('cat-2');
+  });
+
+  it('navigates to Edit Book page from catalog row and saves updates', async () => {
+    const { updateLibraryBook } = await import('../../../lib/libraryApi.js');
+    updateLibraryBook.mockClear();
+    updateLibraryBook.mockResolvedValueOnce({ id: 'book-1' });
+
+    const user = userEvent.setup();
+    renderLibraryRoutes('/library');
+
+    const editLink = await screen.findByRole('link', {
+      name: 'Edit Discovering Mathematics Grade 7',
+    });
+    await user.click(editLink);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Edit catalog book' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/book title/i)).toHaveValue(
+      'Discovering Mathematics Grade 7',
+    );
+
+    const shelfInput = screen.getByLabelText(/shelf location/i);
+    await user.clear(shelfInput);
+    await user.type(shelfInput, 'Shelf A-09');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateLibraryBook).toHaveBeenCalledWith(
+        'book-1',
+        expect.objectContaining({
+          title: 'Discovering Mathematics Grade 7',
+          shelfLocation: 'Shelf A-09',
+        }),
+        { schoolId: 'school-1' },
+      );
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Library management' }),
+    ).toBeInTheDocument();
+  });
+
+  it('navigates to Issue Book page with validation, borrower role switching, presets, and submission', async () => {
+    const { issueLibraryLoan } = await import('../../../lib/libraryApi.js');
+    issueLibraryLoan.mockClear();
+    issueLibraryLoan.mockResolvedValueOnce({
+      id: 'loan-new-1',
+      accessionNumber: 'LIB-101-01',
+    });
+
+    const user = userEvent.setup();
+    renderLibraryRoutes('/library');
+
+    const issueLink = await screen.findByRole('link', { name: /issue book/i });
+    await user.click(issueLink);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Issue library book' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm checkout' }));
+    expect(
+      screen.getByText('Select an available book to issue.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Select a borrower.')).toBeInTheDocument();
+    expect(issueLibraryLoan).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText(/book title/i), 'book-1');
+    await waitFor(() => {
+      expect(screen.getByText('1 copy ready on shelf')).toBeInTheDocument();
+    });
+    await user.selectOptions(
+      screen.getByLabelText(/physical copy/i),
+      'book-1-copy-1',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Teacher' }));
+    expect(
+      await screen.findByRole('option', {
+        name: /Samuel Ochieng · EMP-104/i,
+      }),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/select borrower/i), 'tch-1');
+
+    await user.click(screen.getByRole('button', { name: '7 days' }));
+    await user.type(
+      screen.getByLabelText(/checkout note/i),
+      'Issued for Grade 7 math term project.',
+    );
+    expect(screen.getByText('37 / 300')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm checkout' }));
+
+    await waitFor(() => {
+      expect(issueLibraryLoan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookId: 'book-1',
+          copyId: 'book-1-copy-1',
+          borrowerType: 'TEACHER',
+          borrowerId: 'tch-1',
+          notes: 'Issued for Grade 7 math term project.',
+        }),
+        { schoolId: 'school-1' },
+      );
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Library management' }),
+    ).toBeInTheDocument();
+  });
+
+  it('pre-selects book from catalog row Issue button and supports batch checkout', async () => {
+    const { issueLibraryLoan } = await import('../../../lib/libraryApi.js');
+    issueLibraryLoan.mockClear();
+    issueLibraryLoan.mockResolvedValueOnce({
+      id: 'loan-batch-1',
+      accessionNumber: 'LIB-101-01',
+    });
+
+    const user = userEvent.setup();
+    renderLibraryRoutes('/library');
+
+    expect(
+      await screen.findByText('Discovering Mathematics Grade 7'),
+    ).toBeInTheDocument();
+
+    const mathRow = screen
+      .getByText('Discovering Mathematics Grade 7')
+      .closest('tr');
+    await user.click(within(mathRow).getByRole('button', { name: 'Issue' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Issue library book' }),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/book title/i)).toHaveValue('book-1');
+    });
+
+    expect(
+      await screen.findByRole('option', {
+        name: /Amina Hassan · ADM-2026-014/i,
+      }),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/select borrower/i), 'stu-1');
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /issue another book after checkout/i,
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Confirm checkout' }));
+
+    await waitFor(() => {
+      expect(issueLibraryLoan).toHaveBeenCalledTimes(1);
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Issue library book' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/book title/i)).toHaveValue('');
+      expect(screen.getByLabelText(/select borrower/i)).toHaveValue('');
+    });
+  });
+
+  it('exports the filtered library book list via Export to CSV and disables when empty', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:library-csv');
+    const revokeObjectURL = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {});
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<LibraryPage />);
+
+      expect(
+        await screen.findByText('Discovering Mathematics Grade 7'),
+      ).toBeInTheDocument();
+
+      const exportButton = screen.getByRole('button', {
+        name: /export to csv/i,
+      });
+      expect(exportButton).toBeEnabled();
+
+      await user.click(screen.getByRole('button', { name: 'Available' }));
+      await waitFor(() => {
+        expect(screen.getByText('2 matching titles')).toBeInTheDocument();
+      });
+
+      await user.click(exportButton);
+
+      await waitFor(() => {
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
+      });
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:library-csv');
+
+      const blob = createObjectURL.mock.calls[0][0];
+      const csvText = await blob.text();
+      expect(csvText).toContain('Title,Subtitle,Author,ISBN,Category');
+      expect(csvText).toContain('Discovering Mathematics Grade 7');
+      expect(csvText).toContain('Integrated Science Atlas');
+      expect(csvText).not.toContain('The River Between');
+
+      await user.type(
+        screen.getByRole('searchbox', { name: 'Search library catalog' }),
+        'zzzz-no-match',
+      );
+      expect(
+        await screen.findByText('No books match your current search or filters'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /export to csv/i }),
+      ).toBeDisabled();
+    } finally {
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
+      clickSpy.mockRestore();
+    }
   });
 });

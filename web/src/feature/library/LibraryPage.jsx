@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -10,6 +11,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Download,
   FolderPlus,
   Layers,
   Pencil,
@@ -25,21 +27,18 @@ import { PageContainer } from "../../components/layout/PageContainer.jsx";
 import { DatePicker } from "../../components/ui/DatePicker.jsx";
 import { InputField } from "../../components/ui/InputField.jsx";
 import { cn } from "../../lib/cn.js";
+import { downloadCsvFile } from "../../lib/csvExport.js";
 import {
   addLibraryBookCopies,
-  createLibraryBook,
   createLibraryCategory,
   getLibraryBook,
   getLibrarySummary,
-  issueLibraryLoan,
   listLibraryBooks,
-  listLibraryBorrowers,
   listLibraryCategories,
   listLibraryLoans,
   markLibraryFinePaid,
   renewLibraryLoan,
   returnLibraryLoan,
-  updateLibraryBook,
   updateLibraryCategory,
   updateLibraryCopy,
 } from "../../lib/libraryApi.js";
@@ -65,19 +64,10 @@ const libraryQueryKeys = {
     branchId,
     filters,
   ],
-  borrowers: (schoolId, type, search) => [
-    "library",
-    "borrowers",
-    schoolId,
-    type,
-    search,
-  ],
 };
 
 const selectClass =
   "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint sm:h-10";
-const textareaClass =
-  "w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-deep outline-none transition focus:border-forest focus:ring-4 focus:ring-mint";
 
 const numberFormatter = new Intl.NumberFormat("en-US");
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -101,7 +91,16 @@ function addDaysIso(isoDate, days) {
     .slice(0, 10);
 }
 
-function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl" }) {
+function ModalDialog({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer = null,
+  maxWidth = "max-w-2xl",
+}) {
+  const titleId = useId();
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -125,6 +124,7 @@ function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl
       <section
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
         className={cn(
           "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:my-auto sm:rounded-3xl",
           maxWidth,
@@ -132,7 +132,9 @@ function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line-soft px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div className="min-w-0">
-            <h2 className="break-words text-lg font-semibold text-deep">{title}</h2>
+            <h2 id={titleId} className="break-words text-lg font-semibold text-deep">
+              {title}
+            </h2>
             {subtitle ? (
               <p className="mt-1 text-xs leading-5 text-muted">{subtitle}</p>
             ) : null}
@@ -146,9 +148,14 @@ function ModalDialog({ title, subtitle, onClose, children, maxWidth = "max-w-2xl
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-7 sm:pb-7">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
           {children}
         </div>
+        {footer ? (
+          <div className="shrink-0 border-t border-line-soft bg-surface px-5 py-4 sm:px-7">
+            {footer}
+          </div>
+        ) : null}
       </section>
     </div>
   );
@@ -184,220 +191,6 @@ function TableSkeleton({ rows = 5 }) {
         </div>
       ))}
     </div>
-  );
-}
-
-function BookFormModal({
-  book,
-  categories,
-  isSaving,
-  onClose,
-  onSubmit,
-}) {
-  const [values, setValues] = useState(() => ({
-    title: book?.title || "",
-    subtitle: book?.subtitle || "",
-    author: book?.author || "",
-    isbn: book?.isbn || "",
-    categoryId: book?.categoryId || "",
-    publisher: book?.publisher || "",
-    publicationYear: book?.publicationYear ? String(book.publicationYear) : "",
-    edition: book?.edition || "",
-    subjectArea: book?.subjectArea || "",
-    gradeLevel: book?.gradeLevel || "",
-    shelfLocation: book?.shelfLocation || "",
-    dailyFineAmount:
-      book?.dailyFineAmount !== undefined ? String(book.dailyFineAmount) : "20",
-    initialCopies: "1",
-    accessionPrefix: "LIB",
-    description: book?.description || "",
-  }));
-
-  const setField = (field) => (event) => {
-    setValues((prev) => ({ ...prev, [field]: event.target.value }));
-  };
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (!values.title.trim() || !values.author.trim()) return;
-    const payload = {
-      title: values.title.trim(),
-      subtitle: values.subtitle.trim() || undefined,
-      author: values.author.trim(),
-      isbn: values.isbn.trim() || undefined,
-      categoryId: values.categoryId || null,
-      publisher: values.publisher.trim() || undefined,
-      publicationYear: values.publicationYear
-        ? Number(values.publicationYear)
-        : undefined,
-      edition: values.edition.trim() || undefined,
-      subjectArea: values.subjectArea.trim() || undefined,
-      gradeLevel: values.gradeLevel.trim() || undefined,
-      shelfLocation: values.shelfLocation.trim() || undefined,
-      dailyFineAmount: Number(values.dailyFineAmount || 0),
-      description: values.description.trim() || undefined,
-      ...(book
-        ? {}
-        : {
-            initialCopies: Math.max(1, Number(values.initialCopies || 1)),
-            accessionPrefix: values.accessionPrefix.trim() || "LIB",
-          }),
-    };
-    onSubmit(payload);
-  };
-
-  return (
-    <ModalDialog
-      title={book ? "Edit catalog book" : "Add book to library"}
-      subtitle={
-        book
-          ? "Update catalog details, shelf location, and overdue fine rate."
-          : "Register a book title and create tracked physical copies."
-      }
-      onClose={onClose}
-    >
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <InputField
-            label="Book title"
-            value={values.title}
-            onChange={setField("title")}
-            required
-            maxLength={200}
-          />
-          <InputField
-            label="Author"
-            value={values.author}
-            onChange={setField("author")}
-            required
-            maxLength={160}
-          />
-          <InputField
-            label="Subtitle (optional)"
-            value={values.subtitle}
-            onChange={setField("subtitle")}
-            maxLength={200}
-          />
-          <InputField
-            label="ISBN (optional)"
-            value={values.isbn}
-            onChange={setField("isbn")}
-            maxLength={40}
-          />
-          <label className="grid gap-1.5 text-xs font-semibold text-deep">
-            Category
-            <select
-              className={selectClass}
-              value={values.categoryId}
-              onChange={setField("categoryId")}
-            >
-              <option value="">Uncategorized</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <InputField
-            label="Shelf location"
-            placeholder="e.g. Shelf B-12"
-            value={values.shelfLocation}
-            onChange={setField("shelfLocation")}
-            maxLength={80}
-          />
-          <InputField
-            label="Subject area"
-            placeholder="e.g. Mathematics"
-            value={values.subjectArea}
-            onChange={setField("subjectArea")}
-            maxLength={100}
-          />
-          <InputField
-            label="Grade / class level"
-            placeholder="e.g. Grade 7"
-            value={values.gradeLevel}
-            onChange={setField("gradeLevel")}
-            maxLength={80}
-          />
-          <InputField
-            label="Publisher"
-            value={values.publisher}
-            onChange={setField("publisher")}
-            maxLength={140}
-          />
-          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-            <InputField
-              label="Year"
-              type="number"
-              min="1450"
-              max="2100"
-              value={values.publicationYear}
-              onChange={setField("publicationYear")}
-            />
-            <InputField
-              label="Edition"
-              value={values.edition}
-              onChange={setField("edition")}
-              maxLength={60}
-            />
-          </div>
-          <InputField
-            label="Daily overdue fine (KSh)"
-            type="number"
-            min="0"
-            step="1"
-            value={values.dailyFineAmount}
-            onChange={setField("dailyFineAmount")}
-          />
-          {!book ? (
-            <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-              <InputField
-                label="Initial copies"
-                type="number"
-                min="1"
-                max="100"
-                value={values.initialCopies}
-                onChange={setField("initialCopies")}
-                required
-              />
-              <InputField
-                label="Accession prefix"
-                value={values.accessionPrefix}
-                onChange={setField("accessionPrefix")}
-                maxLength={30}
-              />
-            </div>
-          ) : null}
-        </div>
-        <label className="grid gap-1.5 text-xs font-semibold text-deep">
-          Notes / description
-          <textarea
-            rows={2}
-            maxLength={1000}
-            className={textareaClass}
-            value={values.description}
-            onChange={setField("description")}
-          />
-        </label>
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving || !values.title.trim() || !values.author.trim()}
-            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:w-auto"
-          >
-            {isSaving ? "Saving…" : book ? "Save changes" : "Add to catalog"}
-          </button>
-        </div>
-      </form>
-    </ModalDialog>
   );
 }
 
@@ -566,184 +359,237 @@ function BookCopiesModal({
   );
 }
 
-function IssueBookModal({
-  schoolId,
+function BookDetailsModal({
   initialBook,
-  initialCopy,
-  books,
-  todayIso,
+  schoolId,
+  canManage,
   onClose,
+  onEdit,
+  onManageCopies,
+  onQuickIssue,
 }) {
-  const queryClient = useQueryClient();
-  const [bookId, setBookId] = useState(initialBook?.id || "");
-  const [copyId] = useState(initialCopy?.id || "");
-  const [borrowerType, setBorrowerType] = useState("STUDENT");
-  const [borrowerSearch, setBorrowerSearch] = useState("");
-  const [borrowerId, setBorrowerId] = useState("");
-  const [dueDate, setDueDate] = useState(() => addDaysIso(todayIso, 14));
-  const [notes, setNotes] = useState("");
-
-  const availableBooks = books.filter((item) => item.availableCopies > 0);
-  const borrowersQuery = useQuery({
-    queryKey: libraryQueryKeys.borrowers(schoolId, borrowerType, borrowerSearch),
+  const detailQuery = useQuery({
+    queryKey: libraryQueryKeys.bookDetail(schoolId, initialBook?.id),
     queryFn: ({ signal }) =>
-      listLibraryBorrowers(
-        { schoolId, type: borrowerType, search: borrowerSearch, limit: 40 },
-        { signal },
-      ),
-    enabled: Boolean(schoolId),
+      getLibraryBook(initialBook.id, { schoolId, signal }),
+    enabled: Boolean(initialBook?.id && schoolId),
   });
 
-  const borrowers = borrowersQuery.data?.borrowers || [];
+  const book = detailQuery.data || initialBook;
+  const copies = detailQuery.data?.copies || [];
+  const totalCopies = book?.totalCopies ?? copies.length ?? 0;
+  const availableCopies =
+    book?.availableCopies ??
+    copies.filter((copy) => copy.status === "AVAILABLE").length;
 
-  const issueMutation = useMutation({
-    mutationFn: () =>
-      issueLibraryLoan(
-        {
-          bookId,
-          ...(copyId ? { copyId } : {}),
-          borrowerType,
-          borrowerId,
-          dueDate,
-          notes: notes.trim() || undefined,
-        },
-        { schoolId },
-      ),
-    onSuccess: async (loan) => {
-      notifySuccess(`Issued copy ${loan?.accessionNumber || ""} successfully.`);
-      await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
-      onClose();
+  const metadataItems = [
+    { label: "Author", value: book?.author || "—" },
+    { label: "Category", value: book?.categoryName || "Uncategorized" },
+    { label: "Subject area", value: book?.subjectArea || "—" },
+    { label: "Grade / class level", value: book?.gradeLevel || "—" },
+    { label: "ISBN", value: book?.isbn || "—", mono: Boolean(book?.isbn) },
+    { label: "Publisher", value: book?.publisher || "—" },
+    {
+      label: "Publication year",
+      value: book?.publicationYear ? String(book.publicationYear) : "—",
+      tabular: true,
     },
-    onError: notifyError,
-  });
+    { label: "Edition", value: book?.edition || "—" },
+    ...(book?.branchName
+      ? [{ label: "Campus / branch", value: book.branchName }]
+      : []),
+    ...(book?.createdAt
+      ? [{ label: "Cataloged on", value: formatDate(book.createdAt), tabular: true }]
+      : []),
+  ];
+
+  const subtitle = [
+    book?.subtitle,
+    book?.author,
+    book?.categoryName || book?.subjectArea,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <ModalDialog
-      title="Issue library book"
-      subtitle="Assign an available copy to a student, teacher, or staff member."
+      title={book?.title || "Book details"}
+      subtitle={subtitle || "Catalog details and copy availability."}
       onClose={onClose}
+      maxWidth="max-w-3xl"
     >
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (bookId && borrowerId && dueDate) {
-            issueMutation.mutate();
-          }
-        }}
-      >
-        {initialCopy ? (
-          <div className="rounded-xl border border-line bg-soft px-3.5 py-2.5 text-xs text-deep">
-            Selected copy:{" "}
-            <span className="font-mono font-semibold">
-              {initialCopy.accessionNumber}
-            </span>{" "}
-            · {initialBook?.title}
+      <div className="space-y-5">
+        <div className="grid gap-4 border-b border-line-soft pb-5 sm:grid-cols-3">
+          <div>
+            <p className="text-xs font-medium text-muted">Availability</p>
+            <p className="mt-1 text-base font-semibold text-deep tabular-nums">
+              <span
+                className={
+                  availableCopies > 0 ? "text-forest" : "text-error"
+                }
+              >
+                {availableCopies}
+              </span>{" "}
+              <span className="text-sm font-normal text-muted">
+                / {totalCopies} {totalCopies === 1 ? "copy" : "copies"}
+              </span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              {availableCopies > 0 ? "Available for checkout" : "All copies checked out"}
+            </p>
           </div>
-        ) : (
-          <label className="grid gap-1.5 text-xs font-semibold text-deep">
-            Book title
-            <select
-              className={selectClass}
-              value={bookId}
-              onChange={(event) => setBookId(event.target.value)}
-              required
-            >
-              <option value="">Select an available book…</option>
-              {availableBooks.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title} — {item.author} ({item.availableCopies} available)
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-xs font-semibold text-deep">
-            Borrower role
-            <select
-              className={selectClass}
-              value={borrowerType}
-              onChange={(event) => {
-                setBorrowerType(event.target.value);
-                setBorrowerId("");
-              }}
-            >
-              <option value="STUDENT">Student</option>
-              <option value="TEACHER">Teacher</option>
-              <option value="STAFF">Staff</option>
-            </select>
-          </label>
-          <InputField
-            label="Search borrower"
-            icon={Search}
-            placeholder="Name or ID…"
-            value={borrowerSearch}
-            onChange={(event) => setBorrowerSearch(event.target.value)}
-          />
+          <div>
+            <p className="text-xs font-medium text-muted">Shelf location</p>
+            <p className="mt-1 text-base font-semibold text-deep">
+              {book?.shelfLocation || "Not assigned"}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              {book?.isActive === false ? "Archived title" : "Active catalog title"}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium text-muted">Daily overdue fine</p>
+            <p className="mt-1 text-base font-semibold text-deep tabular-nums">
+              {Number(book?.dailyFineAmount || 0) > 0
+                ? `KSh ${numberFormatter.format(Number(book.dailyFineAmount))}`
+                : "No daily fine"}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">Per overdue day</p>
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-xs font-semibold text-deep">
-            Borrower
-            <select
-              className={selectClass}
-              value={borrowerId}
-              onChange={(event) => setBorrowerId(event.target.value)}
-              required
-            >
-              <option value="">
-                {borrowersQuery.isLoading
-                  ? "Loading borrowers…"
-                  : borrowers.length
-                    ? "Select borrower…"
-                    : "No matching borrowers"}
-              </option>
-              {borrowers.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.fullName} · {person.identifier}
-                </option>
-              ))}
-            </select>
-          </label>
+        <dl className="grid gap-x-6 gap-y-4 border-b border-line-soft pb-5 sm:grid-cols-2 lg:grid-cols-3">
+          {metadataItems.map((item) => (
+            <div key={item.label} className="min-w-0">
+              <dt className="text-xs font-medium text-muted">{item.label}</dt>
+              <dd
+                className={cn(
+                  "mt-1 break-words text-sm font-medium text-deep",
+                  item.mono && "font-mono text-xs tabular-nums",
+                  item.tabular && "tabular-nums",
+                )}
+              >
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
-          <DatePicker
-            label="Return due date"
-            name="libraryLoanDueDate"
-            value={dueDate}
-            minDate={todayIso}
-            onChange={(nextDate) => setDueDate(nextDate)}
-            required
-          />
+        <div className="border-b border-line-soft pb-5">
+          <h3 className="text-xs font-semibold text-muted">
+            Description &amp; notes
+          </h3>
+          <p className="mt-1.5 text-sm leading-6 text-deep">
+            {book?.description ||
+              "No catalog description or notes recorded for this title."}
+          </p>
         </div>
 
-        <InputField
-          label="Checkout note (optional)"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          maxLength={300}
-        />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-deep tabular-nums">
+              Physical copies ({copies.length || totalCopies})
+            </h3>
+            {canManage && book?.id ? (
+              <button
+                type="button"
+                onClick={() => onManageCopies(book.id)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+              >
+                <BookCopy aria-hidden="true" className="size-3.5" />
+                Manage copies
+              </button>
+            ) : null}
+          </div>
 
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
+          {detailQuery.isLoading && copies.length === 0 ? (
+            <TableSkeleton rows={3} />
+          ) : detailQuery.isError ? (
+            <p role="alert" className="text-xs text-error">
+              {detailQuery.error?.message || "Unable to load copy inventory."}
+            </p>
+          ) : copies.length === 0 ? (
+            <p className="text-xs text-muted">
+              No individual copy records returned for this title.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line-soft">
+              {copies.map((copy) => (
+                <li
+                  key={copy.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold text-deep tabular-nums">
+                      {copy.accessionNumber}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      <span>
+                        {copy.status === "AVAILABLE"
+                          ? "Available"
+                          : copy.status === "ISSUED"
+                            ? "Checked out"
+                            : copy.status.toLowerCase()}
+                      </span>
+                      {copy.acquiredDate
+                        ? ` · Acquired ${formatDate(copy.acquiredDate)}`
+                        : ""}
+                      {copy.conditionNote ? ` · ${copy.conditionNote}` : ""}
+                      {copy.activeLoan?.borrowerName
+                        ? ` · Borrower: ${copy.activeLoan.borrowerName}`
+                        : ""}
+                    </p>
+                  </div>
+                  {canManage && copy.status === "AVAILABLE" ? (
+                    <button
+                      type="button"
+                      onClick={() => onQuickIssue(book, copy)}
+                      className="inline-flex min-h-8 items-center whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                    >
+                      Issue copy
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-line-soft pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {canManage && book ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onEdit(book)}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+              >
+                <Pencil aria-hidden="true" className="size-3.5" />
+                Edit book
+              </button>
+              <button
+                type="button"
+                disabled={availableCopies < 1}
+                onClick={() => onQuickIssue(book, null)}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest transition-colors hover:bg-forest-dark focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <UserCheck aria-hidden="true" className="size-3.5" />
+                Issue book
+              </button>
+            </div>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 w-full whitespace-nowrap rounded-xl border border-line px-4 text-sm font-semibold text-deep transition-colors hover:bg-soft sm:min-h-10 sm:w-auto"
+            className="min-h-10 w-full whitespace-nowrap rounded-xl border border-line px-4 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:w-auto"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={
-              issueMutation.isPending || !bookId || !borrowerId || !dueDate
-            }
-            className="min-h-11 w-full whitespace-nowrap rounded-xl bg-forest px-4 text-sm font-semibold text-on-forest transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:w-auto"
-          >
-            {issueMutation.isPending ? "Issuing…" : "Confirm checkout"}
+            Close
           </button>
         </div>
-      </form>
+      </div>
     </ModalDialog>
   );
 }
@@ -983,17 +829,27 @@ export function LibraryPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeTab]);
 
+  const navigate = useNavigate();
   const [loanSearch, setLoanSearch] = useState("");
   const [loanStatus, setLoanStatus] = useState("ACTIVE");
   const [loanBorrowerType, setLoanBorrowerType] = useState("all");
   const [loanPage, setLoanPage] = useState(1);
 
-  const [isBookModalOpen, setIsBookModalOpen] = useState(false);
-  const [editingBook, setEditingBook] = useState(null);
+  const [viewingBook, setViewingBook] = useState(null);
   const [inspectingBookId, setInspectingBookId] = useState(null);
-  const [issueContext, setIssueContext] = useState(null);
   const [returningLoan, setReturningLoan] = useState(null);
   const [renewingLoan, setRenewingLoan] = useState(null);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+
+  const openIssueBookPage = (book = null, copy = null) => {
+    const params = new URLSearchParams();
+    if (book?.id) params.set("bookId", book.id);
+    if (copy?.id) params.set("copyId", copy.id);
+    const query = params.toString();
+    navigate(query ? `/library/issue?${query}` : "/library/issue", {
+      state: book ? { book, copy } : undefined,
+    });
+  };
 
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryCode, setNewCategoryCode] = useState("");
@@ -1079,24 +935,6 @@ export function LibraryPage() {
     enabled: Boolean(schoolId),
   });
 
-  const saveBookMutation = useMutation({
-    mutationFn: (payload) =>
-      editingBook
-        ? updateLibraryBook(editingBook.id, payload, { schoolId })
-        : createLibraryBook(payload, { schoolId }),
-    onSuccess: async () => {
-      notifySuccess(
-        editingBook
-          ? "Book details updated."
-          : "Book added to library catalog.",
-      );
-      setIsBookModalOpen(false);
-      setEditingBook(null);
-      await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
-    },
-    onError: notifyError,
-  });
-
   const createCategoryMutation = useMutation({
     mutationFn: () =>
       createLibraryCategory(
@@ -1173,6 +1011,72 @@ export function LibraryPage() {
     setBookPage(1);
   };
 
+  const handleExportBooksCsv = async () => {
+    if (isExportingCsv || booksQuery.isLoading || books.length === 0) return;
+    setIsExportingCsv(true);
+    try {
+      let exportRows = books;
+      if ((bookPagination?.totalPages ?? 1) > 1) {
+        const collected = [];
+        let page = 1;
+        let totalPages = 1;
+        do {
+          const response = await listLibraryBooks({
+            schoolId,
+            branchId,
+            page,
+            pageSize: 100,
+            search: debouncedBookSearch,
+            searchBy: bookSearchBy,
+            categoryId: bookCategoryId || undefined,
+            subjectArea: bookSubjectArea || undefined,
+            availability: bookAvailability,
+            sort: bookSort,
+          });
+          collected.push(...(response?.items || []));
+          totalPages = response?.pagination?.totalPages ?? 1;
+          page += 1;
+        } while (page <= totalPages && page <= 100);
+        exportRows = collected;
+      }
+
+      downloadCsvFile({
+        filename: `library-books-${todayIso}.csv`,
+        columns: [
+          { header: "Title", accessor: "title" },
+          { header: "Subtitle", accessor: "subtitle" },
+          { header: "Author", accessor: "author" },
+          { header: "ISBN", accessor: "isbn" },
+          {
+            header: "Category",
+            accessor: (row) => row.categoryName || row.subjectArea || "General",
+          },
+          { header: "Subject Area", accessor: "subjectArea" },
+          { header: "Grade Level", accessor: "gradeLevel" },
+          { header: "Publisher", accessor: "publisher" },
+          { header: "Publication Year", accessor: "publicationYear" },
+          { header: "Edition", accessor: "edition" },
+          { header: "Shelf Location", accessor: "shelfLocation" },
+          { header: "Available Copies", accessor: "availableCopies" },
+          { header: "Total Copies", accessor: "totalCopies" },
+          {
+            header: "Daily Fine (KSh)",
+            accessor: (row) => Number(row.dailyFineAmount ?? 0),
+          },
+        ],
+        rows: exportRows,
+      });
+
+      notifySuccess(
+        `Exported ${exportRows.length} ${exportRows.length === 1 ? "book" : "books"} to CSV.`,
+      );
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setIsExportingCsv(false);
+    }
+  };
+
   const searchPlaceholder =
     bookSearchBy === "isbn"
       ? "Enter ISBN-10 or ISBN-13 (hyphens optional, e.g. 978-9966-46-123-0)…"
@@ -1227,25 +1131,20 @@ export function LibraryPage() {
           </div>
           {canManageLibrary ? (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <button
-                type="button"
-                onClick={() => setIssueContext({ book: null, copy: null })}
+              <Link
+                to="/library/issue"
                 className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:min-h-10 sm:w-auto"
               >
                 <UserCheck aria-hidden="true" className="size-4" />
                 Issue book
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingBook(null);
-                  setIsBookModalOpen(true);
-                }}
+              </Link>
+              <Link
+                to="/library/new"
                 className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-mint-strong px-4 text-sm font-semibold text-forest transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-mint-strong focus-visible:outline-none sm:min-h-10 sm:w-auto"
               >
                 <BookPlus aria-hidden="true" className="size-4" />
                 Add book
-              </button>
+              </Link>
             </div>
           ) : null}
         </div>
@@ -1628,16 +1527,27 @@ export function LibraryPage() {
                 )}
               </p>
 
-              {hasActiveCatalogFilters ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {hasActiveCatalogFilters ? (
+                  <button
+                    type="button"
+                    onClick={resetCatalogFilters}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-8 sm:px-2"
+                  >
+                    <RotateCcw aria-hidden="true" className="size-3" />
+                    Clear filters
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={resetCatalogFilters}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold text-forest transition-colors hover:bg-mint/60 focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none sm:min-h-7 sm:px-2"
+                  onClick={() => void handleExportBooksCsv()}
+                  disabled={isExportingCsv || booksQuery.isLoading || books.length === 0}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
                 >
-                  <RotateCcw aria-hidden="true" className="size-3" />
-                  Clear filters
+                  <Download aria-hidden="true" className="size-3.5" />
+                  {isExportingCsv ? "Exporting…" : "Export to CSV"}
                 </button>
-              ) : null}
+              </div>
             </div>
           </form>
 
@@ -1685,17 +1595,13 @@ export function LibraryPage() {
                   </button>
                 ) : null}
                 {canManageLibrary ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingBook(null);
-                      setIsBookModalOpen(true);
-                    }}
+                  <Link
+                    to="/library/new"
                     className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark sm:min-h-10 sm:w-auto"
                   >
                     <BookPlus aria-hidden="true" className="size-4" />
                     Add book
-                  </button>
+                  </Link>
                 ) : null}
               </div>
             </div>
@@ -1719,7 +1625,13 @@ export function LibraryPage() {
                         className="grid gap-3 py-4 transition-colors hover:bg-soft/70 md:table-row md:py-0"
                       >
                         <td className="block min-w-0 align-middle md:table-cell md:py-3.5 md:pr-4">
-                          <p className="break-words font-semibold text-deep">{book.title}</p>
+                          <button
+                            type="button"
+                            onClick={() => setViewingBook(book)}
+                            className="cursor-pointer rounded-md text-left break-words font-semibold text-deep underline-offset-4 transition-colors hover:text-forest hover:underline focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                          >
+                            {book.title}
+                          </button>
                           <p className="mt-0.5 text-xs text-muted">
                             <span>{book.author}</span>
                             {book.isbn ? (
@@ -1777,24 +1689,19 @@ export function LibraryPage() {
                                 <button
                                   type="button"
                                   disabled={book.availableCopies < 1}
-                                  onClick={() =>
-                                    setIssueContext({ book, copy: null })
-                                  }
+                                  onClick={() => openIssueBookPage(book, null)}
                                   className="min-h-11 flex-1 whitespace-nowrap rounded-lg bg-mint px-3 text-xs font-semibold text-forest transition-colors hover:bg-mint-strong/60 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-8 md:flex-initial md:px-2.5"
                                 >
                                   Issue
                                 </button>
-                                <button
-                                  type="button"
+                                <Link
+                                  to={`/library/books/${book.id}/edit`}
+                                  state={{ book }}
                                   aria-label={`Edit ${book.title}`}
-                                  onClick={() => {
-                                    setEditingBook(book);
-                                    setIsBookModalOpen(true);
-                                  }}
-                                  className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-soft hover:text-deep md:size-8"
+                                  className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-soft hover:text-deep focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none md:size-8"
                                 >
                                   <Pencil aria-hidden="true" className="size-3.5" />
-                                </button>
+                                </Link>
                               </>
                             ) : null}
                           </div>
@@ -1931,14 +1838,13 @@ export function LibraryPage() {
                 </p>
               </div>
               {canManageLibrary ? (
-                <button
-                  type="button"
-                  onClick={() => setIssueContext({ book: null, copy: null })}
+                <Link
+                  to="/library/issue"
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-forest px-4 text-xs font-semibold text-on-forest hover:bg-forest-dark sm:min-h-10 sm:w-auto"
                 >
                   <UserCheck aria-hidden="true" className="size-4" />
                   Issue a book
-                </button>
+                </Link>
               ) : null}
             </div>
           ) : (
@@ -1971,9 +1877,25 @@ export function LibraryPage() {
                           className="grid gap-3 py-4 transition-colors hover:bg-soft/70 md:table-row md:py-0"
                         >
                           <td className="block min-w-0 align-middle md:table-cell md:py-3.5 md:pr-4">
-                            <p className="break-words font-semibold text-deep">
-                              {loan.bookTitle}
-                            </p>
+                            {loan.bookId ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setViewingBook({
+                                    id: loan.bookId,
+                                    title: loan.bookTitle,
+                                    author: loan.bookAuthor,
+                                  })
+                                }
+                                className="cursor-pointer rounded-md text-left break-words font-semibold text-deep underline-offset-4 transition-colors hover:text-forest hover:underline focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                              >
+                                {loan.bookTitle}
+                              </button>
+                            ) : (
+                              <p className="break-words font-semibold text-deep">
+                                {loan.bookTitle}
+                              </p>
+                            )}
                             <p className="mt-0.5 text-xs text-muted">
                               <span className="font-mono tabular-nums">
                                 {loan.accessionNumber}
@@ -2222,16 +2144,24 @@ export function LibraryPage() {
         </section>
       ) : null}
 
-      {isBookModalOpen ? (
-        <BookFormModal
-          book={editingBook}
-          categories={activeCategories}
-          isSaving={saveBookMutation.isPending}
-          onClose={() => {
-            setIsBookModalOpen(false);
-            setEditingBook(null);
+      {viewingBook ? (
+        <BookDetailsModal
+          initialBook={viewingBook}
+          schoolId={schoolId}
+          canManage={canManageLibrary}
+          onClose={() => setViewingBook(null)}
+          onEdit={(book) => {
+            setViewingBook(null);
+            navigate(`/library/books/${book.id}/edit`, { state: { book } });
           }}
-          onSubmit={(payload) => saveBookMutation.mutate(payload)}
+          onManageCopies={(bookId) => {
+            setViewingBook(null);
+            setInspectingBookId(bookId);
+          }}
+          onQuickIssue={(book, copy) => {
+            setViewingBook(null);
+            openIssueBookPage(book, copy);
+          }}
         />
       ) : null}
 
@@ -2243,19 +2173,8 @@ export function LibraryPage() {
           onClose={() => setInspectingBookId(null)}
           onQuickIssue={(book, copy) => {
             setInspectingBookId(null);
-            setIssueContext({ book, copy });
+            openIssueBookPage(book, copy);
           }}
-        />
-      ) : null}
-
-      {issueContext ? (
-        <IssueBookModal
-          schoolId={schoolId}
-          initialBook={issueContext.book}
-          initialCopy={issueContext.copy}
-          books={books}
-          todayIso={todayIso}
-          onClose={() => setIssueContext(null)}
         />
       ) : null}
 

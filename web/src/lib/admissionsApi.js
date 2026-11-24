@@ -1,6 +1,10 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
 // TODO(dev-mock): remove after development
-import { devMockSecondaryApis } from "../dev/devMockData.js";
+import {
+  devMockAcademicsApi,
+  devMockAdmissionsApi,
+  devMockStorageApi,
+} from "../dev/devMockData.js";
 import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
@@ -84,7 +88,7 @@ export const admissionsApi = {
   summary(schoolId, { signal } = {}) {
     // TODO(dev-mock): remove after development
     if (isDevMockSessionActive()) {
-      return Promise.resolve(devMockSecondaryApis.admissionsSummary());
+      return Promise.resolve(devMockAdmissionsApi.summary(schoolId));
     }
     return request("/applications/summary", {
       headers: schoolHeaders(schoolId),
@@ -104,6 +108,23 @@ export const admissionsApi = {
     toDate,
     signal,
   }) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(
+        devMockAdmissionsApi.list({
+          schoolId,
+          page,
+          pageSize,
+          status,
+          search,
+          academicYearId,
+          classLevelId,
+          streamId,
+          fromDate,
+          toDate,
+        }),
+      );
+    }
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
@@ -121,6 +142,10 @@ export const admissionsApi = {
     });
   },
   create(body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAdmissionsApi.create(body, schoolId));
+    }
     return request("/applications", {
       method: "POST",
       body,
@@ -128,6 +153,10 @@ export const admissionsApi = {
     });
   },
   review(applicationId, body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAdmissionsApi.review(applicationId, body, schoolId));
+    }
     return request(`/applications/${encodeURIComponent(applicationId)}/review`, {
       method: "PATCH",
       body,
@@ -135,6 +164,10 @@ export const admissionsApi = {
     });
   },
   resubmit(applicationId, body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAdmissionsApi.resubmit(applicationId, body, schoolId));
+    }
     return request(
       `/applications/${encodeURIComponent(applicationId)}/resubmit`,
       {
@@ -145,6 +178,10 @@ export const admissionsApi = {
     );
   },
   enroll(applicationId, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAdmissionsApi.enroll(applicationId, schoolId));
+    }
     return request(`/applications/${encodeURIComponent(applicationId)}/enroll`, {
       method: "POST",
       headers: schoolHeaders(schoolId),
@@ -154,12 +191,20 @@ export const admissionsApi = {
 
 export const academicsApi = {
   listYears(schoolId, { signal } = {}) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.listYears(schoolId));
+    }
     return request("/academic-years", {
       headers: schoolHeaders(schoolId),
       signal,
     });
   },
   createYear(body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.createYear(body, schoolId));
+    }
     return request("/academic-years", {
       method: "POST",
       body,
@@ -167,6 +212,10 @@ export const academicsApi = {
     });
   },
   updateYear(academicYearId, body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.updateYear(academicYearId, body, schoolId));
+    }
     return request(`/academic-years/${encodeURIComponent(academicYearId)}`, {
       method: "PATCH",
       body,
@@ -174,18 +223,30 @@ export const academicsApi = {
     });
   },
   deleteYear(academicYearId, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.deleteYear(academicYearId, schoolId));
+    }
     return request(`/academic-years/${encodeURIComponent(academicYearId)}`, {
       method: "DELETE",
       headers: schoolHeaders(schoolId),
     });
   },
   listClasses(schoolId, { signal } = {}) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.listClasses(schoolId));
+    }
     return request("/classes", {
       headers: schoolHeaders(schoolId),
       signal,
     });
   },
   createClass(body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.createClass(body, schoolId));
+    }
     return request("/classes", {
       method: "POST",
       body,
@@ -193,6 +254,10 @@ export const academicsApi = {
     });
   },
   updateClass(classLevelId, body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.updateClass(classLevelId, body, schoolId));
+    }
     return request(`/classes/${encodeURIComponent(classLevelId)}`, {
       method: "PATCH",
       body,
@@ -200,12 +265,20 @@ export const academicsApi = {
     });
   },
   deleteClass(classLevelId, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.deleteClass(classLevelId, schoolId));
+    }
     return request(`/classes/${encodeURIComponent(classLevelId)}`, {
       method: "DELETE",
       headers: schoolHeaders(schoolId),
     });
   },
   createStream(body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.createStream(body, schoolId));
+    }
     return request("/streams", {
       method: "POST",
       body,
@@ -213,6 +286,10 @@ export const academicsApi = {
     });
   },
   updateStream(streamId, body, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.updateStream(streamId, body, schoolId));
+    }
     return request(`/streams/${encodeURIComponent(streamId)}`, {
       method: "PATCH",
       body,
@@ -220,6 +297,10 @@ export const academicsApi = {
     });
   },
   deleteStream(streamId, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockAcademicsApi.deleteStream(streamId, schoolId));
+    }
     return request(`/streams/${encodeURIComponent(streamId)}`, {
       method: "DELETE",
       headers: schoolHeaders(schoolId),
@@ -229,6 +310,10 @@ export const academicsApi = {
 
 export const storageApi = {
   getEntityFiles(_relatedType, applicationId, schoolId, { signal } = {}) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockStorageApi.getEntityFiles(_relatedType, applicationId, schoolId));
+    }
     return request(
       `/applications/${encodeURIComponent(applicationId)}/documents`,
       {
@@ -238,6 +323,10 @@ export const storageApi = {
     );
   },
   uploadEntityFiles(applicationId, documents, schoolId) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return Promise.resolve(devMockStorageApi.uploadEntityFiles(applicationId, documents, schoolId));
+    }
     const body = new FormData();
     body.append(
       "documentNames",
@@ -254,6 +343,10 @@ export const storageApi = {
     );
   },
   async downloadDocument(applicationId, documentId, schoolId, { signal } = {}) {
+    // TODO(dev-mock): remove after development
+    if (isDevMockSessionActive()) {
+      return devMockStorageApi.downloadDocument(applicationId, documentId, schoolId);
+    }
     const result = await request(
       `/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}/download`,
       { headers: schoolHeaders(schoolId), signal },

@@ -252,38 +252,6 @@ export function AdmissionsPage() {
     [],
   );
 
-  useEffect(() => {
-    if (!isDocumentModalOpen && !previewDocument && !viewTarget && !editTarget) return undefined;
-
-    const previousOverflow = window.document.body.style.overflow;
-    window.document.body.style.overflow = "hidden";
-    const handleKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      if (enrollConfirmationTarget) return;
-      if (previewDocument) {
-        closeDocumentPreview();
-      } else if (editTarget) {
-        if (!resubmitMutation.isPending && !uploadMutation.isPending && !(resubmittedApplicationId === editTarget?.id && resubmitDocumentFiles.length)) {
-          setEditTarget(null);
-          setResubmitDocumentFiles([]);
-          setResubmittedApplicationId("");
-        }
-      } else if (viewTarget) {
-        setViewTarget(null);
-      } else {
-        setIsDocumentModalOpen(false);
-        setIsDocumentDragActive(false);
-        setPendingDocumentFiles([]);
-      }
-    };
-    window.document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.document.removeEventListener("keydown", handleKeyDown);
-      window.document.body.style.overflow = previousOverflow;
-    };
-  }, [editTarget, enrollConfirmationTarget, isDocumentModalOpen, previewDocument, resubmitDocumentFiles.length, resubmitMutation.isPending, resubmittedApplicationId, uploadMutation.isPending, viewTarget]);
-
   const schoolId = isPlatformAdmin ? supportSchoolId : user?.schoolId || "";
   useEffect(() => {
     if (!isPlatformAdmin) return undefined;
@@ -457,6 +425,38 @@ export function AdmissionsPage() {
         description: "The applicant was not enrolled. Refresh the application and try again.",
       }),
   });
+
+  useEffect(() => {
+    if (!isDocumentModalOpen && !previewDocument && !viewTarget && !editTarget) return undefined;
+
+    const previousOverflow = window.document.body.style.overflow;
+    window.document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (enrollConfirmationTarget) return;
+      if (previewDocument) {
+        closeDocumentPreview();
+      } else if (editTarget) {
+        if (!resubmitMutation.isPending && !uploadMutation.isPending && !(resubmittedApplicationId === editTarget?.id && resubmitDocumentFiles.length)) {
+          setEditTarget(null);
+          setResubmitDocumentFiles([]);
+          setResubmittedApplicationId("");
+        }
+      } else if (viewTarget) {
+        setViewTarget(null);
+      } else {
+        setIsDocumentModalOpen(false);
+        setIsDocumentDragActive(false);
+        setPendingDocumentFiles([]);
+      }
+    };
+    window.document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.document.removeEventListener("keydown", handleKeyDown);
+      window.document.body.style.overflow = previousOverflow;
+    };
+  }, [editTarget, enrollConfirmationTarget, isDocumentModalOpen, previewDocument, resubmitDocumentFiles.length, resubmitMutation.isPending, resubmittedApplicationId, uploadMutation.isPending, viewTarget]);
 
   const years = yearsQuery.data?.data?.items || [];
   const classLevels = useMemo(() => classesQuery.data?.data?.items || [], [classesQuery.data]);

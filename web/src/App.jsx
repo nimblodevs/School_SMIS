@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense } from "react";
+import { Component, Suspense } from "react";
 import {
   Navigate,
   Route,
@@ -12,38 +12,8 @@ import { RequireAuth } from "./components/Auth/RequireAuth.jsx";
 import { AuthServiceError } from "./components/Auth/AuthServiceError.jsx";
 import { LoadingState } from "./components/ui/LoadingState.jsx";
 import { canAccessAllPagesInDevelopment } from "./lib/developmentPageAccess.js";
+import { lazyWithRetry } from "./lib/lazyWithRetry.js";
 import { useAuth } from "./lib/useAuth.js";
-
-function isDynamicImportError(error) {
-  const message = String(error?.message || error || "").toLowerCase();
-  return (
-    message.includes("failed to fetch dynamically imported module") ||
-    message.includes("importing a module script failed") ||
-    message.includes("error loading dynamically imported module") ||
-    message.includes("chunkloaderror")
-  );
-}
-
-function lazyWithRetry(importer, name) {
-  return lazy(async () => {
-    try {
-      return await importer();
-    } catch (error) {
-      if (isDynamicImportError(error) && typeof window !== "undefined") {
-        const storageKey = `schoolSmisChunkReload:${name}`;
-        const lastReload = Number(
-          window.sessionStorage.getItem(storageKey) || 0,
-        );
-        if (!Number.isFinite(lastReload) || Date.now() - lastReload > 15_000) {
-          window.sessionStorage.setItem(storageKey, String(Date.now()));
-          window.location.reload();
-          return new Promise(() => {});
-        }
-      }
-      throw error;
-    }
-  });
-}
 
 class RouteErrorBoundary extends Component {
   constructor(props) {
@@ -298,6 +268,20 @@ const LibraryPage = lazyWithRetry(
       default: module.LibraryPage,
     })),
   "LibraryPage",
+);
+const LibraryBookFormPage = lazyWithRetry(
+  () =>
+    import("./feature/library/LibraryBookFormPage.jsx").then((module) => ({
+      default: module.LibraryBookFormPage,
+    })),
+  "LibraryBookFormPage",
+);
+const LibraryIssueBookPage = lazyWithRetry(
+  () =>
+    import("./feature/library/LibraryIssueBookPage.jsx").then((module) => ({
+      default: module.LibraryIssueBookPage,
+    })),
+  "LibraryIssueBookPage",
 );
 
 function OnboardingShell() {
@@ -621,6 +605,20 @@ function LibraryRoute() {
   );
 }
 
+function LibraryManageRoute({ children }) {
+  const user = useAuth((state) => state.user);
+  const canManageLibrary =
+    canAccessAllPagesInDevelopment(user) ||
+    ["ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN", "MANAGER"].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("LIBRARY"));
+
+  return canManageLibrary ? (
+    children || <LibraryBookFormPage />
+  ) : (
+    <Navigate to="/library" replace />
+  );
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -703,6 +701,19 @@ function App() {
               element={<Navigate to="/transport/fleet" replace />}
             />
             <Route path="/library" element={<LibraryRoute />} />
+            <Route path="/library/new" element={<LibraryManageRoute />} />
+            <Route
+              path="/library/issue"
+              element={
+                <LibraryManageRoute>
+                  <LibraryIssueBookPage />
+                </LibraryManageRoute>
+              }
+            />
+            <Route
+              path="/library/books/:bookId/edit"
+              element={<LibraryManageRoute />}
+            />
             <Route path="/admissions" element={<AdmissionsRoute />} />
             <Route path="/admissions/new" element={<AdmissionsRoute />} />
             <Route

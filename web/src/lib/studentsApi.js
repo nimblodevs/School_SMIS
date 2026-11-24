@@ -1,6 +1,6 @@
 import { fetchWithSessionRefresh } from "./apiRequest.js";
 // TODO(dev-mock): remove after development
-import { devMockSecondaryApis } from "../dev/devMockData.js";
+import { devMockStudentsApi } from "../dev/devMockData.js";
 import { isDevMockSessionActive } from "../dev/devMockState.js";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
@@ -64,7 +64,19 @@ export function listStudents(
 ) {
   // TODO(dev-mock): remove after development
   if (isDevMockSessionActive()) {
-    return Promise.resolve(devMockSecondaryApis.studentsList());
+    return Promise.resolve(
+      devMockStudentsApi.listStudents({
+        schoolId,
+        branchId,
+        streamId,
+        classLevelId,
+        isActive,
+        lifecycleStatus,
+        search,
+        page,
+        pageSize,
+      }),
+    );
   }
   const params = new URLSearchParams({
     page: String(page),
@@ -86,6 +98,19 @@ export function listTransportAssignments(
   { schoolId, page = 1, pageSize = 10, search, routeName, shift },
   { signal } = {},
 ) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(
+      devMockStudentsApi.listTransportAssignments({
+        schoolId,
+        page,
+        pageSize,
+        search,
+        routeName,
+        shift,
+      }),
+    );
+  }
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -100,6 +125,10 @@ export function listTransportAssignments(
 }
 
 export function assignStudentTransport(body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.assignStudentTransport(body, schoolId));
+  }
   return request("/transport", {
     method: "POST",
     body,
@@ -108,6 +137,10 @@ export function assignStudentTransport(body, schoolId) {
 }
 
 export function getTransportResources(schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.getTransportResources(schoolId));
+  }
   return request("/transport/manage", {
     headers: schoolHeaders(schoolId),
     signal,
@@ -115,6 +148,10 @@ export function getTransportResources(schoolId, { signal } = {}) {
 }
 
 export function createTransportResource(resource, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.createTransportResource(resource, body, schoolId));
+  }
   return request(`/transport/manage/${encodeURIComponent(resource)}`, {
     method: "POST",
     body,
@@ -123,6 +160,12 @@ export function createTransportResource(resource, body, schoolId) {
 }
 
 export function updateTransportResource(resource, resourceId, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(
+      devMockStudentsApi.updateTransportResource(resource, resourceId, body, schoolId),
+    );
+  }
   return request(
     `/transport/manage/${encodeURIComponent(resource)}/${encodeURIComponent(resourceId)}`,
     {
@@ -134,6 +177,10 @@ export function updateTransportResource(resource, resourceId, body, schoolId) {
 }
 
 export function createStudent(body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.createStudent(body, schoolId));
+  }
   return request("", {
     method: "POST",
     body,
@@ -142,6 +189,10 @@ export function createStudent(body, schoolId) {
 }
 
 export function getStudent(studentId, schoolId, { signal } = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.getStudent(studentId, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}`, {
     headers: schoolHeaders(schoolId),
     signal,
@@ -149,6 +200,10 @@ export function getStudent(studentId, schoolId, { signal } = {}) {
 }
 
 export function updateStudent(studentId, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.updateStudent(studentId, body, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}`, {
     method: "PATCH",
     body,
@@ -157,6 +212,10 @@ export function updateStudent(studentId, body, schoolId) {
 }
 
 export function setStudentPlacement(studentId, body, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.setStudentPlacement(studentId, body, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}/placement`, {
     method: "POST",
     body,
@@ -165,6 +224,10 @@ export function setStudentPlacement(studentId, body, schoolId) {
 }
 
 export function promoteStudents(studentIds, placement, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.promoteStudents(studentIds, placement, schoolId));
+  }
   return request("/promotions", {
     method: "POST",
     body: { studentIds, ...placement },
@@ -173,6 +236,10 @@ export function promoteStudents(studentIds, placement, schoolId) {
 }
 
 export function setStudentLifecycle(studentId, status, reason, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.setStudentLifecycle(studentId, status, reason, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}/lifecycle`, {
     method: "PATCH",
     body: { status, reason },
@@ -181,6 +248,10 @@ export function setStudentLifecycle(studentId, status, reason, schoolId) {
 }
 
 export function setStudentActive(studentId, isActive, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.setStudentActive(studentId, isActive, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}/status`, {
     method: "PATCH",
     body: { isActive },
@@ -189,6 +260,10 @@ export function setStudentActive(studentId, isActive, schoolId) {
 }
 
 export function setStudentSuspension(studentId, isSuspended, reason, schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return Promise.resolve(devMockStudentsApi.setStudentSuspension(studentId, isSuspended, reason, schoolId));
+  }
   return request(`/${encodeURIComponent(studentId)}/suspension`, {
     method: "PATCH",
     body: { isSuspended, ...(reason === undefined ? {} : { reason }) },

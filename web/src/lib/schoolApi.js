@@ -51,7 +51,17 @@ export function listSchools({
 } = {}) {
   // TODO(dev-mock): remove after development
   if (isDevMockSessionActive()) {
-    return Promise.resolve(devMockSchoolApi.listSchools());
+    return Promise.resolve(
+      devMockSchoolApi.listSchools({
+        page,
+        pageSize,
+        search,
+        schoolType,
+        ownershipType,
+        sort,
+        isActive,
+      }),
+    );
   }
   const params = new URLSearchParams({
     page: String(page),
@@ -68,7 +78,7 @@ export function listSchools({
 export async function listSchoolBranches(schoolId, { signal } = {}) {
   // TODO(dev-mock): remove after development
   if (isDevMockSessionActive()) {
-    return devMockSchoolApi.listBranches();
+    return devMockSchoolApi.listBranches(schoolId);
   }
   const result = await request(
     `/schools/${encodeURIComponent(schoolId)}/branches`,
@@ -80,7 +90,7 @@ export async function listSchoolBranches(schoolId, { signal } = {}) {
 export async function getSchool(schoolId, { signal } = {}) {
   // TODO(dev-mock): remove after development
   if (isDevMockSessionActive()) {
-    return devMockSchoolApi.getSchool();
+    return devMockSchoolApi.getSchool(schoolId);
   }
   const result = await request(`/schools/${encodeURIComponent(schoolId)}`, {
     signal,
@@ -311,6 +321,10 @@ export async function ensureSchoolApiRecord() {
 }
 
 export async function updateSchool(schoolId, school) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.updateSchool(schoolId, school);
+  }
   const result = await request(`/schools/${encodeURIComponent(schoolId)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -320,6 +334,10 @@ export async function updateSchool(schoolId, school) {
 }
 
 export async function addSchoolBranch(schoolId, branch, documents = {}) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.addSchoolBranch(schoolId, branch, documents);
+  }
   const formData = new FormData();
   formData.append("branch", JSON.stringify(branch));
   Object.entries(documents).forEach(([documentType, file]) => {
@@ -336,6 +354,10 @@ export async function addSchoolBranch(schoolId, branch, documents = {}) {
 }
 
 export async function uploadSchoolLogo(schoolId, file) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.uploadSchoolLogo(schoolId, file);
+  }
   const formData = new FormData();
   formData.append("logo", file);
   const result = await request(
@@ -349,6 +371,10 @@ export async function uploadSchoolLogo(schoolId, file) {
 }
 
 export async function removeSchoolLogo(schoolId) {
+  // TODO(dev-mock): remove after development
+  if (isDevMockSessionActive()) {
+    return devMockSchoolApi.removeSchoolLogo(schoolId);
+  }
   const result = await request(
     `/schools/${encodeURIComponent(schoolId)}/logo`,
     {

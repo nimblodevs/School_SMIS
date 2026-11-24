@@ -56,6 +56,8 @@ const pageTitles = {
   "/admissions/academic-years": "Academic years",
   "/admissions/classes": "Classes and streams",
   "/library": "Library",
+  "/library/new": "Add book",
+  "/library/issue": "Issue book",
   "/transport": "Transport",
   "/transport/fleet": "Manage fleet",
   "/fees": "Fees",
@@ -246,7 +248,9 @@ export function Navbar({
         ? "Student details"
         : pathname.startsWith("/parents/")
           ? "Parent details"
-          : "Page not found");
+          : pathname.startsWith("/library/books/")
+            ? "Edit book"
+            : "Page not found");
   const account = getMockSchoolAccount();
   const signedIn = user
     ? {
