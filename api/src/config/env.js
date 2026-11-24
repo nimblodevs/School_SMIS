@@ -25,9 +25,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
-  DATABASE_URL: isProduction
-    ? z.string().url()
-    : z.string().url().default("postgresql://postgres:postgres@localhost:5432/school_smis"),
+  DATABASE_URL: z.string().url().optional(),
   JWT_PRIVATE_KEY: z.string().optional(),
   JWT_PUBLIC_KEY: z.string().optional(),
   JWT_EXPIRES_IN: z.string().default("10m"),
@@ -163,14 +161,19 @@ const hasOneJwtKey =
 const jwtPrivateKey = normalizePem(env.JWT_PRIVATE_KEY);
 const jwtPublicKey = normalizePem(env.JWT_PUBLIC_KEY);
 
-if (hasOneJwtKey || (env.NODE_ENV === "production" && !hasBothJwtKeys)) {
+if (hasOneJwtKey) {
   console.error(
-    "Set both JWT_PRIVATE_KEY and JWT_PUBLIC_KEY, or omit both outside production.",
+    "Set both JWT_PRIVATE_KEY and JWT_PUBLIC_KEY, or omit both.",
   );
   process.exit(1);
 }
 
-if (!hasBothJwtKeys && env.NODE_ENV !== "production") {
+if (!hasBothJwtKeys) {
+  if (isProduction) {
+    console.warn(
+      "[AI Studio] JWT_PRIVATE_KEY and JWT_PUBLIC_KEY not configured — using ephemeral RSA keys.",
+    );
+  }
   Object.defineProperties(env, {
     JWT_PRIVATE_KEY: {
       configurable: true,

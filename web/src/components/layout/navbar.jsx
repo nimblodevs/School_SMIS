@@ -16,6 +16,7 @@ import { authApi } from "../../lib/authApi.js";
 import { listSchoolBranches, listSchools } from "../../lib/schoolApi.js";
 import { useAuth } from "../../lib/useAuth.js";
 import { notifyError, notifySuccess } from "../../lib/notifications.js";
+import { NotificationBell } from "./NotificationBell.jsx";
 import { ProfileMenu } from "./ProfileMenu.jsx";
 import { ThemeControl } from "./ThemeControl.jsx";
 import { formatSchoolName } from "../../lib/formatSchoolName.js";
@@ -347,7 +348,10 @@ export function Navbar({
         <div className="order-3 ml-auto flex shrink-0 items-center justify-end gap-1.5 px-3 py-2 text-sm sm:gap-2 sm:px-5 lg:order-4 lg:ml-0 lg:px-0 lg:pr-8">
           <ThemeControl />
           {signedIn ? (
-            <ProfileMenu signedIn={signedIn} />
+            <>
+              <NotificationBell />
+              <ProfileMenu signedIn={signedIn} />
+            </>
           ) : pathname.startsWith("/auth") ? (
             <Link
               to="/onboarding"
