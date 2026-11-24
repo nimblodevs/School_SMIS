@@ -12,8 +12,9 @@ const ROLE_DEFAULT_MODULES = {
     "LIBRARY",
     "COCURRICULAR",
     "VISITORS",
+    "STUDENT_TRANSITIONS",
   ],
-  BURSAR: ["FEES", "REPORTS", "FINANCE"],
+  BURSAR: ["FEES", "REPORTS", "FINANCE", "STUDENT_TRANSITIONS"],
   MANAGER: [
     "STUDENTS",
     "ATTENDANCE",
@@ -27,6 +28,7 @@ const ROLE_DEFAULT_MODULES = {
     "LIBRARY",
     "COCURRICULAR",
     "VISITORS",
+    "STUDENT_TRANSITIONS",
   ],
   ADMIN: "*",
   BRANCH_ADMIN: [
@@ -39,9 +41,10 @@ const ROLE_DEFAULT_MODULES = {
     "LIBRARY",
     "COCURRICULAR",
     "VISITORS",
+    "STUDENT_TRANSITIONS",
   ],
   STUDENT: ["LIBRARY", "COCURRICULAR"],
-  PARENT: ["COCURRICULAR", "VISITORS"],
+  PARENT: ["COCURRICULAR", "VISITORS", "STUDENT_TRANSITIONS"],
   SUPER_ADMIN: "*",
 };
 
@@ -81,6 +84,13 @@ const MODULE_PERMISSIONS = {
     "visitors:authorize_pickup",
     "visitors:reports",
   ],
+  STUDENT_TRANSITIONS: [
+    "transitions:read",
+    "transitions:create",
+    "transitions:update",
+    "transitions:clearance_departments",
+    "transitions:reports",
+  ],
 };
 
 const ROLE_PERMISSIONS = {
@@ -119,6 +129,17 @@ const ROLE_PERMISSIONS = {
     "visitors:pre_register",
     "visitors:authorize_pickup",
     "visitors:reports",
+    "transitions:read",
+    "transitions:create",
+    "transitions:update",
+    "transitions:override_run",
+    "transitions:approve_run",
+    "transitions:execute_run",
+    "transitions:rollback_run",
+    "transitions:clearance_departments",
+    "transitions:expel_approve",
+    "transitions:readmit",
+    "transitions:reports",
   ],
   MANAGER: [
     "students:read",
@@ -162,6 +183,20 @@ const ROLE_PERMISSIONS = {
     "visitors:pre_register",
     "visitors:authorize_pickup",
     "visitors:reports",
+    "transitions:read",
+    "transitions:create",
+    "transitions:update",
+    "transitions:override_run",
+    "transitions:approve_run",
+    "transitions:execute_run",
+    "transitions:rollback_run",
+    "transitions:rules",
+    "transitions:clearance_fees",
+    "transitions:clearance_departments",
+    "transitions:expel_approve",
+    "transitions:readmit",
+    "transitions:reports",
+    "transitions:reverse",
   ],
   BURSAR: [
     "fees:read",
@@ -170,6 +205,9 @@ const ROLE_PERMISSIONS = {
     "fees:refund",
     "fees:approve",
     "reports:read",
+    "transitions:read",
+    "transitions:clearance_fees",
+    "transitions:reports",
   ],
   TEACHER: [
     "students:read",
@@ -191,10 +229,17 @@ const ROLE_PERMISSIONS = {
     "visitors:pre_register",
     "visitors:approve_own",
     "visitors:authorize_pickup",
+    "transitions:read",
+    "transitions:override_run",
   ],
   STAFF: [],
   STUDENT: ["students:read", "library:read", "cocurricular:read"],
-  PARENT: ["students:read", "cocurricular:read", "visitors:parent_guardians"],
+  PARENT: [
+    "students:read",
+    "cocurricular:read",
+    "visitors:parent_guardians",
+    "transitions:parent_read",
+  ],
 };
 
 function normalizeRole(role) {

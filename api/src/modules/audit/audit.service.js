@@ -67,6 +67,38 @@ export function describeAuditActivity(log) {
   const metadata =
     log?.metadata && typeof log.metadata === "object" ? log.metadata : {};
 
+  if (
+    [
+      "StudentTransition",
+      "PromotionRun",
+      "PromotionRunItem",
+      "PromotionRule",
+      "ExitClearance",
+      "GraduationRecord",
+      "TransferOut",
+      "TransferIn",
+      "TransitionSettings",
+    ].includes(entityType)
+  ) {
+    const label =
+      metadata.type ||
+      metadata.action ||
+      entityType.replace(/([A-Z])/g, " $1").trim();
+    return {
+      category: "transitions",
+      categoryLabel: "Transitions",
+      title: `Student transition: ${humanizeToken(label)}`,
+      description:
+        metadata.reason ||
+        metadata.certificateNo ||
+        metadata.transferLetterNo ||
+        metadata.destinationSchool ||
+        metadata.previousSchool ||
+        "Student transition record updated",
+      href: "/transitions",
+    };
+  }
+
   if (entityType.startsWith("library_")) {
     if (entityType === "library_loan") {
       if (action === "CREATE") {
@@ -212,6 +244,50 @@ export function describeAuditActivity(log) {
       title: `${labels[entityType] || "Co-curricular record"} ${verb}`,
       description: parts.join(" · ") || "Clubs and sports record updated",
       href: metadata.activityId ? `/cocurricular/${metadata.activityId}` : "/cocurricular",
+    };
+  }
+
+  if (
+    [
+      "VISITOR",
+      "VISIT",
+      "VISIT_PURPOSE",
+      "VISITOR_BLACKLIST",
+      "STUDENT_PICKUP",
+      "AUTHORIZED_GUARDIAN",
+      "VISITOR_SETTINGS",
+      "VISITOR_LIFECYCLE_JOBS",
+    ].includes(entityType)
+  ) {
+    const labels = {
+      VISITOR: "Visitor profile",
+      VISIT: "Campus visit",
+      VISIT_PURPOSE: "Visit purpose",
+      VISITOR_BLACKLIST: "Visitor watchlist",
+      STUDENT_PICKUP: "Student pickup release",
+      AUTHORIZED_GUARDIAN: "Authorized guardian",
+      VISITOR_SETTINGS: "Visitor settings",
+      VISITOR_LIFECYCLE_JOBS: "Visitor lifecycle check",
+    };
+    const verb =
+      action === "CREATE"
+        ? "recorded"
+        : action === "DELETE"
+          ? "removed"
+          : "updated";
+    const parts = [
+      metadata.visitorName || metadata.fullName || null,
+      metadata.studentName || null,
+      metadata.pickedUpByName ? `Collector: ${metadata.pickedUpByName}` : null,
+      metadata.badgeNumber ? `Badge ${metadata.badgeNumber}` : null,
+      metadata.action ? humanizeToken(metadata.action) : null,
+    ].filter(Boolean);
+    return {
+      category: "visitors",
+      categoryLabel: "Visitors",
+      title: `${labels[entityType] || "Visitor record"} ${verb}`,
+      description: parts.join(" · ") || "Gate desk and visitor records updated",
+      href: "/visitors",
     };
   }
 
@@ -409,6 +485,17 @@ function buildCategoryFilter(category) {
         "cocurricular_event_participant",
         "cocurricular_achievement",
       ]);
+    case "visitors":
+      return inArray(auditLogs.entityType, [
+        "VISITOR",
+        "VISIT",
+        "VISIT_PURPOSE",
+        "VISITOR_BLACKLIST",
+        "STUDENT_PICKUP",
+        "AUTHORIZED_GUARDIAN",
+        "VISITOR_SETTINGS",
+        "VISITOR_LIFECYCLE_JOBS",
+      ]);
     case "admissions":
       return inArray(auditLogs.entityType, [
         "AdmissionApplication",
@@ -417,6 +504,18 @@ function buildCategoryFilter(category) {
         "ClassLevel",
         "ClassStream",
         "Student",
+      ]);
+    case "transitions":
+      return inArray(auditLogs.entityType, [
+        "StudentTransition",
+        "PromotionRun",
+        "PromotionRunItem",
+        "PromotionRule",
+        "ExitClearance",
+        "GraduationRecord",
+        "TransferOut",
+        "TransferIn",
+        "TransitionSettings",
       ]);
     case "settings":
       return inArray(auditLogs.entityType, ["School", "SchoolSettings"]);

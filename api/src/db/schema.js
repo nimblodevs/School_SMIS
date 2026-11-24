@@ -51,6 +51,7 @@ export const staffModuleEnum = pgEnum("StaffModule", [
   "LIBRARY",
   "COCURRICULAR",
   "VISITORS",
+  "STUDENT_TRANSITIONS",
 ]);
 export const auditActionEnum = pgEnum("AuditAction", [
   "CREATE",
@@ -106,8 +107,55 @@ export const enrollmentStatusEnum = pgEnum("EnrollmentStatus", [
 ]);
 export const studentLifecycleStatusEnum = pgEnum("StudentLifecycleStatus", [
   "ACTIVE",
-  "WITHDRAWN",
+  "SUSPENDED",
   "GRADUATED",
+  "TRANSFERRED_OUT",
+  "WITHDRAWN",
+  "EXPELLED",
+]);
+export const transitionEventTypeEnum = pgEnum("TransitionEventType", [
+  "PROMOTION",
+  "REPETITION",
+  "SUSPENSION",
+  "EXPULSION",
+  "WITHDRAWAL",
+  "TRANSFER_OUT",
+  "TRANSFER_IN",
+  "GRADUATION",
+  "REINSTATEMENT",
+  "RE_ADMISSION",
+  "REVERSAL",
+]);
+export const exitClearanceStatusEnum = pgEnum("ExitClearanceStatus", [
+  "PENDING",
+  "CLEARED",
+  "WAIVED",
+]);
+export const exitClearanceDepartmentEnum = pgEnum("ExitClearanceDepartment", [
+  "FEES",
+  "LIBRARY",
+  "STORES",
+  "BOARDING",
+  "TEXTBOOKS",
+  "OTHER",
+]);
+export const promotionRunStatusEnum = pgEnum("PromotionRunStatus", [
+  "DRAFT",
+  "APPROVED",
+  "EXECUTED",
+  "ROLLED_BACK",
+]);
+export const promotionDecisionEnum = pgEnum("PromotionDecision", [
+  "PROMOTE",
+  "REPEAT",
+  "GRADUATE",
+  "HOLD",
+  "EXCLUDE",
+]);
+export const transitionFeePolicyEnum = pgEnum("TransitionFeePolicy", [
+  "WARN",
+  "BLOCK",
+  "IGNORE",
 ]);
 export const curriculumEnum = pgEnum("Curriculum", [
   "KCSE",
@@ -589,6 +637,16 @@ export const schoolSettings = pgTable(
       .references(() => schools.id, { onDelete: "cascade" }),
     mpesaShortcode: text("mpesa_shortcode"),
     mpesaEnabled: boolean("mpesa_enabled").notNull().default(false),
+    finalClassLevelId: uuid("final_class_level_id").references(
+      () => classLevels.id,
+      { onDelete: "set null" },
+    ),
+    transitionFeePolicy: transitionFeePolicyEnum("transition_fee_policy")
+      .notNull()
+      .default("WARN"),
+    promotionRollbackWindowHours: integer("promotion_rollback_window_hours")
+      .notNull()
+      .default(72),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -600,6 +658,10 @@ export const schoolSettings = pgTable(
     uniqueIndex("school_settings_school_id_unique").on(table.schoolId),
     uniqueIndex("school_settings_mpesa_shortcode_unique").on(
       table.mpesaShortcode,
+    ),
+    check(
+      "school_settings_rollback_window_check",
+      sql`${table.promotionRollbackWindowHours} >= 0 AND ${table.promotionRollbackWindowHours} <= 720`,
     ),
   ],
 );
@@ -859,6 +921,7 @@ export const students = pgTable(
     lifecycleStatus: studentLifecycleStatusEnum("lifecycle_status")
       .notNull()
       .default("ACTIVE"),
+    isRepeating: boolean("is_repeating").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     isSuspended: boolean("is_suspended").notNull().default(false),
     suspensionReason: text("suspension_reason"),
@@ -1462,6 +1525,8 @@ export const classLevels = pgTable(
       .references(() => schools.id),
     name: text("name").notNull(),
     curriculum: curriculumEnum("curriculum").notNull().default("KCSE"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isFinal: boolean("is_final").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1644,8 +1709,11 @@ export const enrollments = pgTable(
     academicYearId: uuid("academic_year_id")
       .notNull()
       .references(() => academicYears.id),
+    termId: uuid("term_id").references(() => terms.id),
     gradeId: uuid("grade_id").references(() => grades.id),
     pathwayId: uuid("pathway_id").references(() => pathways.id),
+    isRepeating: boolean("is_repeating").notNull().default(false),
+    promotionRunId: uuid("promotion_run_id"),
     enrolledAt: timestamp("enrolled_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1669,6 +1737,11 @@ export const enrollments = pgTable(
       name: "enrollments_academic_year_school_fk",
     }),
     foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "enrollments_term_school_fk",
+    }),
+    foreignKey({
       columns: [table.gradeId, table.schoolId],
       foreignColumns: [grades.id, grades.schoolId],
       name: "enrollments_grade_school_fk",
@@ -1678,11 +1751,18 @@ export const enrollments = pgTable(
       foreignColumns: [pathways.id, pathways.schoolId],
       name: "enrollments_pathway_school_fk",
     }),
-    uniqueIndex("enrollments_student_year_unique").on(
-      table.studentId,
-      table.academicYearId,
-    ),
+    uniqueIndex("enrollments_active_student_term_unique")
+      .on(table.studentId, table.termId)
+      .where(sql`${table.status} = 'ACTIVE' AND ${table.termId} IS NOT NULL`),
+    uniqueIndex("enrollments_active_student_year_unique")
+      .on(table.studentId, table.academicYearId)
+      .where(sql`${table.status} = 'ACTIVE' AND ${table.termId} IS NULL`),
     index("enrollments_school_id_idx").on(table.schoolId),
+    index("enrollments_student_status_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.status,
+    ),
   ],
 );
 
@@ -4832,6 +4912,593 @@ export const studentPickups = pgTable(
       table.schoolId,
       table.studentId,
       table.releasedAt,
+    ),
+  ],
+);
+
+// ──────────────────────────────────────────────────────────────
+// Student Transitions & Academic Progression Module
+// ──────────────────────────────────────────────────────────────
+
+export const studentStatusChanges = pgTable(
+  "student_status_changes",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    type: transitionEventTypeEnum("type").notNull(),
+    fromStatus: studentLifecycleStatusEnum("from_status").notNull(),
+    toStatus: studentLifecycleStatusEnum("to_status").notNull(),
+    effectiveDate: date("effective_date").notNull(),
+    termId: uuid("term_id"),
+    academicYearId: uuid("academic_year_id"),
+    reason: text("reason").notNull(),
+    referenceNo: text("reference_no"),
+    approvedBy: uuid("approved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    documentUrl: text("document_url"),
+    metadata: jsonb("metadata"),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("student_status_changes_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "student_status_changes_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "student_status_changes_term_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.academicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "student_status_changes_year_school_fk",
+    }).onDelete("set null"),
+    index("student_status_changes_school_student_created_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.createdAt,
+    ),
+    index("student_status_changes_school_type_date_idx").on(
+      table.schoolId,
+      table.type,
+      table.effectiveDate,
+    ),
+  ],
+);
+
+export const suspensions = pgTable(
+  "suspensions",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    statusChangeId: uuid("status_change_id").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    conditions: text("conditions"),
+    autoReinstate: boolean("auto_reinstate").notNull().default(true),
+    reinstatedAt: timestamp("reinstated_at", { withTimezone: true }),
+    reinstatedBy: uuid("reinstated_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reinstateReason: text("reinstate_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("suspensions_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("suspensions_status_change_unique").on(table.statusChangeId),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "suspensions_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.statusChangeId, table.schoolId],
+      foreignColumns: [studentStatusChanges.id, studentStatusChanges.schoolId],
+      name: "suspensions_status_change_school_fk",
+    }).onDelete("cascade"),
+    check(
+      "suspensions_date_range_check",
+      sql`${table.endDate} >= ${table.startDate}`,
+    ),
+    index("suspensions_school_active_end_idx").on(
+      table.schoolId,
+      table.reinstatedAt,
+      table.endDate,
+    ),
+  ],
+);
+
+export const transfersOut = pgTable(
+  "transfers_out",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    statusChangeId: uuid("status_change_id"),
+    destinationSchool: text("destination_school").notNull(),
+    reason: text("reason").notNull(),
+    effectiveDate: date("effective_date").notNull(),
+    status: text("status").notNull().default("REQUESTED"),
+    transferLetterNo: text("transfer_letter_no"),
+    issuedAt: timestamp("issued_at", { withTimezone: true }),
+    documentsReleased: boolean("documents_released").notNull().default(false),
+    documentsReleasedAt: timestamp("documents_released_at", {
+      withTimezone: true,
+    }),
+    requestedBy: uuid("requested_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedBy: uuid("approved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("transfers_out_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("transfers_out_school_letter_unique")
+      .on(table.schoolId, table.transferLetterNo)
+      .where(sql`${table.transferLetterNo} IS NOT NULL`),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "transfers_out_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.statusChangeId, table.schoolId],
+      foreignColumns: [studentStatusChanges.id, studentStatusChanges.schoolId],
+      name: "transfers_out_status_change_school_fk",
+    }).onDelete("set null"),
+    index("transfers_out_school_student_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.status,
+    ),
+  ],
+);
+
+export const transfersIn = pgTable(
+  "transfers_in",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id"),
+    admissionApplicationId: uuid("admission_application_id"),
+    previousSchool: text("previous_school").notNull(),
+    previousClass: text("previous_class").notNull(),
+    previousAdmissionNo: text("previous_admission_no"),
+    previousResultsSummary: text("previous_results_summary"),
+    documentsReceived: jsonb("documents_received").notNull().default([]),
+    placementClassLevelId: uuid("placement_class_level_id").notNull(),
+    placementStreamId: uuid("placement_stream_id"),
+    academicYearId: uuid("academic_year_id"),
+    termId: uuid("term_id"),
+    status: text("status").notNull().default("PENDING_APPROVAL"),
+    approvedBy: uuid("approved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    statusChangeId: uuid("status_change_id"),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("transfers_in_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "transfers_in_student_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.admissionApplicationId, table.schoolId],
+      foreignColumns: [
+        admissionApplications.id,
+        admissionApplications.schoolId,
+      ],
+      name: "transfers_in_application_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.placementClassLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "transfers_in_class_level_school_fk",
+    }),
+    foreignKey({
+      columns: [table.placementStreamId, table.schoolId],
+      foreignColumns: [streams.id, streams.schoolId],
+      name: "transfers_in_stream_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.academicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "transfers_in_year_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.termId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "transfers_in_term_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.statusChangeId, table.schoolId],
+      foreignColumns: [studentStatusChanges.id, studentStatusChanges.schoolId],
+      name: "transfers_in_status_change_school_fk",
+    }).onDelete("set null"),
+    index("transfers_in_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const exitClearances = pgTable(
+  "exit_clearances",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    statusChangeId: uuid("status_change_id"),
+    transferOutId: uuid("transfer_out_id"),
+    exitType: text("exit_type").notNull(),
+    status: exitClearanceStatusEnum("status").notNull().default("PENDING"),
+    feeBalanceSnapshot: numeric("fee_balance_snapshot", {
+      precision: 12,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
+    waiveReason: text("waive_reason"),
+    waivedBy: uuid("waived_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("exit_clearances_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "exit_clearances_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.statusChangeId, table.schoolId],
+      foreignColumns: [studentStatusChanges.id, studentStatusChanges.schoolId],
+      name: "exit_clearances_status_change_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.transferOutId, table.schoolId],
+      foreignColumns: [transfersOut.id, transfersOut.schoolId],
+      name: "exit_clearances_transfer_out_school_fk",
+    }).onDelete("set null"),
+    index("exit_clearances_school_student_status_idx").on(
+      table.schoolId,
+      table.studentId,
+      table.status,
+    ),
+  ],
+);
+
+export const exitClearanceItems = pgTable(
+  "exit_clearance_items",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    clearanceId: uuid("clearance_id").notNull(),
+    department: exitClearanceDepartmentEnum("department").notNull(),
+    isCleared: boolean("is_cleared").notNull().default(false),
+    clearedBy: uuid("cleared_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    clearedAt: timestamp("cleared_at", { withTimezone: true }),
+    notes: text("notes"),
+  },
+  (table) => [
+    uniqueIndex("exit_clearance_items_clearance_dept_unique").on(
+      table.clearanceId,
+      table.department,
+    ),
+    foreignKey({
+      columns: [table.clearanceId, table.schoolId],
+      foreignColumns: [exitClearances.id, exitClearances.schoolId],
+      name: "exit_clearance_items_clearance_school_fk",
+    }).onDelete("cascade"),
+    index("exit_clearance_items_school_clearance_idx").on(
+      table.schoolId,
+      table.clearanceId,
+    ),
+  ],
+);
+
+export const promotionRules = pgTable(
+  "promotion_rules",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    classLevelId: uuid("class_level_id").notNull(),
+    minAverage: numeric("min_average", { precision: 5, scale: 2 })
+      .notNull()
+      .default("50.00"),
+    requiredSubjects: jsonb("required_subjects").notNull().default([]),
+    requireFeeClearance: boolean("require_fee_clearance")
+      .notNull()
+      .default(false),
+    autoGraduateFinalClass: boolean("auto_graduate_final_class")
+      .notNull()
+      .default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("promotion_rules_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("promotion_rules_school_class_unique").on(
+      table.schoolId,
+      table.classLevelId,
+    ),
+    foreignKey({
+      columns: [table.classLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "promotion_rules_class_level_school_fk",
+    }).onDelete("cascade"),
+    check(
+      "promotion_rules_min_average_range_check",
+      sql`${table.minAverage} >= 0 AND ${table.minAverage} <= 100`,
+    ),
+  ],
+);
+
+export const promotionRuns = pgTable(
+  "promotion_runs",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    fromAcademicYearId: uuid("from_academic_year_id").notNull(),
+    toAcademicYearId: uuid("to_academic_year_id").notNull(),
+    toTermId: uuid("to_term_id"),
+    status: promotionRunStatusEnum("status").notNull().default("DRAFT"),
+    streamMode: text("stream_mode").notNull().default("KEEP"),
+    notes: text("notes"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    approvedBy: uuid("approved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    executedBy: uuid("executed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    executedAt: timestamp("executed_at", { withTimezone: true }),
+    rolledBackBy: uuid("rolled_back_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    rolledBackAt: timestamp("rolled_back_at", { withTimezone: true }),
+    rollbackReason: text("rollback_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("promotion_runs_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.fromAcademicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "promotion_runs_from_year_school_fk",
+    }),
+    foreignKey({
+      columns: [table.toAcademicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "promotion_runs_to_year_school_fk",
+    }),
+    foreignKey({
+      columns: [table.toTermId, table.schoolId],
+      foreignColumns: [terms.id, terms.schoolId],
+      name: "promotion_runs_to_term_school_fk",
+    }).onDelete("set null"),
+    index("promotion_runs_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const promotionRunItems = pgTable(
+  "promotion_run_items",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    fromClassLevelId: uuid("from_class_level_id").notNull(),
+    fromStreamId: uuid("from_stream_id").notNull(),
+    fromEnrollmentId: uuid("from_enrollment_id").notNull(),
+    averageScore: numeric("average_score", { precision: 5, scale: 2 }),
+    feeArrears: numeric("fee_arrears", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    feeClearanceFlag: boolean("fee_clearance_flag").notNull().default(false),
+    proposedDecision: promotionDecisionEnum("proposed_decision").notNull(),
+    decision: promotionDecisionEnum("decision").notNull(),
+    toClassLevelId: uuid("to_class_level_id"),
+    toStreamId: uuid("to_stream_id"),
+    reason: text("reason"),
+    overriddenBy: uuid("overridden_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    overriddenAt: timestamp("overridden_at", { withTimezone: true }),
+    createdEnrollmentId: uuid("created_enrollment_id"),
+    executed: boolean("executed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("promotion_run_items_run_student_unique").on(
+      table.runId,
+      table.studentId,
+    ),
+    foreignKey({
+      columns: [table.runId, table.schoolId],
+      foreignColumns: [promotionRuns.id, promotionRuns.schoolId],
+      name: "promotion_run_items_run_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "promotion_run_items_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.fromClassLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "promotion_run_items_from_class_school_fk",
+    }),
+    foreignKey({
+      columns: [table.fromStreamId, table.schoolId],
+      foreignColumns: [streams.id, streams.schoolId],
+      name: "promotion_run_items_from_stream_school_fk",
+    }),
+    foreignKey({
+      columns: [table.fromEnrollmentId, table.schoolId],
+      foreignColumns: [enrollments.id, enrollments.schoolId],
+      name: "promotion_run_items_from_enrollment_school_fk",
+    }),
+    foreignKey({
+      columns: [table.toClassLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "promotion_run_items_to_class_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.toStreamId, table.schoolId],
+      foreignColumns: [streams.id, streams.schoolId],
+      name: "promotion_run_items_to_stream_school_fk",
+    }).onDelete("set null"),
+    index("promotion_run_items_school_run_idx").on(table.schoolId, table.runId),
+  ],
+);
+
+export const graduationRecords = pgTable(
+  "graduation_records",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id").notNull(),
+    academicYearId: uuid("academic_year_id").notNull(),
+    classLevelId: uuid("class_level_id"),
+    certificateNo: text("certificate_no").notNull(),
+    ceremonyDate: date("ceremony_date").notNull(),
+    finalResultsRef: text("final_results_ref"),
+    issuedAt: timestamp("issued_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    statusChangeId: uuid("status_change_id"),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("graduation_records_school_student_year_unique").on(
+      table.schoolId,
+      table.studentId,
+      table.academicYearId,
+    ),
+    uniqueIndex("graduation_records_school_cert_unique").on(
+      table.schoolId,
+      table.certificateNo,
+    ),
+    foreignKey({
+      columns: [table.studentId, table.schoolId],
+      foreignColumns: [students.id, students.schoolId],
+      name: "graduation_records_student_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.academicYearId, table.schoolId],
+      foreignColumns: [academicYears.id, academicYears.schoolId],
+      name: "graduation_records_year_school_fk",
+    }),
+    foreignKey({
+      columns: [table.classLevelId, table.schoolId],
+      foreignColumns: [classLevels.id, classLevels.schoolId],
+      name: "graduation_records_class_school_fk",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.statusChangeId, table.schoolId],
+      foreignColumns: [studentStatusChanges.id, studentStatusChanges.schoolId],
+      name: "graduation_records_status_change_school_fk",
+    }).onDelete("set null"),
+    index("graduation_records_school_year_idx").on(
+      table.schoolId,
+      table.academicYearId,
     ),
   ],
 );

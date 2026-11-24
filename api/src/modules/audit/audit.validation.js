@@ -30,6 +30,7 @@ export const listAuditLogsSchema = z
         "all",
         "library",
         "admissions",
+        "transitions",
         "settings",
         "finance",
         "users",

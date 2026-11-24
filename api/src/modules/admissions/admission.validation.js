@@ -121,6 +121,15 @@ const admissionDetailsSchema = z.object({
   gender,
   guardian: guardianSchema,
   notes: z.string().trim().max(4000).optional(),
+  transferIn: z
+    .object({
+      previousSchool: z.string().trim().min(2).max(200),
+      previousClass: z.string().trim().min(1).max(100),
+      previousAdmissionNo: z.string().trim().max(80).optional(),
+      previousResultsSummary: z.string().trim().max(1000).optional(),
+      documentsReceived: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+    })
+    .optional(),
 });
 
 export const createAdmissionSchema = admissionDetailsSchema.superRefine(

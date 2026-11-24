@@ -110,6 +110,18 @@ export function createVisitor({ schoolId, ...body }) {
   );
 }
 
+export function updateVisitor({ schoolId, visitorId, ...body }) {
+  return withFallback(
+    () => devMockVisitorsApi.updateVisitor(visitorId, body),
+    () =>
+      request(`/visitors/${visitorId}`, {
+        method: "PATCH",
+        headers: scopeHeaders(schoolId),
+        body,
+      }),
+  );
+}
+
 export function listVisits(
   {
     schoolId,

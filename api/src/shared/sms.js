@@ -121,3 +121,38 @@ export async function sendStudentPickupSms({
     metadata: { parentName, studentName, pickedUpByName },
   });
 }
+
+export async function sendStudentTransitionSms({
+  to,
+  parentName,
+  studentName,
+  eventType,
+  effectiveDate,
+  referenceNo,
+  summary,
+}) {
+  const labelMap = {
+    GRADUATION: "graduated",
+    TRANSFER_OUT: "completed a transfer out",
+    SUSPENSION: "been placed on suspension",
+    EXPULSION: "been expelled",
+    WITHDRAWAL: "been withdrawn",
+    REINSTATEMENT: "been reinstated",
+    RE_ADMISSION: "been re-admitted",
+  };
+  const phrase = labelMap[eventType] || "had a status update";
+  const parts = [
+    `School SMIS Notice: ${studentName} has ${phrase}`,
+    effectiveDate ? `effective ${effectiveDate}` : null,
+    referenceNo ? `(Ref: ${referenceNo})` : null,
+    summary ? `- ${summary}` : null,
+  ].filter(Boolean);
+
+  return sendSms({
+    to,
+    message: `${parts.join(" ")}. Contact the school office for details.`,
+    category: "STUDENT_TRANSITION",
+    metadata: { parentName, studentName, eventType, referenceNo },
+  });
+}
+

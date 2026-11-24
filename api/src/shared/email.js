@@ -440,3 +440,43 @@ export async function sendStudentPickupNotificationEmail({
         context: { type: 'student_pickup', studentName, pickedUpByName },
     });
 }
+
+export async function sendStudentTransitionNoticeEmail({
+    to,
+    parentName,
+    studentName,
+    eventType,
+    summary,
+    effectiveDate,
+    referenceNo,
+}) {
+    const labelMap = {
+        GRADUATION: 'Graduation confirmation',
+        TRANSFER_OUT: 'Student transfer notice',
+        SUSPENSION: 'Student suspension notice',
+        EXPULSION: 'Student expulsion notice',
+        WITHDRAWAL: 'Student withdrawal notice',
+        REINSTATEMENT: 'Student reinstatement notice',
+        RE_ADMISSION: 'Student re-admission notice',
+    };
+    const title = labelMap[eventType] || 'Student status update';
+    const lines = [
+        `Hello ${parentName || 'Parent / Guardian'},`,
+        '',
+        `This is an official school notice regarding ${studentName}:`,
+        `Event: ${title}`,
+        effectiveDate ? `Effective Date: ${effectiveDate}` : null,
+        referenceNo ? `Reference No: ${referenceNo}` : null,
+        summary ? `Details: ${summary}` : null,
+        '',
+        'Please contact the school administration office if you need any further information.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `${title}: ${studentName}`,
+        text: lines.join('\n'),
+        context: { type: 'student_transition', eventType, studentName },
+    });
+}
+

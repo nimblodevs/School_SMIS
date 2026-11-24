@@ -741,49 +741,52 @@ export class VisitorsService {
       schoolId,
     );
 
-    const [hostRows, studentRows] = await Promise.all([
-      database
-        .select({
-          id: users.id,
-          fullName: users.fullName,
-          email: users.email,
-          role: users.role,
-          branchId: users.branchId,
-        })
-        .from(users)
-        .where(
-          and(
-            eq(users.schoolId, schoolId),
-            eq(users.isActive, true),
-            inArray(users.role, [
-              "ADMIN",
-              "BRANCH_ADMIN",
-              "MANAGER",
-              "TEACHER",
-              "STAFF",
-            ]),
-          ),
-        )
-        .orderBy(asc(users.fullName)),
-      database
-        .select({
-          id: students.id,
-          firstName: students.firstName,
-          middleName: students.middleName,
-          lastName: students.lastName,
-          admissionNo: students.admissionNo,
-          lifecycleStatus: students.lifecycleStatus,
-        })
-        .from(students)
-        .where(
-          and(
-            eq(students.schoolId, schoolId),
-            eq(students.isActive, true),
-            eq(students.lifecycleStatus, "ACTIVE"),
-          ),
-        )
-        .orderBy(asc(students.firstName), asc(students.lastName)),
-    ]);
+    const isParent = normalizeRole(actor?.role) === "PARENT";
+    const [hostRows, studentRows] = isParent
+      ? [[], []]
+      : await Promise.all([
+          database
+            .select({
+              id: users.id,
+              fullName: users.fullName,
+              email: users.email,
+              role: users.role,
+              branchId: users.branchId,
+            })
+            .from(users)
+            .where(
+              and(
+                eq(users.schoolId, schoolId),
+                eq(users.isActive, true),
+                inArray(users.role, [
+                  "ADMIN",
+                  "BRANCH_ADMIN",
+                  "MANAGER",
+                  "TEACHER",
+                  "STAFF",
+                ]),
+              ),
+            )
+            .orderBy(asc(users.fullName)),
+          database
+            .select({
+              id: students.id,
+              firstName: students.firstName,
+              middleName: students.middleName,
+              lastName: students.lastName,
+              admissionNo: students.admissionNo,
+              lifecycleStatus: students.lifecycleStatus,
+            })
+            .from(students)
+            .where(
+              and(
+                eq(students.schoolId, schoolId),
+                eq(students.isActive, true),
+                eq(students.lifecycleStatus, "ACTIVE"),
+              ),
+            )
+            .orderBy(asc(students.firstName), asc(students.lastName)),
+        ]);
 
     return {
       purposes,
@@ -2344,6 +2347,11 @@ export class VisitorsService {
     if (!student.isActive || student.lifecycleStatus !== "ACTIVE") {
       throw new BadRequestError(
         "Only active enrolled students can be released through student pickup",
+      );
+    }
+    if (student.isSuspended || student.lifecycleStatus === "SUSPENDED") {
+      throw new BadRequestError(
+        "Suspended students cannot be released through standard early pickup",
       );
     }
 

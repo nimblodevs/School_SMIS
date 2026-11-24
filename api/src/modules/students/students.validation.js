@@ -41,7 +41,15 @@ export const listStudentsSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   isActive: z.enum(["true", "false", "all"]).optional(),
   lifecycleStatus: z
-    .enum(["ACTIVE", "WITHDRAWN", "GRADUATED", "all"])
+    .enum([
+      "ACTIVE",
+      "SUSPENDED",
+      "GRADUATED",
+      "TRANSFERRED_OUT",
+      "WITHDRAWN",
+      "EXPELLED",
+      "all",
+    ])
     .optional(),
   search: z.string().trim().max(100).optional(),
   streamId: uuid.optional(),

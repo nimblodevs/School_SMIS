@@ -27,6 +27,8 @@ import {
   schools,
   streams,
   students,
+  studentStatusChanges,
+  transfersIn,
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
 import { nextStudentAdmissionNo } from "../../shared/sequences.js";
@@ -366,7 +368,7 @@ export class AdmissionService {
           "The selected academic year is not in this school.",
         );
       const [stream] = await tx
-        .select({ id: streams.id })
+        .select({ id: streams.id, classLevelId: streams.classLevelId })
         .from(streams)
         .where(
           and(
@@ -432,6 +434,23 @@ export class AdmissionService {
         actorId: actor.id,
         toStatus: "SUBMITTED",
       });
+      if (input.transferIn) {
+        await tx.insert(transfersIn).values({
+          id: randomUUID(),
+          schoolId,
+          admissionApplicationId: applicationId,
+          previousSchool: input.transferIn.previousSchool,
+          previousClass: input.transferIn.previousClass,
+          previousAdmissionNo: input.transferIn.previousAdmissionNo || null,
+          previousResultsSummary: input.transferIn.previousResultsSummary || null,
+          documentsReceived: input.transferIn.documentsReceived || [],
+          placementClassLevelId: stream.classLevelId,
+          placementStreamId: stream.id,
+          academicYearId: input.academicYearId,
+          status: "PENDING_APPROVAL",
+          createdBy: actor.id,
+        });
+      }
       return created;
     });
     await recordAudit({
@@ -686,6 +705,47 @@ export class AdmissionService {
         fromStatus: application.status,
         toStatus: "ENROLLED",
       });
+      const [linkedTransferIn] = await tx
+        .select()
+        .from(transfersIn)
+        .where(
+          and(
+            eq(transfersIn.schoolId, schoolId),
+            eq(transfersIn.admissionApplicationId, applicationId),
+          ),
+        )
+        .limit(1);
+      if (linkedTransferIn) {
+        const [change] = await tx
+          .insert(studentStatusChanges)
+          .values({
+            id: randomUUID(),
+            schoolId,
+            studentId: createdStudent.id,
+            type: "TRANSFER_IN",
+            fromStatus: "ACTIVE",
+            toStatus: "ACTIVE",
+            effectiveDate: new Date().toISOString().slice(0, 10),
+            academicYearId: application.academicYearId,
+            reason: `Transfer in from ${linkedTransferIn.previousSchool} (${linkedTransferIn.previousClass})`,
+            referenceNo: linkedTransferIn.previousAdmissionNo || null,
+            approvedBy: actor.id,
+            createdBy: actor.id,
+            metadata: { transferInId: linkedTransferIn.id },
+          })
+          .returning();
+        await tx
+          .update(transfersIn)
+          .set({
+            studentId: createdStudent.id,
+            status: "APPROVED",
+            approvedBy: actor.id,
+            approvedAt: new Date(),
+            statusChangeId: change.id,
+            updatedAt: new Date(),
+          })
+          .where(eq(transfersIn.id, linkedTransferIn.id));
+      }
       return createdStudent;
     });
     await recordAudit({

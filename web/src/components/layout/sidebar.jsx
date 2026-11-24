@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
+  ArrowRightLeft,
   Baby,
   Banknote,
   BarChart3,
@@ -15,6 +16,7 @@ import {
   PanelLeftOpen,
   ReceiptText,
   School,
+  ShieldCheck,
   Sparkles,
   Trophy,
   UserPlus,
@@ -127,6 +129,8 @@ const navigationGroups = [
           { label: "Payments", to: "/fees/payments", icon: WalletCards },
         ],
       },
+      { label: "Visitors", to: "/visitors", icon: ShieldCheck },
+      { label: "Transitions", to: "/transitions", icon: ArrowRightLeft },
       { label: "Audit logs", to: "/audit-logs", icon: FileClock },
     ],
   },
@@ -487,6 +491,30 @@ export function Sidebar({
       "PARENT",
     ].includes(user?.role) ||
     (user?.role === "STAFF" && user?.modulePermissions?.includes("COCURRICULAR"));
+  const canAccessVisitors =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("VISITORS"));
+  const canAccessTransitions =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "BURSAR",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENT_TRANSITIONS"));
   const isSchoolProfile = pathname === "/school/profile";
 
   const handleDesktopNavigate = () => {
@@ -573,6 +601,12 @@ export function Sidebar({
                       onNavigate={onNavigate}
                     />
                   );
+                }
+                if (item.label === "Visitors" && !canAccessVisitors) {
+                  return null;
+                }
+                if (item.label === "Transitions" && !canAccessTransitions) {
+                  return null;
                 }
                 if (item.label === "Audit logs" && !canReadAuditLogs) {
                   return null;

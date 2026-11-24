@@ -23,6 +23,7 @@ import {
   refreshSessions,
   schoolBranches,
   students,
+  studentStatusChanges,
   studentTransportAssignments,
   streams,
   transportDrivers,
@@ -33,6 +34,7 @@ import {
 } from "../../db/schema.js";
 import { recordAudit } from "../../shared/audit.js";
 import { nextStudentAdmissionNo } from "../../shared/sequences.js";
+import { TransitionsService } from "../transitions/transitions.service.js";
 import {
   BadRequestError,
   ConflictError,
@@ -992,7 +994,7 @@ export class StudentService {
   static async details(schoolId, studentId, actor) {
     const database = getDatabase();
     const student = await findStudent(database, schoolId, studentId, actor);
-    const [branch, placements, guardians, application, lifecycleEvents] =
+    const [branch, placements, guardians, application, lifecycleEvents, statusHistory] =
       await Promise.all([
         student.branchId
           ? database
@@ -1108,6 +1110,27 @@ export class StudentService {
             ),
           )
           .orderBy(desc(auditLogs.createdAt)),
+        database
+          .select({
+            id: studentStatusChanges.id,
+            type: studentStatusChanges.type,
+            fromStatus: studentStatusChanges.fromStatus,
+            toStatus: studentStatusChanges.toStatus,
+            effectiveDate: studentStatusChanges.effectiveDate,
+            reason: studentStatusChanges.reason,
+            referenceNo: studentStatusChanges.referenceNo,
+            createdAt: studentStatusChanges.createdAt,
+            actorName: users.fullName,
+          })
+          .from(studentStatusChanges)
+          .leftJoin(users, eq(users.id, studentStatusChanges.createdBy))
+          .where(
+            and(
+              eq(studentStatusChanges.schoolId, schoolId),
+              eq(studentStatusChanges.studentId, studentId),
+            ),
+          )
+          .orderBy(desc(studentStatusChanges.createdAt)),
       ]);
     return {
       ...student,
@@ -1117,6 +1140,7 @@ export class StudentService {
       branchName: branch[0]?.name || null,
       placements,
       lifecycleEvents,
+      statusHistory,
       guardians: guardians.map((guardian) => ({
         ...guardian,
         name: [guardian.firstName, guardian.middleName, guardian.lastName]
@@ -1559,64 +1583,61 @@ export class StudentService {
     auditContext = {},
   ) {
     const database = getDatabase();
-    const existing = await findStudent(database, schoolId, studentId, actor);
-    if (existing.lifecycleStatus !== "ACTIVE") {
-      throw new ConflictError("This student has already left the school");
-    }
-    const enrollmentStatus = status === "GRADUATED" ? "GRADUATED" : "WITHDRAWN";
-    const student = await database.transaction(async (tx) => {
-      const [updated] = await tx
-        .update(students)
-        .set({ lifecycleStatus: status, isActive: false })
+    const today = new Date().toISOString().slice(0, 10);
+    if (status === "GRADUATED") {
+      const [activeEnrollment] = await database
+        .select({ academicYearId: enrollments.academicYearId })
+        .from(enrollments)
         .where(
           and(
-            eq(students.id, studentId),
-            eq(students.schoolId, schoolId),
-            eq(students.lifecycleStatus, "ACTIVE"),
-          ),
-        )
-        .returning();
-      if (!updated) {
-        throw new ConflictError("This student has already left the school");
-      }
-      await tx
-        .update(enrollments)
-        .set({ status: enrollmentStatus })
-        .where(
-          and(
-            eq(enrollments.studentId, studentId),
             eq(enrollments.schoolId, schoolId),
+            eq(enrollments.studentId, studentId),
             eq(enrollments.status, "ACTIVE"),
           ),
+        )
+        .limit(1);
+      const [fallbackYear] = !activeEnrollment
+        ? await database
+            .select({ id: academicYears.id })
+            .from(academicYears)
+            .where(eq(academicYears.schoolId, schoolId))
+            .orderBy(desc(academicYears.isCurrent), desc(academicYears.startDate))
+            .limit(1)
+        : [];
+      const academicYearId =
+        activeEnrollment?.academicYearId || fallbackYear?.id;
+      if (!academicYearId) {
+        throw new ConflictError(
+          "Configure at least one academic year before graduating students",
         );
-      if (existing.userId) {
-        const now = new Date();
-        await tx
-          .update(users)
-          .set({ isActive: false, currentSessionId: null })
-          .where(eq(users.id, existing.userId));
-        await tx
-          .update(refreshSessions)
-          .set({ revokedAt: now, updatedAt: now })
-          .where(
-            and(
-              eq(refreshSessions.userId, existing.userId),
-              isNull(refreshSessions.revokedAt),
-            ),
-          );
       }
-      return updated;
-    });
-    await recordAudit({
-      action: "UPDATE",
-      actorId: actor.id,
+      const res = await TransitionsService.graduateStudent(
+        schoolId,
+        studentId,
+        actor,
+        {
+          academicYearId,
+          ceremonyDate: today,
+          reason,
+          skipClearanceCheck: true,
+        },
+        auditContext,
+      );
+      return res.student;
+    }
+
+    const res = await TransitionsService.withdrawStudent(
       schoolId,
-      entityType: "Student",
-      entityId: studentId,
-      metadata: { lifecycleEvent: status, reason },
-      ...auditContext,
-    });
-    return student;
+      studentId,
+      actor,
+      {
+        effectiveDate: today,
+        reason,
+        createClearance: true,
+      },
+      auditContext,
+    );
+    return res.student;
   }
 
   static async setActive(
@@ -1658,88 +1679,36 @@ export class StudentService {
     { isSuspended, reason },
     auditContext = {},
   ) {
-    const database = getDatabase();
-    const existing = await findStudent(database, schoolId, studentId, actor);
-    if (existing.lifecycleStatus !== "ACTIVE") {
-      throw new ConflictError(
-        "Withdrawn or graduated students cannot be suspended",
+    const startDate = new Date().toISOString().slice(0, 10);
+    if (isSuspended) {
+      const end = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const res = await TransitionsService.suspendStudent(
+        schoolId,
+        studentId,
+        actor,
+        {
+          startDate,
+          endDate: end,
+          reason,
+          autoReinstate: false,
+        },
+        auditContext,
       );
+      return res.student;
     }
-    const now = new Date();
-    const student = await database.transaction(async (tx) => {
-      const [updated] = await tx
-        .update(students)
-        .set(
-          isSuspended
-            ? {
-                isSuspended: true,
-                suspensionReason: reason,
-                suspendedAt: now,
-                suspendedBy: actor.id,
-              }
-            : {
-                isSuspended: false,
-                suspensionReason: null,
-                suspendedAt: null,
-                suspendedBy: null,
-              },
-        )
-        .where(and(eq(students.id, studentId), eq(students.schoolId, schoolId)))
-        .returning();
-      if (!updated) throw new NotFoundError("Student not found");
 
-      if (isSuspended) {
-        const linkedUsers = await tx
-          .select({ id: users.id })
-          .from(parentStudents)
-          .innerJoin(parents, eq(parentStudents.parentId, parents.id))
-          .innerJoin(
-            users,
-            and(eq(users.id, parents.userId), eq(users.role, "PARENT")),
-          )
-          .where(
-            and(
-              eq(parentStudents.studentId, studentId),
-              eq(parents.schoolId, schoolId),
-            ),
-          );
-        const userIds = [
-          existing.userId,
-          ...linkedUsers.map(({ id }) => id),
-        ].filter(Boolean);
-
-        if (userIds.length) {
-          await tx
-            .update(users)
-            .set({ currentSessionId: null })
-            .where(inArray(users.id, userIds));
-          await tx
-            .update(refreshSessions)
-            .set({ revokedAt: now, updatedAt: now })
-            .where(
-              and(
-                inArray(refreshSessions.userId, userIds),
-                isNull(refreshSessions.revokedAt),
-              ),
-            );
-        }
-      }
-
-      return updated;
-    });
-
-    await recordAudit({
-      action: "UPDATE",
-      actorId: actor.id,
+    const res = await TransitionsService.reinstateStudent(
       schoolId,
-      entityType: "Student",
-      entityId: studentId,
-      metadata: {
-        isSuspended,
-        reason: isSuspended ? reason : null,
+      studentId,
+      actor,
+      {
+        reason: reason || "Suspension lifted",
+        effectiveDate: startDate,
       },
-      ...auditContext,
-    });
-    return student;
+      auditContext,
+    );
+    return res.student;
   }
 }

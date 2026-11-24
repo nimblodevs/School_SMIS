@@ -3,16 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../test/renderWithProviders.jsx';
 
+const mockAuthState = {
+  user: {
+    id: 'user-1',
+    role: 'ADMIN',
+    schoolId: 'school-1',
+    modulePermissions: ['STUDENTS', 'FEES', 'LIBRARY'],
+  },
+};
+
 vi.mock('../../../lib/useAuth.js', () => ({
-  useAuth: (selector) =>
-    selector({
-      user: {
-        id: 'user-1',
-        role: 'ADMIN',
-        schoolId: 'school-1',
-        modulePermissions: ['STUDENTS', 'FEES', 'LIBRARY'],
-      },
-    }),
+  useAuth: (selector) => selector(mockAuthState),
 }));
 
 vi.mock('../../../lib/developmentPageAccess.js', () => ({
@@ -23,6 +24,12 @@ import { Sidebar } from '../sidebar.jsx';
 
 describe('Sidebar', () => {
   it('supports desktop collapse toggle and collapsed submenu flyouts', async () => {
+    mockAuthState.user = {
+      id: 'user-1',
+      role: 'ADMIN',
+      schoolId: 'school-1',
+      modulePermissions: ['STUDENTS', 'FEES', 'LIBRARY'],
+    };
     const user = userEvent.setup();
     const onToggleCollapse = vi.fn();
 
@@ -34,6 +41,9 @@ describe('Sidebar', () => {
         onCloseMobile={vi.fn()}
       />,
     );
+
+    const desktopNavExpanded = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(desktopNavExpanded).getByRole('link', { name: 'Visitors' })).toHaveAttribute('href', '/visitors');
 
     const collapseBtn = screen.getByRole('button', { name: /collapse sidebar/i });
     await user.click(collapseBtn);
@@ -69,6 +79,12 @@ describe('Sidebar', () => {
   });
 
   it('controls mobile drawer visibility and closes after link selection', async () => {
+    mockAuthState.user = {
+      id: 'user-1',
+      role: 'ADMIN',
+      schoolId: 'school-1',
+      modulePermissions: ['STUDENTS', 'FEES', 'LIBRARY'],
+    };
     const user = userEvent.setup();
     const onCloseMobile = vi.fn();
 
@@ -102,4 +118,99 @@ describe('Sidebar', () => {
     await user.click(within(mobileDrawer).getByRole('button', { name: /close navigation menu/i }));
     expect(onCloseMobile).toHaveBeenCalledTimes(2);
   });
+
+  it('gates the Visitors sidebar link by role and STAFF modulePermissions', () => {
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['LIBRARY'],
+    };
+    const { rerender } = renderWithProviders(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Visitors' })).not.toBeInTheDocument();
+
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['VISITORS'],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Visitors' })).toHaveAttribute('href', '/visitors');
+
+    mockAuthState.user = {
+      id: 'student-1',
+      role: 'STUDENT',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Visitors' })).not.toBeInTheDocument();
+
+    mockAuthState.user = {
+      id: 'parent-1',
+      role: 'PARENT',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Visitors' })).toHaveAttribute('href', '/visitors');
+  });
+
+  it('gates the Transitions sidebar link by role and STAFF STUDENT_TRANSITIONS permission', () => {
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['LIBRARY'],
+    };
+    const { rerender } = renderWithProviders(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Transitions' })).not.toBeInTheDocument();
+
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['STUDENT_TRANSITIONS'],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Transitions' })).toHaveAttribute('href', '/transitions');
+
+    for (const allowedRole of ['ADMIN', 'TEACHER', 'BURSAR', 'PARENT']) {
+      mockAuthState.user = {
+        id: `${allowedRole.toLowerCase()}-1`,
+        role: allowedRole,
+        schoolId: 'school-1',
+        modulePermissions: [],
+      };
+      rerender(
+        <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+      );
+      expect(screen.getByRole('link', { name: 'Transitions' })).toHaveAttribute('href', '/transitions');
+    }
+
+    mockAuthState.user = {
+      id: 'student-1',
+      role: 'STUDENT',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Transitions' })).not.toBeInTheDocument();
+  });
 });
+

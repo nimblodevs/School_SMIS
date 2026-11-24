@@ -22,6 +22,7 @@ import attendanceModuleRouter from "./modules/attendance/attendance.router.js";
 import libraryModuleRouter from "./modules/library/library.router.js";
 import cocurricularModuleRouter from "./modules/cocurricular/cocurricular.router.js";
 import visitorsModuleRouter from "./modules/visitors/visitors.router.js";
+import transitionsModuleRouter from "./modules/transitions/transitions.router.js";
 import { rlsContextMiddleware } from "./middlewares/rlsContextMiddleware.js";
 import { AppError } from "./shared/errors/AppError.js";
 import { clientIpKey } from "./shared/http/rateLimitKey.js";
@@ -199,6 +200,7 @@ export function createApp(options = {}) {
   app.use("/api/v1/fees", feesModuleRouter);
   app.use("/api/v1", cocurricularModuleRouter);
   app.use("/api/v1", visitorsModuleRouter);
+  app.use("/api/v1", transitionsModuleRouter);
   app.use("/api/v1/students", studentModuleRouter);
   app.use("/api/v1/attendance", attendanceModuleRouter);
   app.use("/api/v1/library", libraryModuleRouter);

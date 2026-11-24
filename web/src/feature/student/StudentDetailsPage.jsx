@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Baby,
   BusFront,
   CalendarDays,
@@ -64,8 +65,11 @@ const enrollmentStatusLabels = {
   ACTIVE: "Current",
   COMPLETED: "Completed",
   TRANSFERRED: "Moved / transferred",
+  TRANSFERRED_OUT: "Transferred out",
   GRADUATED: "Graduated",
   WITHDRAWN: "Withdrawn",
+  EXPELLED: "Expelled",
+  SUSPENDED: "Suspended",
 };
 
 function DetailRow({ label, value }) {
@@ -415,6 +419,13 @@ export function StudentDetailsPage() {
                 Assign transport
               </Link>
             ) : null}
+            <Link
+              to={`/transitions?studentId=${student.id}`}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10 sm:flex-initial"
+            >
+              <ArrowRightLeft aria-hidden="true" className="size-4" />
+              Manage transition
+            </Link>
             <details className="relative">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-semibold text-forest transition hover:bg-mint/30 sm:min-h-10">
                 <Ellipsis aria-hidden="true" className="size-4" />
@@ -515,25 +526,40 @@ export function StudentDetailsPage() {
                     className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       student.lifecycleStatus === "GRADUATED"
                         ? "bg-sky-100 text-sky-800"
-                        : student.lifecycleStatus === "WITHDRAWN"
-                          ? "bg-amber-100 text-amber-900"
-                          : student.isSuspended
-                            ? "bg-error-soft text-error"
-                            : student.isActive
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-200 text-slate-700"
+                        : student.lifecycleStatus === "TRANSFERRED_OUT"
+                          ? "bg-slate-200 text-slate-800"
+                          : student.lifecycleStatus === "WITHDRAWN"
+                            ? "bg-amber-100 text-amber-900"
+                            : student.lifecycleStatus === "EXPELLED"
+                              ? "bg-error-soft text-error"
+                              : student.lifecycleStatus === "SUSPENDED" ||
+                                  student.isSuspended
+                                ? "bg-amber-100 text-amber-900"
+                                : student.isActive
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-slate-200 text-slate-700"
                     }`}
                   >
                     {student.lifecycleStatus === "GRADUATED"
                       ? "Alumni"
-                      : student.lifecycleStatus === "WITHDRAWN"
-                        ? "Withdrawn"
-                        : student.isSuspended
-                          ? "Suspended"
-                          : student.isActive
-                            ? "Active"
-                            : "Inactive"}
+                      : student.lifecycleStatus === "TRANSFERRED_OUT"
+                        ? "Transferred Out"
+                        : student.lifecycleStatus === "WITHDRAWN"
+                          ? "Withdrawn"
+                          : student.lifecycleStatus === "EXPELLED"
+                            ? "Expelled"
+                            : student.lifecycleStatus === "SUSPENDED" ||
+                                student.isSuspended
+                              ? "Suspended"
+                              : student.isActive
+                                ? "Active"
+                                : "Inactive"}
                   </span>
+                  {student.isRepeating ? (
+                    <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                      Repeating
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-1 break-words text-xs text-muted sm:text-sm">
                   {student.admissionNo || "No admission number"}
@@ -702,7 +728,53 @@ export function StudentDetailsPage() {
                 id="activity"
                 className="scroll-mt-24 rounded-3xl border border-line/80 bg-white p-5 shadow-sm"
               >
-                <h2 className="font-semibold text-deep">Lifecycle history</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-semibold text-deep">Lifecycle history</h2>
+                  <Link
+                    to={`/transitions?studentId=${student.id}`}
+                    className="text-xs font-semibold text-forest hover:underline"
+                  >
+                    Manage transitions
+                  </Link>
+                </div>
+                {student.statusHistory?.length ? (
+                  <ol className="mt-3 space-y-2.5">
+                    {student.statusHistory.map((change) => (
+                      <li
+                        key={change.id}
+                        className="rounded-2xl border border-line/70 bg-page/40 px-4 py-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold text-deep">
+                            {{
+                              PROMOTION: "Promoted to next class",
+                              REPETITION: "Repeated class level",
+                              GRADUATION: "Graduated",
+                              TRANSFER_OUT: "Transferred out",
+                              TRANSFER_IN: "Transferred in",
+                              SUSPENSION: "Suspended",
+                              WITHDRAWAL: "Withdrawn",
+                              EXPULSION: "Expelled",
+                              REINSTATEMENT: "Reinstated",
+                              RE_ADMISSION: "Re-admitted",
+                              REVERSAL: "Status reversed",
+                            }[change.type] || change.type}
+                          </p>
+                          <span className="text-muted tabular-nums">
+                            {change.effectiveDate || formatDate(change.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-muted">
+                          {change.fromStatus} → {change.toStatus}
+                          {change.referenceNo ? ` · Ref: ${change.referenceNo}` : ""}
+                        </p>
+                        {change.reason ? (
+                          <p className="mt-1 text-deep/90">Reason: {change.reason}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
                 {student.lifecycleEvents?.length ? (
                   <ol className="mt-3 space-y-3">
                     {student.lifecycleEvents.map((event) => (
@@ -713,11 +785,18 @@ export function StudentDetailsPage() {
                         <p className="font-semibold text-deep">
                           {{
                             PROMOTION: "Promoted to a new academic year",
+                            REPETITION: "Repeated class level",
                             PLACEMENT_ASSIGNED: "Initial class placement",
                             CLASS_TRANSFER: "Moved to another class or stream",
                             BRANCH_TRANSFER: "Transferred between school branches",
                             WITHDRAWN: "Withdrawn from school",
                             GRADUATED: "Graduated",
+                            SUSPENDED: "Suspended",
+                            REINSTATEMENT: "Reinstated",
+                            TRANSFER_OUT: "Transferred out",
+                            EXPULSION: "Expelled",
+                            RE_ADMISSION: "Re-admitted",
+                            REVERSAL: "Status reversed",
                           }[event.eventType] || event.eventType}
                         </p>
                         {event.fromBranchName || event.toBranchName ? (
@@ -754,11 +833,11 @@ export function StudentDetailsPage() {
                       </li>
                     ))}
                   </ol>
-                ) : (
+                ) : !student.statusHistory?.length ? (
                   <p className="mt-3 text-xs text-muted">
                     No promotion, transfer, withdrawal, or graduation history recorded.
                   </p>
-                )}
+                ) : null}
               </div>
 
               <div className="rounded-3xl border border-line/80 bg-white p-5 shadow-sm">

@@ -315,6 +315,20 @@ const ActivityDetailPage = lazyWithRetry(
     })),
   "ActivityDetailPage",
 );
+const VisitorsPage = lazyWithRetry(
+  () =>
+    import("./feature/visitors/VisitorsPage.jsx").then((module) => ({
+      default: module.VisitorsPage,
+    })),
+  "VisitorsPage",
+);
+const TransitionsPage = lazyWithRetry(
+  () =>
+    import("./feature/transitions/TransitionsPage.jsx").then((module) => ({
+      default: module.TransitionsPage,
+    })),
+  "TransitionsPage",
+);
 
 function OnboardingShell() {
   return (
@@ -687,6 +701,50 @@ function CocurricularRoute({ section = "activities", detail = false }) {
   return <CocurricularPage />;
 }
 
+function VisitorsRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessVisitors =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("VISITORS"));
+
+  return canAccessVisitors ? (
+    <VisitorsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function TransitionsRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessTransitions =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "BURSAR",
+      "PARENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STUDENT_TRANSITIONS"));
+
+  return canAccessTransitions ? (
+    <TransitionsPage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -812,6 +870,8 @@ function App() {
               path="/admissions/classes"
               element={<AcademicsRoute section="classes" />}
             />
+            <Route path="/visitors" element={<VisitorsRoute />} />
+            <Route path="/transitions" element={<TransitionsRoute />} />
             <Route path="/audit-logs" element={<AuditLogsRoute />} />
             <Route path="/profile" element={<UserProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />

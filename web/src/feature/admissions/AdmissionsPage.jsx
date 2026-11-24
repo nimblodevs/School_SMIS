@@ -241,6 +241,7 @@ export function AdmissionsPage() {
   const [requestedStreamId, setRequestedStreamId] = useState("");
   const [createdApplicationId, setCreatedApplicationId] = useState("");
   const [guardianSectionOpen, setGuardianSectionOpen] = useState(true);
+  const [isTransferIn, setIsTransferIn] = useState(false);
   const hasShownAcademicWarning = useRef(false);
 
   useEffect(
@@ -666,6 +667,16 @@ export function AdmissionsPage() {
         ? {
             previousSchool: values.previousSchool?.trim() || undefined,
             meanGrade: values.meanGrade?.trim() || undefined,
+            ...(isTransferIn && values.previousSchool?.trim() && values.previousClass?.trim()
+              ? {
+                  transferIn: {
+                    previousSchool: values.previousSchool.trim(),
+                    previousClass: values.previousClass.trim(),
+                    previousAdmissionNo: values.previousAdmissionNo?.trim() || undefined,
+                    previousResultsSummary: values.previousResultsSummary?.trim() || undefined,
+                  },
+                }
+              : {}),
           }
         : {}),
       nationalIdNumber: values.nationalIdNumber?.trim() || undefined,
@@ -849,8 +860,32 @@ export function AdmissionsPage() {
                 </AdmissionSelectField>
                 {showPreviousSchoolDetails ? (
                   <>
-                    <TextField label="Previous school" name="previousSchool" maxLength={200} />
+                    <TextField label="Previous school" name="previousSchool" required={isTransferIn} maxLength={200} />
                     <TextField label="Grade 9 mean grade" name="meanGrade" maxLength={50} />
+                    <div className="sm:col-span-2">
+                      <label className="flex items-center gap-2.5 rounded-xl border border-line bg-page/50 px-3.5 py-2.5 text-xs font-semibold text-deep">
+                        <input
+                          type="checkbox"
+                          checked={isTransferIn}
+                          onChange={(e) => setIsTransferIn(e.target.checked)}
+                          className="size-4 rounded border-line text-forest focus:ring-forest"
+                        />
+                        Record as incoming transfer (Transfer In) for placement approval
+                      </label>
+                    </div>
+                    {isTransferIn ? (
+                      <>
+                        <TextField label="Previous class" name="previousClass" required maxLength={100} />
+                        <TextField label="Previous admission no." name="previousAdmissionNo" maxLength={80} />
+                        <div className="sm:col-span-2">
+                          <TextField
+                            label="Previous school results summary (reference only)"
+                            name="previousResultsSummary"
+                            maxLength={1000}
+                          />
+                        </div>
+                      </>
+                    ) : null}
                   </>
                 ) : null}
                 <TextField label="First name" name="firstName" required />

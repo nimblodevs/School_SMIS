@@ -4,6 +4,8 @@
 @theme {
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "DM Serif Display", Georgia, serif;
+  --font-editorial: "Source Serif 4", Georgia, serif;
+  --font-certificate: "Cormorant Garamond", "DM Serif Display", Georgia, serif;
 
   /* 10% Brand & Purposeful Accent (Light Mode) */
   --color-forest: #146343;
@@ -173,7 +175,9 @@ html[data-theme="light"] .admission-status-danger {
   }
 
   .fees-printable,
-  .fees-printable * {
+  .fees-printable *,
+  .transition-printable,
+  .transition-printable * {
     visibility: visible !important;
   }
 
@@ -190,7 +194,26 @@ html[data-theme="light"] .admission-status-danger {
     color: #141d19 !important;
   }
 
-  .fees-no-print {
+  .transition-printable {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #141d19 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .fees-no-print,
+  .transition-no-print {
     display: none !important;
   }
 }

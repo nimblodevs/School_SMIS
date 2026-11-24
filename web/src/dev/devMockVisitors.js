@@ -231,32 +231,37 @@ export const devMockVisitorsApi = {
   getMetadata() {
     const store = readStore();
     const actor = getActor(store);
+    const isParent = actor?.role === "PARENT";
     return {
       purposes: store.visitPurposes,
-      hosts: store.users
-        .filter(
-          (u) =>
-            u.isActive !== false &&
-            ["ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER", "STAFF"].includes(
-              u.role,
-            ),
-        )
-        .map((u) => ({
-          id: u.id,
-          fullName: u.fullName,
-          email: u.email,
-          role: u.role,
-          branchId: u.branchId,
-        })),
-      students: store.students
-        .filter((s) => s.isActive && s.lifecycleStatus === "ACTIVE")
-        .map((s) => ({
-          id: s.id,
-          fullName: [s.firstName, s.middleName, s.lastName]
-            .filter(Boolean)
-            .join(" "),
-          admissionNo: s.admissionNo,
-        })),
+      hosts: isParent
+        ? []
+        : store.users
+            .filter(
+              (u) =>
+                u.isActive !== false &&
+                ["ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER", "STAFF"].includes(
+                  u.role,
+                ),
+            )
+            .map((u) => ({
+              id: u.id,
+              fullName: u.fullName,
+              email: u.email,
+              role: u.role,
+              branchId: u.branchId,
+            })),
+      students: isParent
+        ? []
+        : store.students
+            .filter((s) => s.isActive && s.lifecycleStatus === "ACTIVE")
+            .map((s) => ({
+              id: s.id,
+              fullName: [s.firstName, s.middleName, s.lastName]
+                .filter(Boolean)
+                .join(" "),
+              admissionNo: s.admissionNo,
+            })),
       settings: {
         noShowWindowMinutes: store.visitorSettings.noShowWindowMinutes,
         retentionDays: store.visitorSettings.retentionDays,
@@ -311,6 +316,35 @@ export const devMockVisitorsApi = {
     const created = resolveOrCreateVisitor(store, body, actor);
     saveStore(store);
     return { visitor: serializeVisitor(created, actor), reused: false };
+  },
+
+  updateVisitor(visitorId, body) {
+    const store = readStore();
+    const actor = assertRoleAllowed(
+      store,
+      isGateOperator,
+      "Only reception or admin staff can update visitor records.",
+    );
+    const visitor = store.visitors.find((v) => v.id === visitorId);
+    if (!visitor) throw new Error("Visitor not found.");
+    if (body.idNumber !== undefined) {
+      const normalized = normalizeId(body.idNumber);
+      const conflict = store.visitors.find(
+        (v) => v.id !== visitorId && normalizeId(v.idNumber) === normalized,
+      );
+      if (conflict) {
+        throw new Error("Another visitor already uses that ID number.");
+      }
+      visitor.idNumber = normalized;
+    }
+    if (body.fullName !== undefined) visitor.fullName = body.fullName.trim();
+    if (body.idType !== undefined) visitor.idType = body.idType;
+    if (body.phone !== undefined) visitor.phone = body.phone.trim();
+    if (body.email !== undefined) visitor.email = body.email || null;
+    if (body.company !== undefined) visitor.company = body.company || null;
+    visitor.updatedAt = new Date().toISOString();
+    saveStore(store);
+    return serializeVisitor(visitor, actor);
   },
 
   listVisits({
