@@ -617,3 +617,89 @@ export async function sendSubstitutionAssignedEmail({
         context: { type: 'timetable_substitution', date, streamLabel, subjectName },
     });
 }
+
+export async function sendStaffLeaveDecisionEmail({
+    to,
+    staffName,
+    leaveTypeName,
+    startDate,
+    endDate,
+    daysRequested,
+    decision,
+    stage,
+    note,
+}) {
+    const label =
+        decision === 'APPROVED'
+            ? stage === 'PENDING_ADMIN'
+                ? 'HOD Recommended (Pending Admin Approval)'
+                : 'Approved'
+            : decision === 'REJECTED'
+              ? 'Rejected'
+              : 'Submitted';
+    const lines = [
+        `Hello ${staffName || 'Colleague'},`,
+        '',
+        `Your ${leaveTypeName || 'leave'} request update: ${label}.`,
+        `Dates: ${startDate} to ${endDate} (${daysRequested} day(s))`,
+        note ? `Reviewer note: ${note}` : null,
+        '',
+        'Log in to School SMIS Staff Self-Service for full leave balance and cover details.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Leave request ${label}: ${leaveTypeName || 'Leave'} (${startDate})`,
+        text: lines.join('\n'),
+        context: { type: 'staff_leave_decision', decision, startDate, endDate },
+    });
+}
+
+export async function sendStaffRoleAssignmentEmail({
+    to,
+    staffName,
+    roleLabel,
+    academicYearName,
+    scopeLabel,
+}) {
+    const lines = [
+        `Hello ${staffName || 'Colleague'},`,
+        '',
+        `You have been assigned a school responsibility for ${academicYearName || 'the academic year'}:`,
+        `Role: ${roleLabel}`,
+        scopeLabel ? `Assignment: ${scopeLabel}` : null,
+        '',
+        'Sign in to School SMIS to review your responsibilities.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Staff role assignment: ${roleLabel}`,
+        text: lines.join('\n'),
+        context: { type: 'staff_role_assignment', roleLabel },
+    });
+}
+
+export async function sendStaffHrAlertEmail({
+    to,
+    recipientName,
+    alertTitle,
+    summary,
+}) {
+    const lines = [
+        `Hello ${recipientName || 'Administrator'},`,
+        '',
+        `HR Compliance Alert: ${alertTitle}`,
+        summary ? `Details: ${summary}` : null,
+        '',
+        'Open the Staff & HR Alerts tab in School SMIS to take action.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `HR Alert: ${alertTitle}`,
+        text: lines.join('\n'),
+        context: { type: 'staff_hr_alert', alertTitle },
+    });
+}
+

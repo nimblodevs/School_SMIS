@@ -24,6 +24,10 @@ import cocurricularModuleRouter from "./modules/cocurricular/cocurricular.router
 import visitorsModuleRouter from "./modules/visitors/visitors.router.js";
 import transitionsModuleRouter from "./modules/transitions/transitions.router.js";
 import timetableModuleRouter from "./modules/timetable/timetable.router.js";
+import staffModuleRouter from "./modules/staff/staff.router.js";
+import financeModuleRouter from "./modules/finance/finance.router.js";
+import procurementModuleRouter from "./modules/procurement/procurement.router.js";
+import storesModuleRouter from "./modules/stores/stores.router.js";
 import { rlsContextMiddleware } from "./middlewares/rlsContextMiddleware.js";
 import { AppError } from "./shared/errors/AppError.js";
 import { clientIpKey } from "./shared/http/rateLimitKey.js";
@@ -205,6 +209,10 @@ export function createApp(options = {}) {
   app.use("/api/v1/students", studentModuleRouter);
   app.use("/api/v1", attendanceModuleRouter);
   app.use("/api/v1", timetableModuleRouter);
+  app.use("/api/v1", staffModuleRouter);
+  app.use("/api/v1", financeModuleRouter);
+  app.use("/api/v1", procurementModuleRouter);
+  app.use("/api/v1", storesModuleRouter);
   app.use("/api/v1/library", libraryModuleRouter);
 
   app.use("/api", (request, response) => {

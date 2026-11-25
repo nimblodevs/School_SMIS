@@ -106,8 +106,22 @@ vi.mock("../../../lib/visitorsApi.js", () => ({
         status: "EXPECTED",
         expectedAt: "2026-11-24T11:00:00.000Z",
       },
+      {
+        id: "visit-3",
+        visitorId: "vis-3",
+        visitorName: "Kiprop Bett",
+        visitorPhone: "+254700445566",
+        visitorIdNumberMasked: "****5566",
+        purposeId: "purp-1",
+        purposeLabel: "Meeting",
+        hostName: "Grace Wanjiku",
+        badgeNumber: null,
+        status: "DENIED",
+        denialReason: "Unconfirmed appointment",
+        createdAt: "2026-11-24T07:45:00.000Z",
+      },
     ],
-    pagination: { page: 1, pageSize: 40, total: 2 },
+    pagination: { page: 1, pageSize: 40, total: 3 },
   })),
   searchVisitors: vi.fn(async () => ({
     visitors: [
@@ -163,7 +177,23 @@ vi.mock("../../../lib/visitorsApi.js", () => ({
       },
     ],
   })),
-  listBlacklist: vi.fn(async () => ({ entries: [] })),
+  listBlacklist: vi.fn(async () => ({
+    entries: [
+      {
+        id: "bl-1",
+        visitorId: "vis-9",
+        visitorName: "Dennis Kariuki",
+        visitorPhone: "+254711998811",
+        visitorIdNumber: "28114455",
+        visitorIdNumberMasked: "****4455",
+        idNumberMasked: false,
+        reason: "Attempted unauthorized entry",
+        addedByName: "Admin User",
+        addedAt: "2026-11-20T09:00:00.000Z",
+        removedAt: null,
+      },
+    ],
+  })),
   listVisitPurposes: vi.fn(async () => ({ purposes: [] })),
   getVisitorSettings: vi.fn(async () => ({
     badgePrefix: "VIS",
@@ -220,6 +250,7 @@ describe("VisitorsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText("Samuel Njoroge").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Miriam Chebet").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Unconfirmed appointment/i).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /walk-in check-in/i }));
     const dialog = await screen.findByRole("dialog");
@@ -309,5 +340,17 @@ describe("VisitorsPage", () => {
         }),
       );
     });
+  });
+
+  it("renders watchlist entries with visitor ID, reason, and addedByName", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<VisitorsPage />);
+
+    await screen.findByRole("heading", { name: /visitor & gate management/i });
+    await user.click(screen.getByRole("button", { name: /watchlist/i }));
+
+    expect(await screen.findByText("Dennis Kariuki")).toBeInTheDocument();
+    expect(screen.getByText(/28114455/)).toBeInTheDocument();
+    expect(screen.getByText(/Flagged by Admin User/)).toBeInTheDocument();
   });
 });

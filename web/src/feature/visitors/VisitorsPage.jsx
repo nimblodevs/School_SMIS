@@ -111,7 +111,9 @@ function ParentVisitorPortal({ schoolId }) {
     enabled: Boolean(schoolId),
   });
 
-  const children = childrenQuery.data?.children || [];
+  const children = Array.isArray(childrenQuery.data)
+    ? childrenQuery.data
+    : childrenQuery.data?.children || [];
   const activeChildId =
     children.find((c) => c.id === selectedChildId)?.id ||
     children[0]?.id ||
@@ -821,7 +823,9 @@ function StaffVisitorWorkspace({
     );
   }
 
-  const onSiteVisits = onSiteQuery.data?.visits || [];
+  const onSiteVisits = Array.isArray(onSiteQuery.data)
+    ? onSiteQuery.data
+    : onSiteQuery.data?.visits || [];
   const summary = onSiteQuery.data?.summary || {
     onSiteCount: onSiteVisits.length,
     flaggedUnclosedCount: onSiteVisits.filter((v) => v.flaggedUnclosedAt).length,
@@ -833,9 +837,13 @@ function StaffVisitorWorkspace({
   const pickupsList = pickupsQuery.data?.pickups || [];
   const guardiansList = guardiansQuery.data?.guardians || [];
   const linkedParentsList = guardiansQuery.data?.linkedParents || [];
-  const blacklistEntries = blacklistQuery.data?.entries || [];
+  const blacklistEntries = Array.isArray(blacklistQuery.data)
+    ? blacklistQuery.data
+    : blacklistQuery.data?.entries || [];
   const reportsData = reportsQuery.data;
-  const managedPurposes = purposesManageQuery.data?.purposes || purposes;
+  const managedPurposes = Array.isArray(purposesManageQuery.data)
+    ? purposesManageQuery.data
+    : purposesManageQuery.data?.purposes || purposes;
 
   const tabs = [
     { id: "gate", label: "Gate desk & visits" },
@@ -1187,10 +1195,10 @@ function StaffVisitorWorkspace({
                         </div>
                       </div>
 
-                      {visit.notes || visit.deniedReason ? (
+                      {visit.notes || visit.denialReason || visit.deniedReason ? (
                         <p className="text-xs text-muted">
-                          {visit.deniedReason
-                            ? `Denied: ${visit.deniedReason}`
+                          {visit.denialReason || visit.deniedReason
+                            ? `Denied: ${visit.denialReason || visit.deniedReason}`
                             : visit.notes}
                         </p>
                       ) : null}
@@ -1335,9 +1343,9 @@ function StaffVisitorWorkspace({
                                 : VISIT_STATUS_LABELS[visit.status] ||
                                   visit.status}
                             </span>
-                            {visit.deniedReason ? (
+                            {visit.denialReason || visit.deniedReason ? (
                               <p className="mt-0.5 max-w-[14rem] truncate text-xs text-muted">
-                                {visit.deniedReason}
+                                {visit.denialReason || visit.deniedReason}
                               </p>
                             ) : null}
                           </td>
@@ -1892,6 +1900,15 @@ function StaffVisitorWorkspace({
             <div className="divide-y divide-line-soft rounded-2xl border border-line bg-surface">
               {blacklistEntries.map((entry) => {
                 const isActiveEntry = entry.isActive !== false && !entry.removedAt;
+                const displayId =
+                  entry.visitorIdNumber ||
+                  entry.visitorIdNumberMasked ||
+                  (entry.idNumberMasked
+                    ? entry.maskedIdNumber
+                    : entry.idNumber) ||
+                  "—";
+                const flaggedBy = entry.addedByName || entry.flaggedByName;
+                const flaggedAt = entry.addedAt || entry.createdAt;
                 return (
                   <article
                     key={entry.id}
@@ -1913,14 +1930,10 @@ function StaffVisitorWorkspace({
                       </div>
                       <p className="mt-1 text-xs text-deep">{entry.reason}</p>
                       <p className="mt-1 text-xs text-muted tabular-nums">
-                        ID: {entry.idNumberMasked ? entry.maskedIdNumber : entry.idNumber || "—"}
+                        ID: {displayId}
                         {entry.visitorPhone ? ` · ${entry.visitorPhone}` : ""}
-                        {entry.flaggedByName
-                          ? ` · Flagged by ${entry.flaggedByName}`
-                          : ""}
-                        {entry.createdAt
-                          ? ` · ${formatVisitDate(entry.createdAt)}`
-                          : ""}
+                        {flaggedBy ? ` · Flagged by ${flaggedBy}` : ""}
+                        {flaggedAt ? ` · ${formatVisitDate(flaggedAt)}` : ""}
                       </p>
                     </div>
                     {isAdminOrManager && isActiveEntry ? (

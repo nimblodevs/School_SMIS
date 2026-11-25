@@ -119,7 +119,10 @@ export const authenticate = async (req, _res, next) => {
     }
 
     const moduleRows = await db
-      .select({ module: staffModuleAccess.module })
+      .select({
+        module: staffModuleAccess.module,
+        canViewStatutory: staffModuleAccess.canViewStatutory,
+      })
       .from(staffModuleAccess)
       .where(eq(staffModuleAccess.userId, user.id));
     const normalizedRole =
@@ -141,12 +144,14 @@ export const authenticate = async (req, _res, next) => {
       isActive: user.isActive,
       createdAt: user.createdAt,
       modulePermissions: moduleRows.map(({ module }) => module),
+      canViewStatutoryStaff: moduleRows.some(
+        (row) => row.module === "STAFF_MANAGEMENT" && Boolean(row.canViewStatutory),
+      ),
       mustChangePassword: user.mustChangePassword,
       sessionId: decoded.sessionId,
       isImpersonated,
       actorId: decoded.actorId ?? null,
       targetUserId: decoded.targetUserId ?? null,
-      actorSessionId: decoded.actorSessionId ?? null,
       actorSessionId: decoded.actorSessionId ?? null,
     };
 

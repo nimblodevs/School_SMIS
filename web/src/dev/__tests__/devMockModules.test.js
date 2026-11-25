@@ -95,6 +95,33 @@ import {
   publishTimetableVersion,
   swapTimetableEntries,
 } from "../../lib/timetableApi.js";
+import {
+  createPickup,
+  denyVisit,
+  getVisitorReports,
+  getVisitorsMetadata,
+  listBlacklist,
+  listOnSiteVisits,
+  listVisitPurposes,
+  listVisitorParentChildren,
+  preRegisterVisit,
+  walkInCheckIn,
+} from "../../lib/visitorsApi.js";
+import {
+  approveLeaveRequest,
+  approveStaffStatutory,
+  changeStaffStatus,
+  createLeaveRequest,
+  createStaff,
+  createStaffRoleAssignment,
+  getStaffAlerts,
+  getStaffMetadata,
+  getStaffProfile,
+  getStaffReports,
+  getStaffStatutory,
+  listStaff,
+  rollForwardStaffRoles,
+} from "../../lib/staffApi.js";
 import { devMockAttendanceV2Api } from "../devMockData.js";
 
 describe("Development mock data layer across all SMIS modules", () => {
@@ -630,5 +657,183 @@ describe("Development mock data layer across all SMIS modules", () => {
     const htmlExport = await exportTimetableFile(cloned.id, { format: "html" });
     expect(htmlExport.content).toContain("<!doctype html>");
   });
+
+  it("supports visitor gate check-ins, watchlist blocking, purposes, parent children, pickups, and reports", async () => {
+    const meta = await getVisitorsMetadata();
+    expect(meta.purposes.length).toBeGreaterThanOrEqual(5);
+
+    const onSite = await listOnSiteVisits();
+    expect(Array.isArray(onSite.visits)).toBe(true);
+    expect(onSite.summary.onSiteCount).toBe(onSite.visits.length);
+    expect(typeof onSite.summary.expectedTodayCount).toBe("number");
+    expect(typeof onSite.summary.checkedOutTodayCount).toBe("number");
+
+    const purposesRes = await listVisitPurposes();
+    expect(Array.isArray(purposesRes.purposes)).toBe(true);
+    expect(purposesRes.purposes.length).toBeGreaterThanOrEqual(5);
+
+    const blacklistRes = await listBlacklist();
+    expect(Array.isArray(blacklistRes.entries)).toBe(true);
+    expect(blacklistRes.entries.length).toBeGreaterThanOrEqual(1);
+    expect(blacklistRes.entries[0].visitorIdNumberMasked).toBeTruthy();
+
+    const childrenRes = await listVisitorParentChildren();
+    expect(Array.isArray(childrenRes.children)).toBe(true);
+    expect(childrenRes.children.length).toBeGreaterThanOrEqual(1);
+
+    // Watchlisted visitor (dev-vis-4) is blocked on walk-in check-in
+    await expect(
+      walkInCheckIn({
+        visitorId: "dev-vis-4",
+        purposeId: purposesRes.purposes[0].id,
+      }),
+    ).rejects.toThrow(/watchlist/i);
+
+    // Pre-register and deny stores denialReason
+    const expectedVisit = await preRegisterVisit({
+      fullName: "Nadia Wambui",
+      idType: "NATIONAL_ID",
+      idNumber: "38889911",
+      phone: "+254712889900",
+      purposeId: purposesRes.purposes[0].id,
+      expectedAt: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    const denied = await denyVisit({
+      visitId: expectedVisit.id,
+      reason: "Host unavailable",
+    });
+    expect(denied.status).toBe("DENIED");
+    expect(denied.denialReason).toBe("Host unavailable");
+
+    // Student early pickup creates LEFT_EARLY record when attendance session exists
+    const today = new Date().toISOString().slice(0, 10);
+    await openAttendanceSession({
+      streamId: "dev-stream-8n",
+      date: today,
+      type: "DAILY",
+      allowNonInstructionalOverride: true,
+    });
+    const pickup = await createPickup({
+      studentId: "dev-stu-1",
+      reason: "APPOINTMENT",
+      verifiedAgainst: "AUTHORIZED_GUARDIAN",
+      authorizedGuardianId: "dev-ag-1",
+      markAttendanceLeftEarly: true,
+    });
+    expect(pickup.studentId).toBe("dev-stu-1");
+
+    const reports = await getVisitorReports();
+    expect(reports.summary.totalVisits).toBeGreaterThanOrEqual(1);
+    expect(reports.summary.pickupCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it("supports Teachers & Staff HR directory, duplicate guards, unique class teachers, leave sync, statutory masking & two-person approval, and alerts/reports", async () => {
+    const meta = await getStaffMetadata();
+    expect(meta.departments.length).toBeGreaterThanOrEqual(5);
+    expect(meta.leaveTypes.length).toBeGreaterThanOrEqual(6);
+
+    const directory = await listStaff({ category: "TEACHING" });
+    expect(directory.staff.length).toBeGreaterThanOrEqual(3);
+
+    // Duplicate National ID prevention
+    await expect(
+      createStaff({
+        firstName: "Duplicate",
+        lastName: "Tester",
+        nationalId: "26490123",
+        category: "TEACHING",
+      }),
+    ).rejects.toThrow(/national id/i);
+
+    const created = await createStaff({
+      firstName: "Amina",
+      lastName: "Hassan",
+      nationalId: "39911223",
+      category: "TEACHING",
+      email: "amina.hassan@acaciagrove.ac.ke",
+      employment: {
+        employerType: "BOM",
+        tscNumber: "TSC-998811",
+        jobTitle: "History Teacher",
+        departmentId: "dev-dept-lang",
+        contractType: "FIXED_TERM",
+      },
+      createLoginAccount: true,
+      accountRole: "TEACHER",
+    });
+    expect(created.profile.fullName).toBe("Amina Hassan");
+    expect(created.account?.role).toBe("TEACHER");
+
+    // Unique active Class Teacher per stream + academic year
+    await expect(
+      createStaffRoleAssignment({
+        staffId: created.profile.id,
+        academicYearId: "dev-ay-2026",
+        role: "CLASS_TEACHER",
+        classLevelId: "dev-cls-g8",
+        streamId: "dev-stream-8n",
+      }),
+    ).rejects.toThrow(/already has an active class teacher/i);
+
+    const rolled = await rollForwardStaffRoles({
+      fromAcademicYearId: "dev-ay-2026",
+      toAcademicYearId: "dev-ay-2027",
+    });
+    expect(rolled.createdCount).toBeGreaterThanOrEqual(4);
+
+    // Leave overlap check & approval syncs Attendance v2
+    const futureStart = new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10);
+    const futureEnd = new Date(Date.now() + 26 * 86_400_000).toISOString().slice(0, 10);
+    const leaveRes = await createLeaveRequest({
+      staffId: "dev-sp-tch-1",
+      leaveTypeId: "dev-lt-annual",
+      startDate: futureStart,
+      endDate: futureEnd,
+      reason: "Annual conference attendance",
+    });
+    await expect(
+      createLeaveRequest({
+        staffId: "dev-sp-tch-1",
+        leaveTypeId: "dev-lt-annual",
+        startDate: futureStart,
+        endDate: futureEnd,
+        reason: "Overlapping dates",
+      }),
+    ).rejects.toThrow(/overlap/i);
+
+    const approvedLeave = await approveLeaveRequest({ requestId: leaveRes.leaveRequest.id });
+    expect(approvedLeave.leaveRequest.status).toBe("APPROVED");
+
+    // Statutory masking vs reveal & two-person bank approval guard
+    const maskedStat = await getStaffStatutory({ staffId: "dev-sp-tch-1", reveal: false });
+    expect(maskedStat.statutory.kraPin).toBeNull();
+    expect(maskedStat.statutory.kraPinMasked).toContain("834K");
+
+    const revealedStat = await getStaffStatutory({ staffId: "dev-sp-tch-1", reveal: true });
+    expect(revealedStat.statutory.kraPin).toBe("A006192834K");
+
+    // Two-person approval cannot be self-approved by requester (dev-user-admin-001)
+    await expect(
+      approveStaffStatutory({ staffId: "dev-sp-stf-1", decision: "APPROVE" }),
+    ).rejects.toThrow(/different administrator/i);
+
+    // Terminal status deactivates login account
+    await changeStaffStatus({
+      staffId: created.profile.id,
+      toStatus: "RESIGNED",
+      effectiveDate: new Date().toISOString().slice(0, 10),
+      reason: "Relocated upcountry",
+    });
+    const exitedDetail = await getStaffProfile({ staffId: created.profile.id });
+    expect(exitedDetail.profile.status).toBe("RESIGNED");
+    expect(exitedDetail.account?.isActive).toBe(false);
+
+    // Alerts and teaching load reports
+    const alerts = await getStaffAlerts();
+    expect(alerts.summary.contractsExpiring).toBeGreaterThanOrEqual(1);
+    const staffReport = await getStaffReports();
+    expect(staffReport.teachingLoads.some((t) => t.totalLessonsPerWeek > 0)).toBe(true);
+  });
 });
+
 

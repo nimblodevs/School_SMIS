@@ -24,6 +24,7 @@ export { devMockCocurricularApi } from "./devMockCocurricular.js";
 export { devMockVisitorsApi } from "./devMockVisitors.js";
 export { devMockTransitionsApi } from "./devMockTransitions.js";
 export { devMockTimetableApi } from "./devMockTimetable.js";
+export { devMockStaffApi } from "./devMockStaff.js";
 
 import { devMockAdmissionsApi } from "./devMockAcademicsAndAdmissions.js";
 import { devMockFeesApi } from "./devMockFees.js";

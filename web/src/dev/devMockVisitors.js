@@ -439,14 +439,40 @@ export const devMockVisitorsApi = {
     syncLifecycle(store);
     saveStore(store);
 
-    return store.visits
-      .filter(
-        (v) =>
-          v.status === "CHECKED_IN" &&
-          (actor?.role !== "TEACHER" || v.hostStaffId === actor.id),
-      )
+    const isTeacher = actor?.role === "TEACHER";
+    const scopedVisits = store.visits.filter(
+      (v) => !isTeacher || v.hostStaffId === actor.id,
+    );
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    const visits = scopedVisits
+      .filter((v) => v.status === "CHECKED_IN")
       .sort((a, b) => String(b.checkInAt).localeCompare(String(a.checkInAt)))
       .map((v) => decorateVisit(store, v, actor));
+
+    const expectedTodayCount = scopedVisits.filter(
+      (v) =>
+        v.status === "EXPECTED" &&
+        String(v.expectedAt || v.createdAt || "").slice(0, 10) === todayKey,
+    ).length;
+
+    const checkedOutTodayCount = scopedVisits.filter(
+      (v) =>
+        v.status === "CHECKED_OUT" &&
+        String(v.checkOutAt || v.updatedAt || "").slice(0, 10) === todayKey,
+    ).length;
+
+    return {
+      visits,
+      summary: {
+        onSiteCount: visits.length,
+        flaggedUnclosedCount: visits.filter((v) =>
+          Boolean(v.flaggedUnclosedAt),
+        ).length,
+        expectedTodayCount,
+        checkedOutTodayCount,
+      },
+    };
   },
 
   preRegisterVisit(body) {
@@ -696,7 +722,7 @@ export const devMockVisitorsApi = {
   },
 
   listPurposes() {
-    return readStore().visitPurposes;
+    return { purposes: readStore().visitPurposes };
   },
 
   createPurpose(body) {
@@ -757,24 +783,26 @@ export const devMockVisitorsApi = {
   listBlacklist({ includeRemoved = false } = {}) {
     const store = readStore();
     const actor = assertRoleAllowed(store, isGateOperator);
-    return store.visitorBlacklist
-      .filter((entry) => includeRemoved || !entry.removedAt)
-      .map((entry) => {
-        const visitor = store.visitors.find((v) => v.id === entry.visitorId);
-        const addedBy = store.users.find((u) => u.id === entry.addedBy);
-        const idView = formatIdForActor(visitor?.idNumber, actor);
-        return {
-          ...entry,
-          visitorName: visitor?.fullName || "Visitor",
-          visitorPhone: visitor?.phone || null,
-          visitorCompany: visitor?.company || null,
-          visitorIdType: visitor?.idType || "NATIONAL_ID",
-          visitorIdNumber: idView.idNumber,
-          visitorIdNumberMasked: idView.maskedIdNumber,
-          idNumberMasked: idView.idNumberMasked,
-          addedByName: addedBy?.fullName || null,
-        };
-      });
+    return {
+      entries: store.visitorBlacklist
+        .filter((entry) => includeRemoved || !entry.removedAt)
+        .map((entry) => {
+          const visitor = store.visitors.find((v) => v.id === entry.visitorId);
+          const addedBy = store.users.find((u) => u.id === entry.addedBy);
+          const idView = formatIdForActor(visitor?.idNumber, actor);
+          return {
+            ...entry,
+            visitorName: visitor?.fullName || "Visitor",
+            visitorPhone: visitor?.phone || null,
+            visitorCompany: visitor?.company || null,
+            visitorIdType: visitor?.idType || "NATIONAL_ID",
+            visitorIdNumber: idView.idNumber,
+            visitorIdNumberMasked: idView.maskedIdNumber,
+            idNumberMasked: idView.idNumberMasked,
+            addedByName: addedBy?.fullName || null,
+          };
+        }),
+    };
   },
 
   addToBlacklist(body) {
@@ -975,25 +1003,29 @@ export const devMockVisitorsApi = {
     if (actor.role === "PARENT") {
       const parent = store.parents.find((p) => p.userId === actor.id);
       const ids = new Set(parent?.studentIds || []);
-      return store.students
-        .filter((s) => ids.has(s.id))
-        .map((s) => ({
-          id: s.id,
-          fullName: [s.firstName, s.middleName, s.lastName]
-            .filter(Boolean)
-            .join(" "),
-          admissionNo: s.admissionNo,
-          lifecycleStatus: s.lifecycleStatus,
-        }));
+      return {
+        children: store.students
+          .filter((s) => ids.has(s.id))
+          .map((s) => ({
+            id: s.id,
+            fullName: [s.firstName, s.middleName, s.lastName]
+              .filter(Boolean)
+              .join(" "),
+            admissionNo: s.admissionNo,
+            lifecycleStatus: s.lifecycleStatus,
+          })),
+      };
     }
-    return store.students.map((s) => ({
-      id: s.id,
-      fullName: [s.firstName, s.middleName, s.lastName]
-        .filter(Boolean)
-        .join(" "),
-      admissionNo: s.admissionNo,
-      lifecycleStatus: s.lifecycleStatus,
-    }));
+    return {
+      children: store.students.map((s) => ({
+        id: s.id,
+        fullName: [s.firstName, s.middleName, s.lastName]
+          .filter(Boolean)
+          .join(" "),
+        admissionNo: s.admissionNo,
+        lifecycleStatus: s.lifecycleStatus,
+      })),
+    };
   },
 
   listPickups({ studentId, date, page = 1, pageSize = 30 } = {}) {

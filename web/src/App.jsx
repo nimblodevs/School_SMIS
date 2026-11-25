@@ -357,6 +357,20 @@ const TimetablePage = lazyWithRetry(
     })),
   "TimetablePage",
 );
+const StaffPage = lazyWithRetry(
+  () =>
+    import("./feature/staff/StaffPage.jsx").then((module) => ({
+      default: module.StaffPage,
+    })),
+  "StaffPage",
+);
+const StaffProfilePage = lazyWithRetry(
+  () =>
+    import("./feature/staff/StaffProfilePage.jsx").then((module) => ({
+      default: module.StaffProfilePage,
+    })),
+  "StaffProfilePage",
+);
 
 function OnboardingShell() {
   return (
@@ -817,6 +831,42 @@ function TimetableRoute() {
   );
 }
 
+function StaffRoute({ view = "hub", detail = false }) {
+  const user = useAuth((state) => state.user);
+  const hasDevAccess = canAccessAllPagesInDevelopment(user);
+  const isPortalRole =
+    !hasDevAccess && ["STUDENT", "PARENT"].includes(user?.role);
+
+  const canAccessStaff =
+    hasDevAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "BURSAR",
+      "TEACHER",
+      "STAFF",
+      "PARENT",
+      "STUDENT",
+    ].includes(user?.role);
+
+  if (!canAccessStaff) {
+    return <Navigate to="/overview" replace />;
+  }
+  if (detail) {
+    return isPortalRole ? (
+      <Navigate to="/staff/directory" replace />
+    ) : (
+      <StaffProfilePage />
+    );
+  }
+  if (view === "me" && isPortalRole) {
+    return <Navigate to="/staff/directory" replace />;
+  }
+  return <StaffPage view={view} />;
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -948,6 +998,13 @@ function App() {
             <Route path="/transitions" element={<TransitionsRoute />} />
             <Route path="/attendance" element={<AttendanceRoute />} />
             <Route path="/timetable" element={<TimetableRoute />} />
+            <Route path="/staff" element={<StaffRoute view="hub" />} />
+            <Route path="/staff/me" element={<StaffRoute view="me" />} />
+            <Route
+              path="/staff/directory"
+              element={<StaffRoute view="directory" />}
+            />
+            <Route path="/staff/:staffId" element={<StaffRoute detail />} />
             <Route path="/audit-logs" element={<AuditLogsRoute />} />
             <Route path="/profile" element={<UserProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />

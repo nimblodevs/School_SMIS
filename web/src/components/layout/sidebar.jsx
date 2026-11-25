@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  Briefcase,
   BusFront,
   CalendarCheck2,
   CalendarDays,
@@ -147,6 +148,9 @@ const navigationGroups = [
           { label: "Payments", to: "/fees/payments", icon: WalletCards },
         ],
       },
+      { label: "Staff & HR", to: "/staff", icon: Briefcase },
+      { label: "My staff profile", to: "/staff/me", icon: Briefcase },
+      { label: "Staff directory", to: "/staff/directory", icon: Briefcase },
       { label: "Visitors", to: "/visitors", icon: ShieldCheck },
       { label: "Transitions", to: "/transitions", icon: ArrowRightLeft },
       { label: "Audit logs", to: "/audit-logs", icon: FileClock },
@@ -557,6 +561,23 @@ export function Sidebar({
       "STUDENT",
     ].includes(user?.role) ||
     (user?.role === "STAFF" && user?.modulePermissions?.includes("TIMETABLE"));
+  const canAccessStaffHr =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "BURSAR",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" &&
+      user?.modulePermissions?.includes("STAFF_MANAGEMENT"));
+  const canAccessStaffSelfService =
+    !canAccessStaffHr && ["TEACHER", "STAFF"].includes(user?.role);
+  const canAccessStaffDirectory =
+    !canAccessStaffHr &&
+    !canAccessStaffSelfService &&
+    ["STUDENT", "PARENT"].includes(user?.role);
   const isSchoolProfile = pathname === "/school/profile";
 
   const handleDesktopNavigate = () => {
@@ -649,6 +670,21 @@ export function Sidebar({
                       onNavigate={onNavigate}
                     />
                   );
+                }
+                if (item.label === "Staff & HR" && !canAccessStaffHr) {
+                  return null;
+                }
+                if (
+                  item.label === "My staff profile" &&
+                  !canAccessStaffSelfService
+                ) {
+                  return null;
+                }
+                if (
+                  item.label === "Staff directory" &&
+                  !canAccessStaffDirectory
+                ) {
+                  return null;
                 }
                 if (item.label === "Visitors" && !canAccessVisitors) {
                   return null;

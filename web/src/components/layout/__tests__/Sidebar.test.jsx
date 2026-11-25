@@ -308,6 +308,56 @@ describe('Sidebar', () => {
     );
     expect(screen.queryByRole('link', { name: 'Timetable' })).not.toBeInTheDocument();
   });
+
+  it('gates Staff & HR, self-service, and directory sidebar links by role and STAFF_MANAGEMENT permission', () => {
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['LIBRARY'],
+    };
+    const { rerender } = renderWithProviders(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Staff & HR' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My staff profile' })).toHaveAttribute('href', '/staff/me');
+
+    mockAuthState.user = {
+      id: 'staff-hr-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['STAFF_MANAGEMENT'],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Staff & HR' })).toHaveAttribute('href', '/staff');
+
+    for (const allowedRole of ['ADMIN', 'MANAGER', 'BRANCH_ADMIN', 'BURSAR']) {
+      mockAuthState.user = {
+        id: `${allowedRole.toLowerCase()}-1`,
+        role: allowedRole,
+        schoolId: 'school-1',
+        modulePermissions: [],
+      };
+      rerender(
+        <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+      );
+      expect(screen.getByRole('link', { name: 'Staff & HR' })).toHaveAttribute('href', '/staff');
+    }
+
+    mockAuthState.user = {
+      id: 'parent-1',
+      role: 'PARENT',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Staff & HR' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Staff directory' })).toHaveAttribute('href', '/staff/directory');
+  });
 });
 
 

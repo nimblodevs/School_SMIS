@@ -47,6 +47,9 @@ export const staffModuleEnum = pgEnum("StaffModule", [
   "EXAMS",
   "CBC",
   "FEES",
+  "FINANCE",
+  "PROCUREMENT",
+  "STORES",
   "REPORTS",
   "LIBRARY",
   "COCURRICULAR",
@@ -79,6 +82,20 @@ export const auditActionEnum = pgEnum("AuditAction", [
   "LEAVE_DECISION",
   "CONTRACT_CHANGE",
   "ACCOUNT_CHANGE",
+  "JOURNAL_POSTED",
+  "JOURNAL_REVERSED",
+  "PERIOD_LOCKED",
+  "BUDGET_APPROVED",
+  "EXPENSE_DECISION",
+  "SUPPLIER_BANK_CHANGE",
+  "REQUISITION_DECISION",
+  "PO_APPROVED",
+  "GOODS_RECEIVED",
+  "SUPPLIER_INVOICE_POSTED",
+  "SUPPLIER_PAYMENT_RELEASED",
+  "STOCK_MOVEMENT",
+  "STOCKTAKE_POSTED",
+  "ASSET_CHANGE",
 ]);
 export const bloodGroupEnum = pgEnum("BloodGroup", [
   "A_POSITIVE",
@@ -7256,3 +7273,1703 @@ export const staffStatusChanges = pgTable(
     ),
   ],
 );
+
+// --- Finance Back-Office, General Ledger, Procurement & Stores v1 ---
+
+export const fiscalYearStatusEnum = pgEnum("FiscalYearStatus", [
+  "OPEN",
+  "CLOSED",
+]);
+export const fiscalPeriodStatusEnum = pgEnum("FiscalPeriodStatus", [
+  "OPEN",
+  "LOCKED",
+]);
+export const accountTypeEnum = pgEnum("AccountType", [
+  "ASSET",
+  "LIABILITY",
+  "EQUITY",
+  "INCOME",
+  "EXPENSE",
+]);
+export const journalSourceTypeEnum = pgEnum("JournalSourceType", [
+  "MANUAL",
+  "FEE_INVOICE",
+  "FEE_PAYMENT",
+  "EXPENSE",
+  "PETTY_CASH",
+  "GOODS_RECEIPT",
+  "SUPPLIER_INVOICE",
+  "SUPPLIER_PAYMENT",
+  "STOCK_ISSUE",
+  "STOCK_SALE",
+  "STOCKTAKE",
+  "WRITE_OFF",
+  "ADJUSTMENT",
+]);
+export const journalStatusEnum = pgEnum("JournalStatus", [
+  "POSTED",
+  "REVERSED",
+]);
+export const budgetStatusEnum = pgEnum("BudgetStatus", [
+  "DRAFT",
+  "APPROVED",
+  "LOCKED",
+]);
+export const expenseStatusEnum = pgEnum("ExpenseStatus", [
+  "DRAFT",
+  "SUBMITTED",
+  "APPROVED",
+  "REJECTED",
+  "PAID",
+]);
+export const expensePaymentMethodEnum = pgEnum("ExpensePaymentMethod", [
+  "CASH",
+  "MPESA",
+  "BANK",
+  "CHEQUE",
+]);
+export const bankAccountTypeEnum = pgEnum("BankAccountType", [
+  "BANK",
+  "MPESA",
+  "CASH",
+]);
+export const bankStatementLineStatusEnum = pgEnum("BankStatementLineStatus", [
+  "UNMATCHED",
+  "MATCHED",
+  "IGNORED",
+]);
+export const supplierStatusEnum = pgEnum("SupplierStatus", [
+  "ACTIVE",
+  "BLOCKED",
+]);
+export const requisitionStatusEnum = pgEnum("RequisitionStatus", [
+  "DRAFT",
+  "SUBMITTED",
+  "HOD_APPROVED",
+  "APPROVED",
+  "REJECTED",
+  "ORDERED",
+  "CLOSED",
+]);
+export const purchaseOrderStatusEnum = pgEnum("PurchaseOrderStatus", [
+  "DRAFT",
+  "APPROVED",
+  "SENT",
+  "PARTIALLY_RECEIVED",
+  "RECEIVED",
+  "CANCELLED",
+]);
+export const supplierInvoiceStatusEnum = pgEnum("SupplierInvoiceStatus", [
+  "UNPAID",
+  "PARTIALLY_PAID",
+  "PAID",
+  "CANCELLED",
+]);
+export const threeWayMatchStatusEnum = pgEnum("ThreeWayMatchStatus", [
+  "MATCHED",
+  "MISMATCH",
+  "PENDING",
+]);
+export const supplierPaymentStatusEnum = pgEnum("SupplierPaymentStatus", [
+  "PENDING_RELEASE",
+  "RELEASED",
+  "CANCELLED",
+]);
+export const itemTypeEnum = pgEnum("ItemType", [
+  "CONSUMABLE",
+  "SALEABLE",
+  "ASSET",
+]);
+export const stockMovementTypeEnum = pgEnum("StockMovementType", [
+  "RECEIPT",
+  "ISSUE",
+  "SALE",
+  "TRANSFER_IN",
+  "TRANSFER_OUT",
+  "ADJUSTMENT",
+  "WRITE_OFF",
+  "RETURN",
+]);
+export const stockIssueRecipientTypeEnum = pgEnum("StockIssueRecipientType", [
+  "DEPARTMENT",
+  "STAFF",
+  "STUDENT",
+]);
+export const stocktakeStatusEnum = pgEnum("StocktakeStatus", [
+  "OPEN",
+  "COUNTED",
+  "POSTED",
+]);
+export const assetStatusEnum = pgEnum("AssetStatus", [
+  "IN_USE",
+  "STORED",
+  "UNDER_REPAIR",
+  "DISPOSED",
+]);
+
+export const financeSettings = pgTable(
+  "finance_settings",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    bursarApprovalLimit: numeric("bursar_approval_limit", {
+      precision: 14,
+      scale: 2,
+    })
+      .notNull()
+      .default("50000.00"),
+    principalApprovalLimit: numeric("principal_approval_limit", {
+      precision: 14,
+      scale: 2,
+    })
+      .notNull()
+      .default("250000.00"),
+    strictBudgetEnforcement: boolean("strict_budget_enforcement")
+      .notNull()
+      .default(false),
+    allowNegativeStock: boolean("allow_negative_stock")
+      .notNull()
+      .default(false),
+    requireTwoPersonPaymentRelease: boolean("require_two_person_payment_release")
+      .notNull()
+      .default(true),
+    autoPostFeesToLedger: boolean("auto_post_fees_to_ledger")
+      .notNull()
+      .default(true),
+    nextJournalSeq: integer("next_journal_seq").notNull().default(1),
+    nextExpenseSeq: integer("next_expense_seq").notNull().default(1),
+    nextReqSeq: integer("next_req_seq").notNull().default(1),
+    nextPoSeq: integer("next_po_seq").notNull().default(1),
+    nextGrnSeq: integer("next_grn_seq").notNull().default(1),
+    nextSupplierInvSeq: integer("next_supplier_inv_seq").notNull().default(1),
+    nextSupplierPaySeq: integer("next_supplier_pay_seq").notNull().default(1),
+    nextIssueSeq: integer("next_issue_seq").notNull().default(1),
+    nextSaleSeq: integer("next_sale_seq").notNull().default(1),
+    nextStocktakeSeq: integer("next_stocktake_seq").notNull().default(1),
+    nextAssetSeq: integer("next_asset_seq").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("finance_settings_school_unique").on(table.schoolId),
+  ],
+);
+
+export const fiscalYears = pgTable(
+  "fiscal_years",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    status: fiscalYearStatusEnum("status").notNull().default("OPEN"),
+    closedById: uuid("closed_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("fiscal_years_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("fiscal_years_school_name_unique").on(
+      table.schoolId,
+      sql`lower(btrim(${table.name}))`,
+    ),
+    check("fiscal_years_dates_check", sql`${table.endDate} >= ${table.startDate}`),
+    index("fiscal_years_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const fiscalPeriods = pgTable(
+  "fiscal_periods",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    fiscalYearId: uuid("fiscal_year_id")
+      .notNull()
+      .references(() => fiscalYears.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    termId: uuid("term_id").references(() => terms.id, {
+      onDelete: "set null",
+    }),
+    status: fiscalPeriodStatusEnum("status").notNull().default("OPEN"),
+    lockedById: uuid("locked_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    checklist: jsonb("checklist").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("fiscal_periods_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.fiscalYearId, table.schoolId],
+      foreignColumns: [fiscalYears.id, fiscalYears.schoolId],
+      name: "fiscal_periods_year_school_fk",
+    }).onDelete("cascade"),
+    check("fiscal_periods_dates_check", sql`${table.endDate} >= ${table.startDate}`),
+    index("fiscal_periods_school_year_idx").on(
+      table.schoolId,
+      table.fiscalYearId,
+      table.status,
+    ),
+  ],
+);
+
+export const accounts = pgTable(
+  "gl_accounts",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    type: accountTypeEnum("type").notNull(),
+    parentId: uuid("parent_id"),
+    isPostable: boolean("is_postable").notNull().default(true),
+    normalBalance: ledgerDirectionEnum("normal_balance").notNull(),
+    systemKey: text("system_key"),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("gl_accounts_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("gl_accounts_school_code_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.code}))`,
+    ),
+    uniqueIndex("gl_accounts_school_system_key_unique")
+      .on(table.schoolId, table.systemKey)
+      .where(sql`${table.systemKey} IS NOT NULL`),
+    index("gl_accounts_school_type_idx").on(table.schoolId, table.type),
+  ],
+);
+
+export const costCentres = pgTable(
+  "cost_centres",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    departmentId: uuid("department_id").references(() => departments.id, {
+      onDelete: "set null",
+    }),
+    headStaffId: uuid("head_staff_id").references(() => staffProfiles.id, {
+      onDelete: "set null",
+    }),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("cost_centres_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("cost_centres_school_name_unique").on(
+      table.schoolId,
+      sql`lower(btrim(${table.name}))`,
+    ),
+    foreignKey({
+      columns: [table.headStaffId, table.schoolId],
+      foreignColumns: [staffProfiles.id, staffProfiles.schoolId],
+      name: "cost_centres_head_staff_school_fk",
+    }).onDelete("set null"),
+    index("cost_centres_school_active_idx").on(table.schoolId, table.isActive),
+  ],
+);
+
+export const journalEntries = pgTable(
+  "journal_entries",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    entryNo: text("entry_no").notNull(),
+    date: date("date").notNull(),
+    periodId: uuid("period_id")
+      .notNull()
+      .references(() => fiscalPeriods.id),
+    sourceType: journalSourceTypeEnum("source_type").notNull(),
+    sourceId: text("source_id"),
+    description: text("description").notNull(),
+    status: journalStatusEnum("status").notNull().default("POSTED"),
+    reversedByEntryId: uuid("reversed_by_entry_id"),
+    reversesEntryId: uuid("reverses_entry_id"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("journal_entries_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("journal_entries_school_entry_no_unique").on(
+      table.schoolId,
+      table.entryNo,
+    ),
+    foreignKey({
+      columns: [table.periodId, table.schoolId],
+      foreignColumns: [fiscalPeriods.id, fiscalPeriods.schoolId],
+      name: "journal_entries_period_school_fk",
+    }),
+    index("journal_entries_school_date_idx").on(
+      table.schoolId,
+      table.date,
+      table.sourceType,
+    ),
+  ],
+);
+
+export const journalLines = pgTable(
+  "journal_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => journalEntries.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    debit: numeric("debit", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    credit: numeric("credit", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    memo: text("memo"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("journal_lines_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.entryId, table.schoolId],
+      foreignColumns: [journalEntries.id, journalEntries.schoolId],
+      name: "journal_lines_entry_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.accountId, table.schoolId],
+      foreignColumns: [accounts.id, accounts.schoolId],
+      name: "journal_lines_account_school_fk",
+    }),
+    check(
+      "journal_lines_debit_credit_check",
+      sql`${table.debit} >= 0 AND ${table.credit} >= 0 AND NOT (${table.debit} > 0 AND ${table.credit} > 0) AND (${table.debit} > 0 OR ${table.credit} > 0)`,
+    ),
+    index("journal_lines_school_account_idx").on(
+      table.schoolId,
+      table.accountId,
+      table.costCentreId,
+    ),
+    index("journal_lines_entry_idx").on(table.entryId),
+  ],
+);
+
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    fiscalYearId: uuid("fiscal_year_id")
+      .notNull()
+      .references(() => fiscalYears.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    notes: text("notes"),
+    status: budgetStatusEnum("status").notNull().default("DRAFT"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("budgets_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.fiscalYearId, table.schoolId],
+      foreignColumns: [fiscalYears.id, fiscalYears.schoolId],
+      name: "budgets_year_school_fk",
+    }).onDelete("cascade"),
+    index("budgets_school_year_idx").on(table.schoolId, table.fiscalYearId),
+  ],
+);
+
+export const budgetLines = pgTable(
+  "budget_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budgets.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    costCentreId: uuid("cost_centre_id")
+      .notNull()
+      .references(() => costCentres.id),
+    periodId: uuid("period_id").references(() => fiscalPeriods.id, {
+      onDelete: "set null",
+    }),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.budgetId, table.schoolId],
+      foreignColumns: [budgets.id, budgets.schoolId],
+      name: "budget_lines_budget_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.accountId, table.schoolId],
+      foreignColumns: [accounts.id, accounts.schoolId],
+      name: "budget_lines_account_school_fk",
+    }),
+    foreignKey({
+      columns: [table.costCentreId, table.schoolId],
+      foreignColumns: [costCentres.id, costCentres.schoolId],
+      name: "budget_lines_cost_centre_school_fk",
+    }),
+    check("budget_lines_amount_check", sql`${table.amount} >= 0`),
+    index("budget_lines_school_budget_idx").on(table.schoolId, table.budgetId),
+  ],
+);
+
+export const bankAccounts = pgTable(
+  "bank_accounts",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: bankAccountTypeEnum("type").notNull(),
+    accountNumber: text("account_number"),
+    bankName: text("bank_name"),
+    paybillOrTill: text("paybill_or_till"),
+    ledgerAccountId: uuid("ledger_account_id")
+      .notNull()
+      .references(() => accounts.id),
+    openingBalance: numeric("opening_balance", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("bank_accounts_id_school_unique").on(table.id, table.schoolId),
+    foreignKey({
+      columns: [table.ledgerAccountId, table.schoolId],
+      foreignColumns: [accounts.id, accounts.schoolId],
+      name: "bank_accounts_ledger_school_fk",
+    }),
+    index("bank_accounts_school_type_idx").on(table.schoolId, table.type),
+  ],
+);
+
+export const bankStatementLines = pgTable(
+  "bank_statement_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    description: text("description").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    reference: text("reference"),
+    matchedJournalLineId: uuid("matched_journal_line_id").references(
+      () => journalLines.id,
+      { onDelete: "set null" },
+    ),
+    status: bankStatementLineStatusEnum("status")
+      .notNull()
+      .default("UNMATCHED"),
+    matchedById: uuid("matched_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    matchedAt: timestamp("matched_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.bankAccountId, table.schoolId],
+      foreignColumns: [bankAccounts.id, bankAccounts.schoolId],
+      name: "bank_statement_lines_bank_school_fk",
+    }).onDelete("cascade"),
+    index("bank_statement_lines_school_bank_status_idx").on(
+      table.schoolId,
+      table.bankAccountId,
+      table.status,
+    ),
+  ],
+);
+
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    contactPerson: text("contact_person"),
+    phone: text("phone"),
+    email: text("email"),
+    kraPin: text("kra_pin"),
+    category: text("category"),
+    paymentTerms: text("payment_terms").default("Net 30"),
+    bankName: text("bank_name"),
+    bankBranch: text("bank_branch"),
+    bankAccountName: text("bank_account_name"),
+    bankAccountEncrypted: text("bank_account_encrypted"),
+    bankAccountLast4: text("bank_account_last4"),
+    mpesaPaybill: text("mpesa_paybill"),
+    status: supplierStatusEnum("status").notNull().default("ACTIVE"),
+    blockReason: text("block_reason"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("suppliers_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("suppliers_school_code_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.code}))`,
+    ),
+    index("suppliers_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    expenseNo: text("expense_no").notNull(),
+    date: date("date").notNull(),
+    payeeName: text("payee_name").notNull(),
+    supplierId: uuid("supplier_id").references(() => suppliers.id, {
+      onDelete: "set null",
+    }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    costCentreId: uuid("cost_centre_id")
+      .notNull()
+      .references(() => costCentres.id),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    taxAmount: numeric("tax_amount", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    paymentMethod: expensePaymentMethodEnum("payment_method").notNull(),
+    bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, {
+      onDelete: "set null",
+    }),
+    reference: text("reference"),
+    receiptUrl: text("receipt_url"),
+    description: text("description").notNull(),
+    status: expenseStatusEnum("status").notNull().default("DRAFT"),
+    rejectionReason: text("rejection_reason"),
+    submittedById: uuid("submitted_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    paidById: uuid("paid_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("expenses_school_no_unique").on(table.schoolId, table.expenseNo),
+    foreignKey({
+      columns: [table.accountId, table.schoolId],
+      foreignColumns: [accounts.id, accounts.schoolId],
+      name: "expenses_account_school_fk",
+    }),
+    foreignKey({
+      columns: [table.costCentreId, table.schoolId],
+      foreignColumns: [costCentres.id, costCentres.schoolId],
+      name: "expenses_cost_centre_school_fk",
+    }),
+    check("expenses_amount_positive_check", sql`${table.amount} > 0`),
+    index("expenses_school_status_date_idx").on(
+      table.schoolId,
+      table.status,
+      table.date,
+    ),
+  ],
+);
+
+export const pettyCashFloats = pgTable(
+  "petty_cash_floats",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    custodianStaffId: uuid("custodian_staff_id")
+      .notNull()
+      .references(() => staffProfiles.id),
+    ledgerAccountId: uuid("ledger_account_id")
+      .notNull()
+      .references(() => accounts.id),
+    bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, {
+      onDelete: "set null",
+    }),
+    imprestAmount: numeric("imprest_amount", {
+      precision: 14,
+      scale: 2,
+    }).notNull(),
+    currentBalance: numeric("current_balance", {
+      precision: 14,
+      scale: 2,
+    }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("petty_cash_floats_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.custodianStaffId, table.schoolId],
+      foreignColumns: [staffProfiles.id, staffProfiles.schoolId],
+      name: "petty_cash_floats_custodian_school_fk",
+    }),
+    index("petty_cash_floats_school_idx").on(table.schoolId),
+  ],
+);
+
+export const pettyCashVouchers = pgTable(
+  "petty_cash_vouchers",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    floatId: uuid("float_id")
+      .notNull()
+      .references(() => pettyCashFloats.id, { onDelete: "cascade" }),
+    voucherNo: text("voucher_no").notNull(),
+    date: date("date").notNull(),
+    type: text("type").notNull().default("DISBURSEMENT"),
+    payeeName: text("payee_name").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    purpose: text("purpose").notNull(),
+    receiptUrl: text("receipt_url"),
+    status: text("status").notNull().default("POSTED"),
+    requestedById: uuid("requested_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.floatId, table.schoolId],
+      foreignColumns: [pettyCashFloats.id, pettyCashFloats.schoolId],
+      name: "petty_cash_vouchers_float_school_fk",
+    }).onDelete("cascade"),
+    index("petty_cash_vouchers_school_float_idx").on(
+      table.schoolId,
+      table.floatId,
+    ),
+  ],
+);
+
+export const stores = pgTable(
+  "stores",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    location: text("location"),
+    custodianStaffId: uuid("custodian_staff_id").references(
+      () => staffProfiles.id,
+      { onDelete: "set null" },
+    ),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("stores_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("stores_school_code_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.code}))`,
+    ),
+    index("stores_school_idx").on(table.schoolId),
+  ],
+);
+
+export const itemCategories = pgTable(
+  "item_categories",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    defaultExpenseAccountId: uuid("default_expense_account_id").references(
+      () => accounts.id,
+      { onDelete: "set null" },
+    ),
+    defaultInventoryAccountId: uuid("default_inventory_account_id").references(
+      () => accounts.id,
+      { onDelete: "set null" },
+    ),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("item_categories_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("item_categories_school_name_unique").on(
+      table.schoolId,
+      sql`lower(btrim(${table.name}))`,
+    ),
+    index("item_categories_school_idx").on(table.schoolId),
+  ],
+);
+
+export const items = pgTable(
+  "inventory_items",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => itemCategories.id),
+    type: itemTypeEnum("type").notNull().default("CONSUMABLE"),
+    unit: text("unit").notNull().default("PCS"),
+    reorderLevel: numeric("reorder_level", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    standardCost: numeric("standard_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    sellingPrice: numeric("selling_price", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("inventory_items_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("inventory_items_school_sku_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.sku}))`,
+    ),
+    foreignKey({
+      columns: [table.categoryId, table.schoolId],
+      foreignColumns: [itemCategories.id, itemCategories.schoolId],
+      name: "inventory_items_category_school_fk",
+    }),
+    index("inventory_items_school_type_idx").on(table.schoolId, table.type),
+  ],
+);
+
+export const stockBalances = pgTable(
+  "stock_balances",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    quantityOnHand: numeric("quantity_on_hand", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    averageCost: numeric("average_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("stock_balances_school_store_item_unique").on(
+      table.schoolId,
+      table.storeId,
+      table.itemId,
+    ),
+    foreignKey({
+      columns: [table.storeId, table.schoolId],
+      foreignColumns: [stores.id, stores.schoolId],
+      name: "stock_balances_store_school_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.itemId, table.schoolId],
+      foreignColumns: [items.id, items.schoolId],
+      name: "stock_balances_item_school_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    type: stockMovementTypeEnum("type").notNull(),
+    quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    totalCost: numeric("total_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    referenceType: text("reference_type"),
+    referenceId: text("reference_id"),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    performedById: uuid("performed_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    notes: text("notes"),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("stock_movements_school_item_date_idx").on(
+      table.schoolId,
+      table.itemId,
+      table.createdAt,
+    ),
+    index("stock_movements_school_store_idx").on(table.schoolId, table.storeId),
+  ],
+);
+
+export const requisitions = pgTable(
+  "requisitions",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    reqNo: text("req_no").notNull(),
+    costCentreId: uuid("cost_centre_id")
+      .notNull()
+      .references(() => costCentres.id),
+    requestedByStaffId: uuid("requested_by_staff_id").references(
+      () => staffProfiles.id,
+      { onDelete: "set null" },
+    ),
+    requestedById: uuid("requested_by_id")
+      .notNull()
+      .references(() => users.id),
+    requiredDate: date("required_date"),
+    justification: text("justification").notNull(),
+    totalEstimate: numeric("total_estimate", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    status: requisitionStatusEnum("status").notNull().default("DRAFT"),
+    hodApprovedById: uuid("hod_approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    hodApprovedAt: timestamp("hod_approved_at", { withTimezone: true }),
+    financeApprovedById: uuid("finance_approved_by_id").references(
+      () => users.id,
+      { onDelete: "set null" },
+    ),
+    financeApprovedAt: timestamp("finance_approved_at", { withTimezone: true }),
+    rejectionReason: text("rejection_reason"),
+    budgetWarning: text("budget_warning"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("requisitions_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("requisitions_school_no_unique").on(table.schoolId, table.reqNo),
+    foreignKey({
+      columns: [table.costCentreId, table.schoolId],
+      foreignColumns: [costCentres.id, costCentres.schoolId],
+      name: "requisitions_cost_centre_school_fk",
+    }),
+    index("requisitions_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const requisitionLines = pgTable(
+  "requisition_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    requisitionId: uuid("requisition_id")
+      .notNull()
+      .references(() => requisitions.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id").references(() => items.id, {
+      onDelete: "set null",
+    }),
+    description: text("description").notNull(),
+    quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull(),
+    unit: text("unit").notNull().default("PCS"),
+    estimatedUnitCost: numeric("estimated_unit_cost", {
+      precision: 14,
+      scale: 2,
+    }).notNull(),
+    accountId: uuid("account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+    notes: text("notes"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.requisitionId, table.schoolId],
+      foreignColumns: [requisitions.id, requisitions.schoolId],
+      name: "requisition_lines_req_school_fk",
+    }).onDelete("cascade"),
+    index("requisition_lines_req_idx").on(table.requisitionId),
+  ],
+);
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    poNo: text("po_no").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    requisitionId: uuid("requisition_id").references(() => requisitions.id, {
+      onDelete: "set null",
+    }),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    orderDate: date("order_date").notNull(),
+    expectedDate: date("expected_date"),
+    status: purchaseOrderStatusEnum("status").notNull().default("DRAFT"),
+    totalAmount: numeric("total_amount", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    quotationRef: text("quotation_ref"),
+    quotationNotes: text("quotation_notes"),
+    quotationUrl: text("quotation_url"),
+    terms: text("terms"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("purchase_orders_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("purchase_orders_school_no_unique").on(
+      table.schoolId,
+      table.poNo,
+    ),
+    foreignKey({
+      columns: [table.supplierId, table.schoolId],
+      foreignColumns: [suppliers.id, suppliers.schoolId],
+      name: "purchase_orders_supplier_school_fk",
+    }),
+    index("purchase_orders_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const purchaseOrderLines = pgTable(
+  "purchase_order_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    poId: uuid("po_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id").references(() => items.id, {
+      onDelete: "set null",
+    }),
+    description: text("description").notNull(),
+    quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull(),
+    receivedQty: numeric("received_qty", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 }).notNull(),
+    accountId: uuid("account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    uniqueIndex("purchase_order_lines_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    foreignKey({
+      columns: [table.poId, table.schoolId],
+      foreignColumns: [purchaseOrders.id, purchaseOrders.schoolId],
+      name: "purchase_order_lines_po_school_fk",
+    }).onDelete("cascade"),
+    index("purchase_order_lines_po_idx").on(table.poId),
+  ],
+);
+
+export const goodsReceipts = pgTable(
+  "goods_receipts",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    grnNo: text("grn_no").notNull(),
+    poId: uuid("po_id")
+      .notNull()
+      .references(() => purchaseOrders.id),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    receivedDate: date("received_date").notNull(),
+    deliveryNoteNo: text("delivery_note_no"),
+    notes: text("notes"),
+    receivedById: uuid("received_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("goods_receipts_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("goods_receipts_school_no_unique").on(
+      table.schoolId,
+      table.grnNo,
+    ),
+    foreignKey({
+      columns: [table.poId, table.schoolId],
+      foreignColumns: [purchaseOrders.id, purchaseOrders.schoolId],
+      name: "goods_receipts_po_school_fk",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.schoolId],
+      foreignColumns: [stores.id, stores.schoolId],
+      name: "goods_receipts_store_school_fk",
+    }),
+    index("goods_receipts_school_po_idx").on(table.schoolId, table.poId),
+  ],
+);
+
+export const goodsReceiptLines = pgTable(
+  "goods_receipt_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    grnId: uuid("grn_id")
+      .notNull()
+      .references(() => goodsReceipts.id, { onDelete: "cascade" }),
+    poLineId: uuid("po_line_id")
+      .notNull()
+      .references(() => purchaseOrderLines.id),
+    itemId: uuid("item_id").references(() => items.id, {
+      onDelete: "set null",
+    }),
+    description: text("description").notNull(),
+    qtyReceived: numeric("qty_received", { precision: 14, scale: 2 }).notNull(),
+    qtyRejected: numeric("qty_rejected", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 }).notNull(),
+    rejectionReason: text("rejection_reason"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.grnId, table.schoolId],
+      foreignColumns: [goodsReceipts.id, goodsReceipts.schoolId],
+      name: "goods_receipt_lines_grn_school_fk",
+    }).onDelete("cascade"),
+    index("goods_receipt_lines_grn_idx").on(table.grnId),
+  ],
+);
+
+export const supplierInvoices = pgTable(
+  "supplier_invoices",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    invoiceNo: text("invoice_no").notNull(),
+    supplierInvoiceNo: text("supplier_invoice_no").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    poId: uuid("po_id").references(() => purchaseOrders.id, {
+      onDelete: "set null",
+    }),
+    grnId: uuid("grn_id").references(() => goodsReceipts.id, {
+      onDelete: "set null",
+    }),
+    invoiceDate: date("invoice_date").notNull(),
+    dueDate: date("due_date").notNull(),
+    subtotalAmount: numeric("subtotal_amount", {
+      precision: 14,
+      scale: 2,
+    }).notNull(),
+    vatAmount: numeric("vat_amount", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    withholdingTaxAmount: numeric("withholding_tax_amount", {
+      precision: 14,
+      scale: 2,
+    })
+      .notNull()
+      .default("0.00"),
+    totalAmount: numeric("total_amount", { precision: 14, scale: 2 }).notNull(),
+    amountPaid: numeric("amount_paid", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    status: supplierInvoiceStatusEnum("status").notNull().default("UNPAID"),
+    matchStatus: threeWayMatchStatusEnum("match_status")
+      .notNull()
+      .default("PENDING"),
+    matchNotes: text("match_notes"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedById: uuid("approved_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("supplier_invoices_id_school_unique").on(
+      table.id,
+      table.schoolId,
+    ),
+    uniqueIndex("supplier_invoices_school_no_unique").on(
+      table.schoolId,
+      table.invoiceNo,
+    ),
+    foreignKey({
+      columns: [table.supplierId, table.schoolId],
+      foreignColumns: [suppliers.id, suppliers.schoolId],
+      name: "supplier_invoices_supplier_school_fk",
+    }),
+    index("supplier_invoices_school_status_due_idx").on(
+      table.schoolId,
+      table.status,
+      table.dueDate,
+    ),
+  ],
+);
+
+export const supplierPayments = pgTable(
+  "supplier_payments",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    paymentNo: text("payment_no").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    supplierInvoiceId: uuid("supplier_invoice_id").references(
+      () => supplierInvoices.id,
+      { onDelete: "set null" },
+    ),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    paymentDate: date("payment_date").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    method: expensePaymentMethodEnum("method").notNull(),
+    reference: text("reference"),
+    status: supplierPaymentStatusEnum("status")
+      .notNull()
+      .default("PENDING_RELEASE"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    releasedById: uuid("released_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("supplier_payments_school_no_unique").on(
+      table.schoolId,
+      table.paymentNo,
+    ),
+    foreignKey({
+      columns: [table.supplierId, table.schoolId],
+      foreignColumns: [suppliers.id, suppliers.schoolId],
+      name: "supplier_payments_supplier_school_fk",
+    }),
+    check("supplier_payments_amount_positive_check", sql`${table.amount} > 0`),
+    index("supplier_payments_school_status_idx").on(
+      table.schoolId,
+      table.status,
+    ),
+  ],
+);
+
+export const stockIssues = pgTable(
+  "stock_issues",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    issueNo: text("issue_no").notNull(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    issuedToType: stockIssueRecipientTypeEnum("issued_to_type").notNull(),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    staffId: uuid("staff_id").references(() => staffProfiles.id, {
+      onDelete: "set null",
+    }),
+    studentId: uuid("student_id").references(() => students.id, {
+      onDelete: "set null",
+    }),
+    date: date("date").notNull(),
+    notes: text("notes"),
+    issuedById: uuid("issued_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("stock_issues_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("stock_issues_school_no_unique").on(
+      table.schoolId,
+      table.issueNo,
+    ),
+    index("stock_issues_school_date_idx").on(table.schoolId, table.date),
+  ],
+);
+
+export const stockIssueLines = pgTable(
+  "stock_issue_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => stockIssues.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id),
+    quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 }).notNull(),
+    totalCost: numeric("total_cost", { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.issueId, table.schoolId],
+      foreignColumns: [stockIssues.id, stockIssues.schoolId],
+      name: "stock_issue_lines_issue_school_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const stockSales = pgTable(
+  "stock_sales",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    saleNo: text("sale_no").notNull(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, {
+      onDelete: "set null",
+    }),
+    date: date("date").notNull(),
+    totalAmount: numeric("total_amount", { precision: 14, scale: 2 }).notNull(),
+    totalCost: numeric("total_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    notes: text("notes"),
+    soldById: uuid("sold_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("stock_sales_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("stock_sales_school_no_unique").on(table.schoolId, table.saleNo),
+    index("stock_sales_school_student_idx").on(table.schoolId, table.studentId),
+  ],
+);
+
+export const stockSaleLines = pgTable(
+  "stock_sale_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => stockSales.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id),
+    quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull(),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 }).notNull(),
+    lineTotal: numeric("line_total", { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.saleId, table.schoolId],
+      foreignColumns: [stockSales.id, stockSales.schoolId],
+      name: "stock_sale_lines_sale_school_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const stocktakes = pgTable(
+  "stocktakes",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    stocktakeNo: text("stocktake_no").notNull(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    date: date("date").notNull(),
+    status: stocktakeStatusEnum("status").notNull().default("OPEN"),
+    notes: text("notes"),
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    postedById: uuid("posted_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    journalEntryId: uuid("journal_entry_id").references(
+      () => journalEntries.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("stocktakes_id_school_unique").on(table.id, table.schoolId),
+    uniqueIndex("stocktakes_school_no_unique").on(
+      table.schoolId,
+      table.stocktakeNo,
+    ),
+    index("stocktakes_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+
+export const stocktakeLines = pgTable(
+  "stocktake_lines",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    stocktakeId: uuid("stocktake_id")
+      .notNull()
+      .references(() => stocktakes.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id),
+    systemQty: numeric("system_qty", { precision: 14, scale: 2 }).notNull(),
+    countedQty: numeric("counted_qty", { precision: 14, scale: 2 }),
+    varianceQty: numeric("variance_qty", { precision: 14, scale: 2 }),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 2 }).notNull(),
+    varianceValue: numeric("variance_value", { precision: 14, scale: 2 }),
+    notes: text("notes"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.stocktakeId, table.schoolId],
+      foreignColumns: [stocktakes.id, stocktakes.schoolId],
+      name: "stocktake_lines_stocktake_school_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    assetTag: text("asset_tag").notNull(),
+    name: text("name").notNull(),
+    itemId: uuid("item_id").references(() => items.id, {
+      onDelete: "set null",
+    }),
+    categoryId: uuid("category_id").references(() => itemCategories.id, {
+      onDelete: "set null",
+    }),
+    serialNo: text("serial_no"),
+    purchaseDate: date("purchase_date"),
+    purchaseCost: numeric("purchase_cost", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    location: text("location"),
+    assignedToStaffId: uuid("assigned_to_staff_id").references(
+      () => staffProfiles.id,
+      { onDelete: "set null" },
+    ),
+    costCentreId: uuid("cost_centre_id").references(() => costCentres.id, {
+      onDelete: "set null",
+    }),
+    status: assetStatusEnum("status").notNull().default("IN_USE"),
+    condition: text("condition").default("Good"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("assets_school_tag_unique").on(
+      table.schoolId,
+      sql`upper(btrim(${table.assetTag}))`,
+    ),
+    index("assets_school_status_idx").on(table.schoolId, table.status),
+  ],
+);
+

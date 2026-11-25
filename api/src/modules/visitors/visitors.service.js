@@ -1088,21 +1088,59 @@ export class VisitorsService {
     const database = getDatabase();
     await this.syncLifecycleJobs(schoolId);
 
-    const conditions = [
-      eq(visits.schoolId, schoolId),
-      eq(visits.status, "CHECKED_IN"),
-    ];
-    if (normalizeRole(actor?.role) === "TEACHER") {
-      conditions.push(eq(visits.hostStaffId, actor.id));
+    const role = normalizeRole(actor?.role);
+    const baseConditions = [eq(visits.schoolId, schoolId)];
+    if (role === "TEACHER") {
+      baseConditions.push(eq(visits.hostStaffId, actor.id));
     }
 
-    const rows = await database
-      .select()
-      .from(visits)
-      .where(and(...conditions))
-      .orderBy(desc(visits.checkInAt));
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayStart = new Date(`${todayKey}T00:00:00.000Z`);
+    const todayEnd = new Date(`${todayKey}T23:59:59.999Z`);
 
-    return decorateVisits(database, schoolId, rows, actor);
+    const [onSiteRows, expectedTodayRows, checkedOutTodayRows] =
+      await Promise.all([
+        database
+          .select()
+          .from(visits)
+          .where(and(...baseConditions, eq(visits.status, "CHECKED_IN")))
+          .orderBy(desc(visits.checkInAt)),
+        database
+          .select({ id: visits.id })
+          .from(visits)
+          .where(
+            and(
+              ...baseConditions,
+              eq(visits.status, "EXPECTED"),
+              gte(visits.expectedAt, todayStart),
+              lte(visits.expectedAt, todayEnd),
+            ),
+          ),
+        database
+          .select({ id: visits.id })
+          .from(visits)
+          .where(
+            and(
+              ...baseConditions,
+              eq(visits.status, "CHECKED_OUT"),
+              gte(visits.checkOutAt, todayStart),
+              lte(visits.checkOutAt, todayEnd),
+            ),
+          ),
+      ]);
+
+    const decorated = await decorateVisits(database, schoolId, onSiteRows, actor);
+    return {
+      visits: decorated,
+      summary: {
+        onSiteCount: decorated.length,
+        flaggedUnclosedCount: decorated.filter((v) =>
+          Boolean(v.flaggedUnclosedAt),
+        ).length,
+        expectedTodayCount: expectedTodayRows.length,
+        checkedOutTodayCount: checkedOutTodayRows.length,
+      },
+    };
   }
 
   static async preRegisterVisit(schoolId, actor, input, auditContext) {
@@ -1549,7 +1587,7 @@ export class VisitorsService {
   static async listPurposes(schoolId) {
     const database = getDatabase();
     const { purposes } = await ensureSettingsAndPurposes(database, schoolId);
-    return purposes;
+    return { purposes };
   }
 
   static async createPurpose(schoolId, actor, input, auditContext) {
@@ -1719,7 +1757,7 @@ export class VisitorsService {
       .where(and(...conditions))
       .orderBy(desc(visitorBlacklist.addedAt));
 
-    if (rows.length === 0) return [];
+    if (rows.length === 0) return { entries: [] };
     const visitorIds = Array.from(new Set(rows.map((r) => r.visitorId)));
     const userIds = Array.from(
       new Set(rows.flatMap((r) => [r.addedBy, r.removedBy]).filter(Boolean)),
@@ -1743,24 +1781,26 @@ export class VisitorsService {
     const visitorMap = new Map(visitorRows.map((v) => [v.id, v]));
     const userMap = new Map(userRows.map((u) => [u.id, u]));
 
-    return rows.map((row) => {
-      const visitor = visitorMap.get(row.visitorId);
-      const idView = formatIdNumberForActor(visitor?.idNumber, actor);
-      return {
-        ...row,
-        visitorName: visitor?.fullName || "Visitor",
-        visitorPhone: visitor?.phone || null,
-        visitorCompany: visitor?.company || null,
-        visitorIdType: visitor?.idType || "NATIONAL_ID",
-        visitorIdNumber: idView.idNumber,
-        visitorIdNumberMasked: idView.maskedIdNumber,
-        idNumberMasked: idView.idNumberMasked,
-        addedByName: row.addedBy ? userMap.get(row.addedBy)?.fullName || null : null,
-        removedByName: row.removedBy
-          ? userMap.get(row.removedBy)?.fullName || null
-          : null,
-      };
-    });
+    return {
+      entries: rows.map((row) => {
+        const visitor = visitorMap.get(row.visitorId);
+        const idView = formatIdNumberForActor(visitor?.idNumber, actor);
+        return {
+          ...row,
+          visitorName: visitor?.fullName || "Visitor",
+          visitorPhone: visitor?.phone || null,
+          visitorCompany: visitor?.company || null,
+          visitorIdType: visitor?.idType || "NATIONAL_ID",
+          visitorIdNumber: idView.idNumber,
+          visitorIdNumberMasked: idView.maskedIdNumber,
+          idNumberMasked: idView.idNumberMasked,
+          addedByName: row.addedBy ? userMap.get(row.addedBy)?.fullName || null : null,
+          removedByName: row.removedBy
+            ? userMap.get(row.removedBy)?.fullName || null
+            : null,
+        };
+      }),
+    };
   }
 
   static async addToBlacklist(schoolId, actor, input, auditContext) {
@@ -2184,7 +2224,7 @@ export class VisitorsService {
           and(eq(parents.schoolId, schoolId), eq(parents.userId, actor.id)),
         )
         .limit(1);
-      if (!parent) return [];
+      if (!parent) return { children: [] };
 
       const rows = await database
         .select({
@@ -2205,12 +2245,14 @@ export class VisitorsService {
         )
         .orderBy(asc(students.firstName), asc(students.lastName));
 
-      return rows.map((s) => ({
-        id: s.id,
-        fullName: formatStudentName(s),
-        admissionNo: s.admissionNo || null,
-        lifecycleStatus: s.lifecycleStatus,
-      }));
+      return {
+        children: rows.map((s) => ({
+          id: s.id,
+          fullName: formatStudentName(s),
+          admissionNo: s.admissionNo || null,
+          lifecycleStatus: s.lifecycleStatus,
+        })),
+      };
     }
 
     if (isGateOperator(actor)) {
@@ -2227,12 +2269,14 @@ export class VisitorsService {
         .where(eq(students.schoolId, schoolId))
         .orderBy(asc(students.firstName), asc(students.lastName))
         .limit(50);
-      return rows.map((s) => ({
-        id: s.id,
-        fullName: formatStudentName(s),
-        admissionNo: s.admissionNo || null,
-        lifecycleStatus: s.lifecycleStatus,
-      }));
+      return {
+        children: rows.map((s) => ({
+          id: s.id,
+          fullName: formatStudentName(s),
+          admissionNo: s.admissionNo || null,
+          lifecycleStatus: s.lifecycleStatus,
+        })),
+      };
     }
 
     throw new ForbiddenError("Access denied");
