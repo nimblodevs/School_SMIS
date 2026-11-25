@@ -6,6 +6,7 @@ import {
   readStore,
   saveStore,
 } from "./devMockStore.js";
+import { devMockAttendanceV2Api } from "./devMockAttendance.js";
 
 function uid(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
@@ -1114,6 +1115,12 @@ export const devMockVisitorsApi = {
       actorId: actor.id,
     });
     saveStore(store);
+    if (created.markAttendanceLeftEarly) {
+      devMockAttendanceV2Api.markStudentLeftEarlyFromPickup(
+        body.studentId,
+        now,
+      );
+    }
 
     const idView = formatIdForActor(created.pickedUpByIdNumber, actor);
     return {

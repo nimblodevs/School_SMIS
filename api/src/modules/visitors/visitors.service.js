@@ -16,6 +16,8 @@ import {
 import { getDatabase } from "../../db/client.js";
 import {
   attendance,
+  attendanceRecords,
+  attendanceSessions,
   authorizedGuardians,
   enrollments,
   parents,
@@ -2520,6 +2522,38 @@ export class VisitorsService {
             status: "LEFT_EARLY",
             markedById: actor.id,
           });
+        }
+        const departureTime = releasedAt.toISOString().slice(11, 19);
+        const dailySessions = await database
+          .select({ id: attendanceSessions.id })
+          .from(attendanceSessions)
+          .where(
+            and(
+              eq(attendanceSessions.schoolId, schoolId),
+              eq(attendanceSessions.date, todayIso),
+              eq(attendanceSessions.type, "DAILY"),
+              inArray(attendanceSessions.status, ["OPEN", "SUBMITTED"]),
+            ),
+          );
+        if (dailySessions.length > 0) {
+          await database
+            .update(attendanceRecords)
+            .set({
+              status: "LEFT_EARLY",
+              departureTime,
+              markedById: actor.id,
+              updatedAt: releasedAt,
+            })
+            .where(
+              and(
+                eq(attendanceRecords.schoolId, schoolId),
+                eq(attendanceRecords.studentId, input.studentId),
+                inArray(
+                  attendanceRecords.sessionId,
+                  dailySessions.map((s) => s.id),
+                ),
+              ),
+            );
         }
         attendanceUpdated = true;
       }

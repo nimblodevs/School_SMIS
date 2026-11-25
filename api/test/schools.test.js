@@ -7,6 +7,7 @@ import {
   standaloneCampusBranch,
 } from "../src/modules/schools/school.service.js";
 import {
+  buildPublicHolidaysForYear,
   buildUpcomingEventsPayload,
   normalizeEventDate,
 } from "../src/modules/schools/school-events.js";
@@ -402,5 +403,57 @@ describe("schools API", () => {
     });
     expect(exactDay.counts).toEqual({ total: 1, exams: 1, activities: 0 });
     expect(exactDay.events[0].id).toBe("exam:1");
+  });
+
+  it("generates public holidays and supports academic, holiday, and multi-day calendar events", () => {
+    const holidays2026 = buildPublicHolidaysForYear(2026);
+    expect(holidays2026.map((item) => item.date)).toContain("2026-12-12");
+    expect(holidays2026.map((item) => item.date)).toContain("2026-04-03"); // Good Friday 2026
+    expect(holidays2026.every((item) => item.category === "HOLIDAY")).toBe(true);
+
+    const calendarSample = [
+      {
+        id: "acad:1",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
+        title: "Term 3 closes",
+        date: "2026-11-27",
+      },
+      {
+        id: "hol:break",
+        category: "HOLIDAY",
+        categoryLabel: "Mid-term break",
+        title: "Mid-Term Break",
+        date: "2026-10-15",
+        endDate: "2026-10-16",
+      },
+      {
+        id: "exam:math",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "Mathematics Final",
+        date: "2026-11-18",
+      },
+    ];
+
+    const monthPayload = buildUpcomingEventsPayload({
+      events: calendarSample,
+      fromDate: "2026-10-16",
+      toDate: "2026-11-30",
+      limit: 100,
+    });
+
+    expect(monthPayload.categoryCounts).toEqual({
+      academic: 1,
+      holidays: 1,
+      exams: 1,
+    });
+    expect(monthPayload.events.map((item) => item.id)).toContain("hol:break");
+
+    const secondBreakDay = buildUpcomingEventsPayload({
+      events: calendarSample,
+      date: "2026-10-16",
+    });
+    expect(secondBreakDay.events.map((item) => item.id)).toEqual(["hol:break"]);
   });
 });

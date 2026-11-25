@@ -36,6 +36,7 @@ export function requestOperations(req) {
       [
         "/api/v1/onboarding/availability",
         "/api/v1/onboarding/school-code",
+        "/api/v1/transitions/verify",
       ].includes(path) && req.method === "GET",
     ...(callbackMatch || transactionStatusCallbackMatch
       ? { schoolId: (callbackMatch || transactionStatusCallbackMatch)[1] }

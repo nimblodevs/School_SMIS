@@ -8,6 +8,9 @@ import {
   BookMarked,
   BookOpen,
   BusFront,
+  CalendarCheck2,
+  CalendarDays,
+  CalendarRange,
   ClipboardCheck,
   ClipboardList,
   FileClock,
@@ -64,6 +67,21 @@ const navigationGroups = [
         label: "Academic years",
         to: "/admissions/academic-years",
         icon: School,
+      },
+      {
+        label: "School calendar",
+        to: "/calendar",
+        icon: CalendarDays,
+      },
+      {
+        label: "Attendance",
+        to: "/attendance",
+        icon: CalendarCheck2,
+      },
+      {
+        label: "Timetable",
+        to: "/timetable",
+        icon: CalendarRange,
       },
       {
         label: "Classes and streams",
@@ -515,6 +533,30 @@ export function Sidebar({
     ].includes(user?.role) ||
     (user?.role === "STAFF" &&
       user?.modulePermissions?.includes("STUDENT_TRANSITIONS"));
+  const canAccessAttendance =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+      "STUDENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("ATTENDANCE"));
+  const canAccessTimetable =
+    hasDevelopmentPageAccess ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+      "STUDENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("TIMETABLE"));
   const isSchoolProfile = pathname === "/school/profile";
 
   const handleDesktopNavigate = () => {
@@ -577,6 +619,12 @@ export function Sidebar({
                   return null;
                 }
                 if (item.label === "Academic setup" && !canManageAcademics) {
+                  return null;
+                }
+                if (item.label === "Attendance" && !canAccessAttendance) {
+                  return null;
+                }
+                if (item.label === "Timetable" && !canAccessTimetable) {
                   return null;
                 }
                 if (item.label === "Library" && !canAccessLibrary) {

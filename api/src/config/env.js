@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { parseTrustProxy } from "./trust-proxy.js";
 
@@ -143,6 +143,8 @@ const envSchema = z.object({
   SMS_API_KEY: z.string().optional(),
   SMS_SENDER_ID: z.string().default("SchoolSMIS"),
   SMS_WEBHOOK_URL: z.string().url().optional(),
+  DOC_VERIFICATION_SECRET: z.string().optional(),
+  STAFF_PII_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -191,4 +193,42 @@ if (!hasBothJwtKeys) {
 } else {
   env.JWT_PRIVATE_KEY = jwtPrivateKey;
   env.JWT_PUBLIC_KEY = jwtPublicKey;
+}
+
+let ephemeralVerificationSecret;
+const configuredVerificationSecret = env.DOC_VERIFICATION_SECRET?.trim();
+if (!configuredVerificationSecret) {
+  if (isProduction) {
+    console.warn(
+      "[AI Studio] DOC_VERIFICATION_SECRET not configured — using ephemeral HMAC secret.",
+    );
+  }
+  Object.defineProperty(env, "DOC_VERIFICATION_SECRET", {
+    configurable: true,
+    get: () => {
+      ephemeralVerificationSecret ??= randomBytes(32).toString("hex");
+      return ephemeralVerificationSecret;
+    },
+  });
+} else {
+  env.DOC_VERIFICATION_SECRET = configuredVerificationSecret;
+}
+
+let ephemeralStaffPiiSecret;
+const configuredStaffPiiSecret = env.STAFF_PII_SECRET?.trim();
+if (!configuredStaffPiiSecret) {
+  if (isProduction) {
+    console.warn(
+      "[AI Studio] STAFF_PII_SECRET not configured — using ephemeral encryption secret.",
+    );
+  }
+  Object.defineProperty(env, "STAFF_PII_SECRET", {
+    configurable: true,
+    get: () => {
+      ephemeralStaffPiiSecret ??= randomBytes(32).toString("hex");
+      return ephemeralStaffPiiSecret;
+    },
+  });
+} else {
+  env.STAFF_PII_SECRET = configuredStaffPiiSecret;
 }

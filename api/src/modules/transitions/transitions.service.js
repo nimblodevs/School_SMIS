@@ -13,9 +13,16 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { getDatabase } from "../../db/client.js";
+import { env } from "../../config/env.js";
+import {
+  getDatabase,
+  isDatabaseMocked,
+  setDatabaseRlsContext,
+} from "../../db/client.js";
+import { schoolInitials } from "../../shared/sequences.js";
 import {
   academicYears,
+  activities,
   activityMemberships,
   attendance,
   classLevels,
@@ -65,11 +72,49 @@ import {
   assertTwoPersonRule,
   buildTransitionReportSummary,
   canRollbackPromotionRun,
+  computeDocumentVerificationCode,
   evaluatePromotionProposal,
   EXIT_CLEARANCE_DEPARTMENTS,
   formatCertificateNo,
+  formatLeavingCertificateNo,
   formatTransferLetterNo,
+  signVerificationPayload,
+  verifyVerificationSignature,
 } from "./transitions.logic.js";
+import {
+  CURRICULUM_LEAVING_PROFILES,
+  DOCUMENT_TEMPLATE_SCHEMAS,
+  getCurriculumLeavingProfile,
+} from "./transitions.templates.js";
+
+function attachDocumentVerification(
+  templateType,
+  { recordId, referenceNo, schoolId, schoolCode },
+) {
+  if (!referenceNo) {
+    return { verificationCode: null, verificationSig: null };
+  }
+  return {
+    verificationCode: computeDocumentVerificationCode({
+      templateType,
+      referenceNo,
+      schoolCode,
+    }),
+    verificationSig: signVerificationPayload(
+      { templateType, referenceNo, recordId, schoolId },
+      env.DOC_VERIFICATION_SECRET,
+    ),
+  };
+}
+
+async function applySchoolRlsScope(schoolId) {
+  if (isDatabaseMocked() || env.NODE_ENV === "test" || !schoolId) return;
+  try {
+    await setDatabaseRlsContext({ schoolId });
+  } catch {
+    // Outside request transaction (e.g., direct service unit test)
+  }
+}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -429,6 +474,120 @@ async function nextTransferLetterSequence(tx, schoolId) {
   return Number(row?.total || 0) + 1;
 }
 
+function deriveLeavingCertificateNo(certificateNo, schoolName, year, fallbackSeq = 1) {
+  if (certificateNo && String(certificateNo).startsWith("CERT-")) {
+    return String(certificateNo).replace(/^CERT-/, "LC-");
+  }
+  return formatLeavingCertificateNo(
+    schoolName,
+    year || new Date().getUTCFullYear(),
+    fallbackSeq,
+  );
+}
+
+async function getStudentCurriculumContextMap(db, schoolId, studentIds) {
+  const cleanIds = [...new Set((studentIds || []).filter(Boolean))];
+  if (!cleanIds.length) return new Map();
+
+  const [enrollmentRows, activityRows] = await Promise.all([
+    db
+      .select({
+        studentId: enrollments.studentId,
+        streamId: enrollments.streamId,
+        classLevelId: classLevels.id,
+        className: classLevels.name,
+        curriculum: classLevels.curriculum,
+        isFinal: classLevels.isFinal,
+      })
+      .from(enrollments)
+      .innerJoin(streams, eq(streams.id, enrollments.streamId))
+      .innerJoin(classLevels, eq(classLevels.id, streams.classLevelId))
+      .where(
+        and(
+          eq(enrollments.schoolId, schoolId),
+          inArray(enrollments.studentId, cleanIds),
+        ),
+      ),
+    db
+      .select({
+        studentId: activityMemberships.studentId,
+        activityName: activities.name,
+        role: activityMemberships.role,
+      })
+      .from(activityMemberships)
+      .innerJoin(activities, eq(activities.id, activityMemberships.activityId))
+      .where(
+        and(
+          eq(activityMemberships.schoolId, schoolId),
+          inArray(activityMemberships.studentId, cleanIds),
+        ),
+      ),
+  ]);
+
+  const streamIds = [...new Set(enrollmentRows.map((r) => r.streamId).filter(Boolean))];
+  const classSubjectRows = streamIds.length
+    ? await db
+        .select({
+          streamId: classSubjects.streamId,
+          subjectName: subjects.name,
+          subjectCode: subjects.code,
+          curriculum: subjects.curriculum,
+        })
+        .from(classSubjects)
+        .innerJoin(subjects, eq(subjects.id, classSubjects.subjectId))
+        .where(
+          and(
+            eq(classSubjects.schoolId, schoolId),
+            inArray(classSubjects.streamId, streamIds),
+          ),
+        )
+    : [];
+
+  const subjectsByStream = new Map();
+  for (const row of classSubjectRows) {
+    if (!subjectsByStream.has(row.streamId)) {
+      subjectsByStream.set(row.streamId, []);
+    }
+    const existing = subjectsByStream.get(row.streamId);
+    if (!existing.some((item) => item.name === row.subjectName)) {
+      existing.push({
+        name: row.subjectName,
+        code: row.subjectCode,
+        curriculum: row.curriculum,
+      });
+    }
+  }
+
+  const contextMap = new Map();
+  for (const studentId of cleanIds) {
+    const stuEnrs = enrollmentRows.filter((r) => r.studentId === studentId);
+    const preferredEnr = stuEnrs.find((r) => r.isFinal) || stuEnrs[0] || null;
+    const curriculum = preferredEnr?.curriculum || null;
+    const subjectNames = [];
+    for (const enr of stuEnrs) {
+      for (const subj of subjectsByStream.get(enr.streamId) || []) {
+        if (!subjectNames.includes(subj.name)) {
+          subjectNames.push(subj.name);
+        }
+      }
+    }
+    const stuActivities = activityRows
+      .filter((a) => a.studentId === studentId)
+      .map((a) => (a.role && a.role !== "MEMBER" ? `${a.activityName} (${a.role})` : a.activityName));
+    const uniqueActivities = [...new Set(stuActivities)];
+
+    contextMap.set(studentId, {
+      curriculum,
+      className: preferredEnr?.className || null,
+      subjectsStudied: subjectNames,
+      cocurricularSummary: uniqueActivities.length
+        ? uniqueActivities.join(", ")
+        : null,
+    });
+  }
+  return contextMap;
+}
+
 export class TransitionsService {
   static async syncExpiredSuspensions(schoolId, dbOrTx = getDatabase()) {
     const today = todayIso();
@@ -645,6 +804,495 @@ export class TransitionsService {
         pendingTransfersIn: Number(pendingTransfersInRow[0]?.total || 0),
         activeSuspensions: Number(activeSuspensionsRow[0]?.total || 0),
       },
+    };
+  }
+
+  static async getDocumentTemplates() {
+    return {
+      templates: DOCUMENT_TEMPLATE_SCHEMAS,
+      curricula: CURRICULUM_LEAVING_PROFILES,
+    };
+  }
+
+  static async verifyPublicDocument({ code, type, school: schoolCode, sig }) {
+    const cleanCode = String(code || "").trim();
+    const normalizedCode = cleanCode.toUpperCase();
+    const db = getDatabase();
+
+    if (isDatabaseMocked()) {
+      return {
+        valid: false,
+        status: "NOT_FOUND",
+        message: "No matching transition document was found in institutional records.",
+        documentType: type || null,
+        referenceNo: cleanCode,
+        verificationCode: /^SMIS-[0-9A-F]{8}$/.test(normalizedCode)
+          ? normalizedCode
+          : null,
+        signatureVerified: sig ? false : null,
+      };
+    }
+
+    let candidateSchools = [];
+    if (schoolCode) {
+      candidateSchools = await db
+        .select({
+          id: schools.id,
+          schoolName: schools.schoolName,
+          schoolCode: schools.schoolCode,
+          schoolLocation: schools.schoolLocation,
+        })
+        .from(schools)
+        .where(ilike(schools.schoolCode, schoolCode.trim()))
+        .limit(5);
+      if (!candidateSchools.length) {
+        return {
+          valid: false,
+          status: "NOT_FOUND",
+          message: "No issuing institution matched the provided verification code.",
+          documentType: type || null,
+          referenceNo: cleanCode,
+          verificationCode: /^SMIS-[0-9A-F]{8}$/.test(normalizedCode)
+            ? normalizedCode
+            : null,
+          signatureVerified: sig ? false : null,
+        };
+      }
+    } else {
+      const allSchools = await db
+        .select({
+          id: schools.id,
+          schoolName: schools.schoolName,
+          schoolCode: schools.schoolCode,
+          schoolLocation: schools.schoolLocation,
+        })
+        .from(schools)
+        .limit(50);
+
+      const refPrefixMatch = normalizedCode.match(/^(?:CERT|LC|TR)-([A-Z0-9]{2,5})-/);
+      if (refPrefixMatch) {
+        const hint = refPrefixMatch[1];
+        const prioritized = allSchools.filter((s) =>
+          schoolInitials(s.schoolName || "").toUpperCase().startsWith(hint),
+        );
+        const rest = allSchools.filter((s) => !prioritized.includes(s));
+        candidateSchools = [...prioritized, ...rest];
+      } else {
+        candidateSchools = allSchools;
+      }
+    }
+
+    const schemaByType = new Map(
+      DOCUMENT_TEMPLATE_SCHEMAS.map((item) => [item.id, item]),
+    );
+    const isShortVerificationCode = /^SMIS-[0-9A-F]{8}$/.test(normalizedCode);
+
+    const buildPublicResult = ({
+      schoolRow,
+      templateType,
+      referenceNo,
+      recordId,
+      student,
+      className = null,
+      curriculum = null,
+      issuedAt = null,
+      valid,
+      status,
+      message,
+      details = {},
+    }) => {
+      const schema = schemaByType.get(templateType);
+      const verificationCode = computeDocumentVerificationCode({
+        templateType,
+        referenceNo,
+        schoolCode: schoolRow.schoolCode,
+      });
+      let signatureVerified = null;
+      let finalValid = valid;
+      let finalStatus = status;
+      let finalMessage = message;
+
+      if (sig) {
+        signatureVerified = verifyVerificationSignature(
+          {
+            templateType,
+            referenceNo,
+            recordId,
+            schoolId: schoolRow.id,
+          },
+          sig,
+          env.DOC_VERIFICATION_SECRET,
+        );
+        if (!signatureVerified) {
+          finalValid = false;
+          finalStatus = "INVALID";
+          finalMessage =
+            "Digital verification signature does not match this institutional record. Document details may have been tampered with.";
+        }
+      }
+
+      const loc =
+        schoolRow.schoolLocation && typeof schoolRow.schoolLocation === "object"
+          ? schoolRow.schoolLocation
+          : {};
+
+      return {
+        valid: finalValid,
+        status: finalStatus,
+        message: finalMessage,
+        documentType: templateType,
+        documentTitle: schema?.title || "School Transition Document",
+        documentCode: schema?.documentCode || "FORM SMIS",
+        referenceNo,
+        verificationCode,
+        signatureVerified,
+        issuedAt,
+        school: {
+          schoolName: schoolRow.schoolName,
+          schoolCode: schoolRow.schoolCode,
+          county: loc.county || "",
+        },
+        student: {
+          fullName: fullNameOf(student),
+          admissionNo: student?.admissionNo || null,
+          className,
+          curriculum,
+        },
+        details,
+      };
+    };
+
+    for (const candidateSchool of candidateSchools) {
+      await applySchoolRlsScope(candidateSchool.id);
+
+      // 1. Graduation Certificate or Curriculum Leaving Certificate
+      if (
+        !type ||
+        type === "graduation-certificate" ||
+        type === "leaving-certificate"
+      ) {
+        const certLookup = normalizedCode.startsWith("LC-")
+          ? cleanCode.replace(/^LC-/i, "CERT-")
+          : cleanCode;
+        const gradRows = await db
+          .select({
+            record: graduationRecords,
+            firstName: students.firstName,
+            middleName: students.middleName,
+            lastName: students.lastName,
+            admissionNo: students.admissionNo,
+            lifecycleStatus: students.lifecycleStatus,
+            academicYearName: academicYears.name,
+            className: classLevels.name,
+            curriculum: classLevels.curriculum,
+          })
+          .from(graduationRecords)
+          .innerJoin(students, eq(students.id, graduationRecords.studentId))
+          .innerJoin(
+            academicYears,
+            eq(academicYears.id, graduationRecords.academicYearId),
+          )
+          .leftJoin(
+            classLevels,
+            eq(classLevels.id, graduationRecords.classLevelId),
+          )
+          .where(
+            isShortVerificationCode
+              ? eq(graduationRecords.schoolId, candidateSchool.id)
+              : and(
+                  eq(graduationRecords.schoolId, candidateSchool.id),
+                  ilike(graduationRecords.certificateNo, certLookup),
+                ),
+          )
+          .limit(isShortVerificationCode ? 100 : 1);
+
+        for (const row of gradRows) {
+          const leavingRef = deriveLeavingCertificateNo(
+            row.record.certificateNo,
+            candidateSchool.schoolName,
+            row.record.ceremonyDate
+              ? Number(String(row.record.ceremonyDate).slice(0, 4))
+              : null,
+          );
+          let resolvedType =
+            type ||
+            (normalizedCode.startsWith("LC-")
+              ? "leaving-certificate"
+              : "graduation-certificate");
+          let refNo =
+            resolvedType === "leaving-certificate"
+              ? leavingRef
+              : row.record.certificateNo;
+
+          if (isShortVerificationCode) {
+            const gradCode = computeDocumentVerificationCode({
+              templateType: "graduation-certificate",
+              referenceNo: row.record.certificateNo,
+              schoolCode: candidateSchool.schoolCode,
+            });
+            const lcCode = computeDocumentVerificationCode({
+              templateType: "leaving-certificate",
+              referenceNo: leavingRef,
+              schoolCode: candidateSchool.schoolCode,
+            });
+            if (normalizedCode === lcCode) {
+              resolvedType = "leaving-certificate";
+              refNo = leavingRef;
+            } else if (normalizedCode === gradCode) {
+              resolvedType = "graduation-certificate";
+              refNo = row.record.certificateNo;
+            } else {
+              continue;
+            }
+          }
+
+          const revoked = row.lifecycleStatus === "ACTIVE";
+          return buildPublicResult({
+            schoolRow: candidateSchool,
+            templateType: resolvedType,
+            referenceNo: refNo,
+            recordId: row.record.id,
+            student: row,
+            className: row.className || null,
+            curriculum: row.curriculum || "KCSE",
+            issuedAt: row.record.ceremonyDate || row.record.issuedAt,
+            valid: !revoked,
+            status: revoked ? "REVOKED" : "VERIFIED",
+            message: revoked
+              ? "This credential has been reversed or superseded in official school records."
+              : resolvedType === "leaving-certificate"
+                ? "Verified authentic School Leaving Certificate issued upon curriculum completion."
+                : "Verified authentic Graduation Certificate issued by this institution.",
+            details: {
+              academicYear: row.academicYearName,
+              ceremonyDate: row.record.ceremonyDate,
+              finalResultsRef: row.record.finalResultsRef || null,
+              lifecycleStatus: row.lifecycleStatus,
+            },
+          });
+        }
+      }
+
+      // 2. Transfer Out Letter
+      if (!type || type === "transfer-out") {
+        const transferOutRows = await db
+          .select({
+            transfer: transfersOut,
+            firstName: students.firstName,
+            middleName: students.middleName,
+            lastName: students.lastName,
+            admissionNo: students.admissionNo,
+            lifecycleStatus: students.lifecycleStatus,
+          })
+          .from(transfersOut)
+          .innerJoin(students, eq(students.id, transfersOut.studentId))
+          .where(
+            isShortVerificationCode
+              ? and(
+                  eq(transfersOut.schoolId, candidateSchool.id),
+                  sql`${transfersOut.transferLetterNo} IS NOT NULL`,
+                )
+              : and(
+                  eq(transfersOut.schoolId, candidateSchool.id),
+                  ilike(transfersOut.transferLetterNo, cleanCode),
+                ),
+          )
+          .limit(isShortVerificationCode ? 100 : 1);
+
+        for (const row of transferOutRows) {
+          if (isShortVerificationCode) {
+            const expectedCode = computeDocumentVerificationCode({
+              templateType: "transfer-out",
+              referenceNo: row.transfer.transferLetterNo,
+              schoolCode: candidateSchool.schoolCode,
+            });
+            if (normalizedCode !== expectedCode) continue;
+          }
+          const isCompleted = row.transfer.status === "COMPLETED";
+          const isRevoked =
+            row.transfer.status === "CANCELLED" ||
+            (isCompleted && row.lifecycleStatus === "ACTIVE");
+          return buildPublicResult({
+            schoolRow: candidateSchool,
+            templateType: "transfer-out",
+            referenceNo: row.transfer.transferLetterNo,
+            recordId: row.transfer.id,
+            student: row,
+            issuedAt: row.transfer.issuedAt || row.transfer.effectiveDate,
+            valid: isCompleted && !isRevoked,
+            status: isRevoked ? "REVOKED" : isCompleted ? "VERIFIED" : "PENDING",
+            message: isRevoked
+              ? "This transfer release letter was cancelled or student status was subsequently reversed."
+              : isCompleted
+                ? "Verified official Transfer-Out Letter issued upon completed exit clearance."
+                : "Transfer-out request exists in school records and is awaiting completion.",
+            details: {
+              destinationSchool: row.transfer.destinationSchool,
+              effectiveDate: row.transfer.effectiveDate,
+              transferStatus: row.transfer.status,
+              documentsReleased: Boolean(row.transfer.documentsReleased),
+            },
+          });
+        }
+      }
+
+      // 3. Exit Clearance Form
+      if (!type || type === "exit-clearance") {
+        const admLookup = normalizedCode.startsWith("CLR-")
+          ? cleanCode.replace(/^CLR-/i, "")
+          : cleanCode;
+        const clearanceRows = await db
+          .select({
+            clearance: exitClearances,
+            firstName: students.firstName,
+            middleName: students.middleName,
+            lastName: students.lastName,
+            admissionNo: students.admissionNo,
+            lifecycleStatus: students.lifecycleStatus,
+          })
+          .from(exitClearances)
+          .innerJoin(students, eq(students.id, exitClearances.studentId))
+          .where(
+            isShortVerificationCode
+              ? eq(exitClearances.schoolId, candidateSchool.id)
+              : and(
+                  eq(exitClearances.schoolId, candidateSchool.id),
+                  ilike(students.admissionNo, admLookup),
+                ),
+          )
+          .orderBy(desc(exitClearances.createdAt))
+          .limit(isShortVerificationCode ? 100 : 1);
+
+        for (const row of clearanceRows) {
+          const refNo = `CLR-${row.admissionNo}`;
+          if (isShortVerificationCode) {
+            const expectedCode = computeDocumentVerificationCode({
+              templateType: "exit-clearance",
+              referenceNo: refNo,
+              schoolCode: candidateSchool.schoolCode,
+            });
+            if (normalizedCode !== expectedCode) continue;
+          }
+          const isVerified = ["CLEARED", "WAIVED"].includes(
+            row.clearance.status,
+          );
+          return buildPublicResult({
+            schoolRow: candidateSchool,
+            templateType: "exit-clearance",
+            referenceNo: refNo,
+            recordId: row.clearance.id,
+            student: row,
+            issuedAt: row.clearance.completedAt || row.clearance.createdAt,
+            valid: isVerified,
+            status: isVerified ? "VERIFIED" : "PENDING",
+            message: isVerified
+              ? `Verified Exit Clearance record (${row.clearance.status}).`
+              : "Exit clearance record exists but departmental sign-offs are still pending.",
+            details: {
+              exitType: row.clearance.exitType,
+              clearanceStatus: row.clearance.status,
+              completedAt: row.clearance.completedAt,
+            },
+          });
+        }
+      }
+
+      // 4. Transfer In Placement Letter
+      if (!type || type === "transfer-in") {
+        const admLookup = normalizedCode.startsWith("TI-")
+          ? cleanCode.replace(/^TI-/i, "")
+          : cleanCode;
+        const transferInRows = await db
+          .select({
+            transfer: transfersIn,
+            className: classLevels.name,
+            curriculum: classLevels.curriculum,
+            streamName: streams.name,
+            academicYearName: academicYears.name,
+            firstName: students.firstName,
+            middleName: students.middleName,
+            lastName: students.lastName,
+            admissionNo: students.admissionNo,
+          })
+          .from(transfersIn)
+          .innerJoin(
+            classLevels,
+            eq(classLevels.id, transfersIn.placementClassLevelId),
+          )
+          .leftJoin(streams, eq(streams.id, transfersIn.placementStreamId))
+          .leftJoin(
+            academicYears,
+            eq(academicYears.id, transfersIn.academicYearId),
+          )
+          .leftJoin(students, eq(students.id, transfersIn.studentId))
+          .where(
+            isShortVerificationCode
+              ? eq(transfersIn.schoolId, candidateSchool.id)
+              : and(
+                  eq(transfersIn.schoolId, candidateSchool.id),
+                  or(
+                    ilike(transfersIn.previousAdmissionNo, admLookup),
+                    ilike(students.admissionNo, admLookup),
+                  ),
+                ),
+          )
+          .orderBy(desc(transfersIn.createdAt))
+          .limit(isShortVerificationCode ? 100 : 1);
+
+        for (const row of transferInRows) {
+          const refNo = `TI-${row.transfer.previousAdmissionNo || row.transfer.id.slice(0, 8).toUpperCase()}`;
+          if (isShortVerificationCode) {
+            const expectedCode = computeDocumentVerificationCode({
+              templateType: "transfer-in",
+              referenceNo: refNo,
+              schoolCode: candidateSchool.schoolCode,
+            });
+            if (normalizedCode !== expectedCode) continue;
+          }
+          const isApproved = row.transfer.status === "APPROVED";
+          const isRejected = row.transfer.status === "REJECTED";
+          return buildPublicResult({
+            schoolRow: candidateSchool,
+            templateType: "transfer-in",
+            referenceNo: refNo,
+            recordId: row.transfer.id,
+            student: row,
+            className: row.className || null,
+            curriculum: row.curriculum || null,
+            issuedAt: row.transfer.approvedAt || row.transfer.createdAt,
+            valid: isApproved,
+            status: isRejected
+              ? "REVOKED"
+              : isApproved
+                ? "VERIFIED"
+                : "PENDING",
+            message: isRejected
+              ? "This incoming transfer placement application was declined."
+              : isApproved
+                ? "Verified official Transfer-In Placement Letter."
+                : "Incoming transfer placement record is awaiting administrative approval.",
+            details: {
+              previousSchool: row.transfer.previousSchool,
+              previousClass: row.transfer.previousClass,
+              placementClass: row.streamName
+                ? `${row.className} — ${row.streamName}`
+                : row.className,
+              academicYear: row.academicYearName || null,
+              approvalStatus: row.transfer.status,
+            },
+          });
+        }
+      }
+    }
+
+    return {
+      valid: false,
+      status: "NOT_FOUND",
+      message: "No matching transition document was found in institutional records.",
+      documentType: type || null,
+      referenceNo: cleanCode,
+      verificationCode: isShortVerificationCode ? normalizedCode : null,
+      signatureVerified: sig ? false : null,
     };
   }
 
@@ -2284,11 +2932,36 @@ export class TransitionsService {
       itemsByClearance.get(item.clearanceId).push(item);
     }
 
+    const [school, curriculumMap] = await Promise.all([
+      getSchoolInfo(db, schoolId),
+      getStudentCurriculumContextMap(db, schoolId, [studentId]),
+    ]);
+    const curriculumCtx = curriculumMap.get(studentId) || {};
+    const gradClassIds = gradRows.map((g) => g.classLevelId).filter(Boolean);
+    const gradClassRows = gradClassIds.length
+      ? await db
+          .select({
+            id: classLevels.id,
+            name: classLevels.name,
+            curriculum: classLevels.curriculum,
+          })
+          .from(classLevels)
+          .where(inArray(classLevels.id, gradClassIds))
+      : [];
+    const gradClassMap = new Map(gradClassRows.map((c) => [c.id, c]));
+
     return {
       student: {
         id: student.id,
         admissionNo: student.admissionNo,
         fullName: fullNameOf(student),
+        dateOfBirth: student.dateOfBirth || null,
+        gender: student.gender || null,
+        admissionDate: student.admissionDate || null,
+        className: curriculumCtx.className || null,
+        curriculum: curriculumCtx.curriculum || "KCSE",
+        subjectsStudied: curriculumCtx.subjectsStudied || [],
+        cocurricularSummary: curriculumCtx.cocurricularSummary || null,
         lifecycleStatus: student.lifecycleStatus,
         isRepeating: student.isRepeating,
         isActive: student.isActive,
@@ -2301,13 +2974,74 @@ export class TransitionsService {
       suspensions: suspensionRows,
       activeSuspension:
         suspensionRows.find((s) => !s.reinstatedAt) || null,
-      transfersOut: transferOutRows,
-      transfersIn: transferInRows,
+      transfersOut: transferOutRows.map((t) => ({
+        ...t,
+        ...attachDocumentVerification("transfer-out", {
+          recordId: t.id,
+          referenceNo: t.transferLetterNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
+      })),
+      transfersIn: transferInRows.map((t) => ({
+        ...t,
+        ...attachDocumentVerification("transfer-in", {
+          recordId: t.id,
+          referenceNo: `TI-${t.previousAdmissionNo || t.id.slice(0, 8).toUpperCase()}`,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
+      })),
       clearances: clearanceRows.map((c) => ({
         ...c,
         items: itemsByClearance.get(c.id) || [],
+        ...attachDocumentVerification("exit-clearance", {
+          recordId: c.id,
+          referenceNo: `CLR-${student.admissionNo}`,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
       })),
-      graduations: gradRows,
+      graduations: gradRows.map((g, idx) => {
+        const cls = g.classLevelId ? gradClassMap.get(g.classLevelId) : null;
+        const curriculumCode = cls?.curriculum || curriculumCtx.curriculum || "KCSE";
+        const profile = getCurriculumLeavingProfile(curriculumCode);
+        const leavingCertificateNo = deriveLeavingCertificateNo(
+          g.certificateNo,
+          school.schoolName,
+          g.ceremonyDate ? Number(String(g.ceremonyDate).slice(0, 4)) : null,
+          idx + 1,
+        );
+        const gradVerify = attachDocumentVerification("graduation-certificate", {
+          recordId: g.id,
+          referenceNo: g.certificateNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        });
+        const leavingVerify = attachDocumentVerification("leaving-certificate", {
+          recordId: g.id,
+          referenceNo: leavingCertificateNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        });
+        return {
+          ...g,
+          className: cls?.name || curriculumCtx.className || null,
+          curriculum: curriculumCode,
+          dateOfBirth: student.dateOfBirth || null,
+          gender: student.gender || null,
+          admissionDate: student.admissionDate || null,
+          completionDate: g.ceremonyDate,
+          leavingCertificateNo,
+          ...gradVerify,
+          leavingVerificationCode: leavingVerify.verificationCode,
+          leavingVerificationSig: leavingVerify.verificationSig,
+          subjectsStudied: curriculumCtx.subjectsStudied?.length
+            ? curriculumCtx.subjectsStudied
+            : profile.defaultSubjects,
+          cocurricularSummary: curriculumCtx.cocurricularSummary || null,
+        };
+      }),
     };
   }
 
@@ -2846,6 +3580,7 @@ export class TransitionsService {
       ]),
     );
 
+    const school = await getSchoolInfo(db, schoolId);
     const total = Number(totalRow?.total || 0);
     return {
       items: rows.map((r) => ({
@@ -2854,6 +3589,12 @@ export class TransitionsService {
         studentName: fullNameOf(r),
         lifecycleStatus: r.lifecycleStatus,
         clearance: clearanceMap.get(r.transfer.id) || null,
+        ...attachDocumentVerification("transfer-out", {
+          recordId: r.transfer.id,
+          referenceNo: r.transfer.transferLetterNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
       })),
       total,
       page,
@@ -3253,6 +3994,7 @@ export class TransitionsService {
       itemsMap.get(item.clearanceId).push(item);
     }
 
+    const school = await getSchoolInfo(db, schoolId);
     const total = Number(totalRow?.total || 0);
     return {
       items: rows.map((r) => ({
@@ -3261,6 +4003,12 @@ export class TransitionsService {
         studentName: fullNameOf(r),
         lifecycleStatus: r.lifecycleStatus,
         items: itemsMap.get(r.clearance.id) || [],
+        ...attachDocumentVerification("exit-clearance", {
+          recordId: r.clearance.id,
+          referenceNo: `CLR-${r.admissionNo}`,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
       })),
       total,
       page,
@@ -3442,9 +4190,13 @@ export class TransitionsService {
         firstName: students.firstName,
         middleName: students.middleName,
         lastName: students.lastName,
+        dateOfBirth: students.dateOfBirth,
+        gender: students.gender,
+        admissionDate: students.admissionDate,
         lifecycleStatus: students.lifecycleStatus,
         academicYearName: academicYears.name,
         className: classLevels.name,
+        curriculum: classLevels.curriculum,
       })
       .from(graduationRecords)
       .innerJoin(students, eq(students.id, graduationRecords.studentId))
@@ -3461,16 +4213,61 @@ export class TransitionsService {
       .limit(pageSize)
       .offset((page - 1) * pageSize);
 
+    const [school, curriculumMap] = await Promise.all([
+      getSchoolInfo(db, schoolId),
+      getStudentCurriculumContextMap(
+        db,
+        schoolId,
+        rows.map((r) => r.record.studentId),
+      ),
+    ]);
+
     const total = Number(totalRow?.total || 0);
     return {
-      items: rows.map((r) => ({
-        ...r.record,
-        admissionNo: r.admissionNo,
-        studentName: fullNameOf(r),
-        lifecycleStatus: r.lifecycleStatus,
-        academicYearName: r.academicYearName,
-        className: r.className || null,
-      })),
+      items: rows.map((r, idx) => {
+        const ctx = curriculumMap.get(r.record.studentId) || {};
+        const curriculumCode = r.curriculum || ctx.curriculum || "KCSE";
+        const profile = getCurriculumLeavingProfile(curriculumCode);
+        const leavingCertificateNo = deriveLeavingCertificateNo(
+          r.record.certificateNo,
+          school.schoolName,
+          r.record.ceremonyDate ? Number(String(r.record.ceremonyDate).slice(0, 4)) : null,
+          idx + 1,
+        );
+        const gradVerify = attachDocumentVerification("graduation-certificate", {
+          recordId: r.record.id,
+          referenceNo: r.record.certificateNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        });
+        const leavingVerify = attachDocumentVerification("leaving-certificate", {
+          recordId: r.record.id,
+          referenceNo: leavingCertificateNo,
+          schoolId,
+          schoolCode: school.schoolCode,
+        });
+        return {
+          ...r.record,
+          admissionNo: r.admissionNo,
+          studentName: fullNameOf(r),
+          dateOfBirth: r.dateOfBirth || null,
+          gender: r.gender || null,
+          admissionDate: r.admissionDate || null,
+          lifecycleStatus: r.lifecycleStatus,
+          academicYearName: r.academicYearName,
+          className: r.className || ctx.className || null,
+          curriculum: curriculumCode,
+          completionDate: r.record.ceremonyDate,
+          leavingCertificateNo,
+          ...gradVerify,
+          leavingVerificationCode: leavingVerify.verificationCode,
+          leavingVerificationSig: leavingVerify.verificationSig,
+          subjectsStudied: ctx.subjectsStudied?.length
+            ? ctx.subjectsStudied
+            : profile.defaultSubjects,
+          cocurricularSummary: ctx.cocurricularSummary || null,
+        };
+      }),
       total,
       page,
       pageSize,
@@ -3938,6 +4735,7 @@ export class TransitionsService {
           )
         : rows;
 
+    const school = await getSchoolInfo(db, schoolId);
     const total = Number(totalRow?.total || 0);
     return {
       items: scopedRows.map((r) => ({
@@ -3951,6 +4749,12 @@ export class TransitionsService {
               .join(" ")
           : null,
         studentAdmissionNo: r.studentAdmissionNo || null,
+        ...attachDocumentVerification("transfer-in", {
+          recordId: r.transfer.id,
+          referenceNo: `TI-${r.transfer.previousAdmissionNo || r.transfer.id.slice(0, 8).toUpperCase()}`,
+          schoolId,
+          schoolCode: school.schoolCode,
+        }),
       })),
       total,
       page,
@@ -4292,6 +5096,7 @@ export class TransitionsService {
             record: graduationRecords,
             academicYearName: academicYears.name,
             className: classLevels.name,
+            curriculum: classLevels.curriculum,
           })
           .from(graduationRecords)
           .innerJoin(
@@ -4309,6 +5114,8 @@ export class TransitionsService {
             ),
           ),
       ]);
+
+    const curriculumMap = await getStudentCurriculumContextMap(db, schoolId, studentIds);
 
     const clearanceIds = clearances.map((c) => c.id);
     const clearanceItems = clearanceIds.length
@@ -4335,25 +5142,91 @@ export class TransitionsService {
       children: linkedStudents.map(({ student }) => {
         const clr = clearances.find((c) => c.studentId === student.id) || null;
         const grad = gradRows.find((g) => g.record.studentId === student.id);
+        const ctx = curriculumMap.get(student.id) || {};
+        const curriculumCode = grad?.curriculum || ctx.curriculum || "KCSE";
+        const profile = getCurriculumLeavingProfile(curriculumCode);
+        const transferOutItem =
+          transferOutRows.find((t) => t.studentId === student.id) || null;
+        const leavingCertificateNo = grad
+          ? deriveLeavingCertificateNo(
+              grad.record.certificateNo,
+              school.schoolName,
+              grad.record.ceremonyDate
+                ? Number(String(grad.record.ceremonyDate).slice(0, 4))
+                : null,
+            )
+          : null;
+        const gradVerify = grad
+          ? attachDocumentVerification("graduation-certificate", {
+              recordId: grad.record.id,
+              referenceNo: grad.record.certificateNo,
+              schoolId,
+              schoolCode: school.schoolCode,
+            })
+          : {};
+        const leavingVerify = grad
+          ? attachDocumentVerification("leaving-certificate", {
+              recordId: grad.record.id,
+              referenceNo: leavingCertificateNo,
+              schoolId,
+              schoolCode: school.schoolCode,
+            })
+          : {};
         return {
           id: student.id,
           admissionNo: student.admissionNo,
           fullName: fullNameOf(student),
+          dateOfBirth: student.dateOfBirth || null,
+          gender: student.gender || null,
+          admissionDate: student.admissionDate || null,
+          className: grad?.className || ctx.className || null,
+          curriculum: curriculumCode,
           lifecycleStatus: student.lifecycleStatus,
           isSuspended: student.isSuspended,
           history: changes
             .filter((c) => c.studentId === student.id)
             .slice(0, 15),
           clearance: clr
-            ? { ...clr, items: itemsByClearanceId.get(clr.id) || [] }
+            ? {
+                ...clr,
+                items: itemsByClearanceId.get(clr.id) || [],
+                ...attachDocumentVerification("exit-clearance", {
+                  recordId: clr.id,
+                  referenceNo: `CLR-${student.admissionNo}`,
+                  schoolId,
+                  schoolCode: school.schoolCode,
+                }),
+              }
             : null,
-          transferOut:
-            transferOutRows.find((t) => t.studentId === student.id) || null,
+          transferOut: transferOutItem
+            ? {
+                ...transferOutItem,
+                ...attachDocumentVerification("transfer-out", {
+                  recordId: transferOutItem.id,
+                  referenceNo: transferOutItem.transferLetterNo,
+                  schoolId,
+                  schoolCode: school.schoolCode,
+                }),
+              }
+            : null,
           graduation: grad
             ? {
                 ...grad.record,
                 academicYearName: grad.academicYearName,
-                className: grad.className || null,
+                className: grad.className || ctx.className || null,
+                curriculum: curriculumCode,
+                dateOfBirth: student.dateOfBirth || null,
+                gender: student.gender || null,
+                admissionDate: student.admissionDate || null,
+                completionDate: grad.record.ceremonyDate,
+                leavingCertificateNo,
+                ...gradVerify,
+                leavingVerificationCode: leavingVerify.verificationCode,
+                leavingVerificationSig: leavingVerify.verificationSig,
+                subjectsStudied: ctx.subjectsStudied?.length
+                  ? ctx.subjectsStudied
+                  : profile.defaultSubjects,
+                cocurricularSummary: ctx.cocurricularSummary || null,
               }
             : null,
         };

@@ -407,7 +407,140 @@ export const devMockSchoolApi = {
   },
 
   getEvents({ date, fromDate, toDate, limit = 20 } = {}) {
+    const store = readStore();
     const todayIso = isoDaysFromToday(0);
+    const effectiveFrom = date || fromDate || todayIso;
+    const effectiveTo = date || toDate || null;
+
+    const termEvents = (store.terms || []).flatMap((term) => {
+      const items = [];
+      if (term.startDate) {
+        items.push({
+          id: `dev-term-start-${term.id}`,
+          category: "ACADEMIC",
+          categoryLabel: "Academic date",
+          title: `${term.name} opens`,
+          subtitle: term.academicYearName || "Academic calendar",
+          date: term.startDate,
+        });
+      }
+      if (term.endDate) {
+        items.push({
+          id: `dev-term-end-${term.id}`,
+          category: "ACADEMIC",
+          categoryLabel: "Academic date",
+          title: `${term.name} closes`,
+          subtitle: term.academicYearName || "Academic calendar",
+          date: term.endDate,
+        });
+      }
+      if (term.startDate && term.endDate) {
+        const start = new Date(`${term.startDate}T00:00:00.000Z`);
+        const end = new Date(`${term.endDate}T00:00:00.000Z`);
+        const days = Math.round((end.getTime() - start.getTime()) / 86_400_000);
+        if (days >= 45) {
+          const mid = new Date(start.getTime() + Math.floor(days / 2) * 86_400_000);
+          mid.setUTCDate(mid.getUTCDate() + (4 - mid.getUTCDay()));
+          const breakStart = mid.toISOString().slice(0, 10);
+          mid.setUTCDate(mid.getUTCDate() + 1);
+          const breakEnd = mid.toISOString().slice(0, 10);
+          items.push({
+            id: `dev-midbreak-${term.id}`,
+            category: "HOLIDAY",
+            categoryLabel: "Mid-term break",
+            title: `${term.name} Mid-Term Break`,
+            subtitle: `${term.academicYearName || "Academic year"} · School closed`,
+            date: breakStart,
+            endDate: breakEnd,
+          });
+        }
+      }
+      return items;
+    });
+
+    const horizonEnd = effectiveTo || `${Number(effectiveFrom.slice(0, 4)) + 1}-12-31`;
+    const startYear = Number(effectiveFrom.slice(0, 4)) || 2026;
+    const endYear = Math.min(startYear + 2, Number(horizonEnd.slice(0, 4)) || startYear);
+    const holidayEvents = [];
+    for (let yr = startYear; yr <= endYear; yr += 1) {
+      holidayEvents.push(
+        {
+          id: `dev-hol-ny-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "New Year's Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-01-01`,
+        },
+        {
+          id: `dev-hol-labour-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Labour Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-05-01`,
+        },
+        {
+          id: `dev-hol-madaraka-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Madaraka Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-06-01`,
+        },
+        {
+          id: `dev-hol-mazingira-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Mazingira Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-10-10`,
+        },
+        {
+          id: `dev-hol-mashujaa-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Mashujaa Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-10-20`,
+        },
+        {
+          id: `dev-hol-founders-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "School holiday",
+          title: "Founders & Thanksgiving Holiday",
+          subtitle: "School calendar holiday · No classes",
+          date: `${yr}-11-06`,
+        },
+        {
+          id: `dev-hol-term3-break-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Term holiday",
+          title: "December School Holiday Begins",
+          subtitle: "End-of-year vacation · Campuses closed",
+          date: `${yr}-11-28`,
+          endDate: `${yr}-11-30`,
+        },
+        {
+          id: `dev-hol-jamhuri-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Jamhuri Day",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-12-12`,
+        },
+        {
+          id: `dev-hol-xmas-${yr}`,
+          category: "HOLIDAY",
+          categoryLabel: "Public holiday",
+          title: "Christmas & Boxing Day Break",
+          subtitle: "National public holiday · School closed",
+          date: `${yr}-12-25`,
+          endDate: `${yr}-12-26`,
+        },
+      );
+    }
+
     const baseEvents = [
       {
         id: "dev-evt-1",
@@ -419,23 +552,23 @@ export const devMockSchoolApi = {
       },
       {
         id: "dev-evt-2",
-        category: "ACTIVITY",
-        categoryLabel: "School activity",
-        title: "Inter-House Athletics Finals",
-        subtitle: "Main Sports Ground · 08:30 EAT",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
+        title: "Grade 6 & 9 Portfolio Moderation",
+        subtitle: "Academic Office · 08:30 EAT",
         date: isoDaysFromToday(1),
       },
       {
         id: "dev-evt-3",
         category: "EXAM",
-        categoryLabel: "Practical activity",
+        categoryLabel: "Exam",
         title: "Integrated Science Lab Practical",
         subtitle: "Term 3 · Grade 7 · Science Block",
         date: isoDaysFromToday(3),
       },
       {
         id: "dev-evt-4",
-        category: "ACTIVITY",
+        category: "ACADEMIC",
         categoryLabel: "Academic clinic",
         title: "Parents & Teachers Progress Review",
         subtitle: "All campuses · 09:00 – 15:00",
@@ -451,29 +584,87 @@ export const devMockSchoolApi = {
       },
       {
         id: "dev-evt-6",
-        category: "ACTIVITY",
-        categoryLabel: "School activity",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
         title: "Science & Robotics Innovation Fair",
         subtitle: "Acacia Hall · Open exhibition",
         date: isoDaysFromToday(16),
       },
       {
-        id: "dev-evt-7",
-        category: "ACTIVITY",
-        categoryLabel: "School term",
-        title: "Term 3 closes",
-        subtitle: "2026 Academic Calendar",
-        date: isoDaysFromToday(24),
+        id: "dev-evt-nov-exam-1",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "End-Term English Composition & Grammar",
+        subtitle: "Term 3 · ENG · 08:30 EAT",
+        date: "2026-11-16",
       },
+      {
+        id: "dev-evt-nov-exam-2",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "End-Term Mathematics Paper 1 & 2",
+        subtitle: "Term 3 · MAT · Main Examination Hall",
+        date: "2026-11-18",
+      },
+      {
+        id: "dev-evt-nov-exam-3",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "Social Studies & Religious Education",
+        subtitle: "Term 3 · SST · Grades 4–9",
+        date: "2026-11-20",
+      },
+      {
+        id: "dev-evt-nov-acad-1",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
+        title: "Prize Giving & Graduation Rehearsal",
+        subtitle: "Main Assembly Hall · 10:00 EAT",
+        date: "2026-11-24",
+      },
+      {
+        id: "dev-evt-nov-acad-2",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
+        title: "Annual Prize Giving & Report Release",
+        subtitle: "All campuses · Parents invited",
+        date: "2026-11-26",
+      },
+      {
+        id: "dev-evt-dec-acad-1",
+        category: "ACADEMIC",
+        categoryLabel: "Academic date",
+        title: "2027 Curriculum Planning & Booklist Publish",
+        subtitle: "Heads of Department · Administration",
+        date: "2026-12-04",
+      },
+      {
+        id: "dev-evt-dec-exam-1",
+        category: "EXAM",
+        categoryLabel: "Exam",
+        title: "Remedial & Scholarship Placement Test",
+        subtitle: "Admissions Board · 09:00 EAT",
+        date: "2026-12-09",
+      },
+      ...termEvents,
+      ...holidayEvents,
     ];
 
-    const effectiveFrom = date || fromDate || todayIso;
-    const effectiveTo = date || toDate || null;
+    // Deduplicate by id while preserving order
+    const seenIds = new Set();
+    const uniqueEvents = baseEvents.filter((item) => {
+      if (!item?.id || seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
+    });
 
-    const filtered = baseEvents
+    const filtered = uniqueEvents
       .filter((item) => {
-        if (date) return item.date === date;
-        if (item.date < effectiveFrom) return false;
+        if (!item?.date) return false;
+        const itemEnd =
+          item.endDate && item.endDate >= item.date ? item.endDate : item.date;
+        if (date) return item.date <= date && itemEnd >= date;
+        if (itemEnd < effectiveFrom) return false;
         if (effectiveTo && item.date > effectiveTo) return false;
         return true;
       })
@@ -488,13 +679,24 @@ export const devMockSchoolApi = {
       },
       { total: 0, exams: 0, activities: 0 },
     );
+    const categoryCounts = filtered.reduce(
+      (acc, item) => {
+        if (item.category === "EXAM") acc.exams += 1;
+        else if (item.category === "HOLIDAY") acc.holidays += 1;
+        else acc.academic += 1;
+        return acc;
+      },
+      { academic: 0, holidays: 0, exams: 0 },
+    );
 
+    const safeLimit = Math.min(200, Math.max(1, Number(limit) || 20));
     return {
       date: date || null,
       fromDate: effectiveFrom,
       toDate: effectiveTo,
       counts,
-      events: filtered.slice(0, limit),
+      categoryCounts,
+      events: filtered.slice(0, safeLimit),
     };
   },
 };

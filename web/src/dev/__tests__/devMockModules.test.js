@@ -63,6 +63,39 @@ import {
   notifyActivityEvent,
   recordSessionAttendance,
 } from "../../lib/cocurricularApi.js";
+import {
+  createAbsenceRequest,
+  getAttendancePolicy,
+  getAttendanceReports,
+  getDailyStaffAttendance,
+  getStudentAttendanceHistory,
+  lockAttendanceSession,
+  openAttendanceSession,
+  requestAttendanceCorrection,
+  reviewAbsenceRequest,
+  reviewAttendanceCorrection,
+  runAttendanceFollowUpAlerts,
+  saveAttendanceRecords,
+  submitAttendanceSession,
+  updateAttendanceAlertStatus,
+  updateAttendancePolicy,
+} from "../../lib/attendanceApi.js";
+import {
+  assignTimetableSubstitution,
+  cloneTimetableVersion,
+  createTimetableEntry,
+  exportTimetableFile,
+  getMyTimetable,
+  getParentChildTimetable,
+  getTimetableMeta,
+  getTimetableReports,
+  listTimetableEntries,
+  listTimetableSubstitutions,
+  listTimetableVersions,
+  publishTimetableVersion,
+  swapTimetableEntries,
+} from "../../lib/timetableApi.js";
+import { devMockAttendanceV2Api } from "../devMockData.js";
 
 describe("Development mock data layer across all SMIS modules", () => {
   beforeEach(() => {
@@ -415,4 +448,187 @@ describe("Development mock data layer across all SMIS modules", () => {
     expect(report.byActivity.length).toBeGreaterThanOrEqual(4);
     expect(Array.isArray(report.studentsWithoutActivity)).toBe(true);
   });
+
+  it("supports Attendance v2 sessions, post-lock corrections, absence requests, HR leave sync, early pickup, and alerts", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const opened = await openAttendanceSession({
+      streamId: "dev-stream-6w",
+      date: today,
+      type: "DAILY",
+      allowNonInstructionalOverride: true,
+    });
+    expect(opened.session.status).toBe("OPEN");
+    expect(opened.records.length).toBeGreaterThan(0);
+
+    const targetStudentId = opened.records[0].studentId;
+    const saved = await saveAttendanceRecords(opened.session.id, {
+      records: [
+        {
+          studentId: targetStudentId,
+          status: "LATE",
+          arrivalTime: "08:25",
+          note: "Morning traffic",
+        },
+      ],
+    });
+    expect(saved.records.find((r) => r.studentId === targetStudentId)?.status).toBe("LATE");
+
+    const submitted = await submitAttendanceSession(opened.session.id);
+    expect(submitted.session.status).toBe("SUBMITTED");
+
+    const locked = await lockAttendanceSession(opened.session.id);
+    expect(locked.session.status).toBe("LOCKED");
+
+    const targetRec = locked.records.find((r) => r.studentId === targetStudentId);
+    const correction = await requestAttendanceCorrection(targetRec.id, {
+      newStatus: "EXCUSED",
+      reason: "Medical clinic appointment slip submitted",
+    });
+    expect(correction.status).toBe("PENDING");
+
+    const approvedCorr = await reviewAttendanceCorrection(correction.id, {
+      decision: "APPROVE",
+    });
+    expect(approvedCorr.status).toBe("APPROVED");
+
+    const historyAfterCorr = await getStudentAttendanceHistory(targetStudentId);
+    expect(
+      historyAfterCorr.records.find((r) => r.id === targetRec.id)?.status,
+    ).toBe("EXCUSED");
+
+    // Parent/staff absence request auto-excuses matching OPEN/SUBMITTED record
+    const req = await createAbsenceRequest({
+      studentId: "dev-stu-1",
+      fromDate: today,
+      toDate: today,
+      reasonId: "dev-ar-appt",
+      details: "Passport renewal appointment",
+    });
+    await reviewAbsenceRequest(req.id, { decision: "APPROVE" });
+    const stu1History = await getStudentAttendanceHistory("dev-stu-1");
+    expect(stu1History.records.find((r) => r.date === today)?.status).toBe("EXCUSED");
+
+    // Visitor early pickup marks student LEFT_EARLY
+    devMockAttendanceV2Api.markStudentLeftEarlyFromPickup(
+      "dev-stu-1",
+      `${today}T11:30:00.000Z`,
+    );
+    const stu1AfterPickup = await getStudentAttendanceHistory("dev-stu-1");
+    const todayRec = stu1AfterPickup.records.find((r) => r.date === today);
+    expect(todayRec?.status).toBe("LEFT_EARLY");
+    expect(todayRec?.departureTime).toBe("11:30:00");
+
+    // Staff attendance syncs approved HR leave
+    const staffSheet = await getDailyStaffAttendance({ date: today });
+    expect(staffSheet.roster.some((r) => r.status === "ON_LEAVE" && r.autoLeave)).toBe(true);
+
+    // Alerts and policy update
+    const check = await runAttendanceFollowUpAlerts({ date: today });
+    expect(check.alerts.length).toBeGreaterThanOrEqual(2);
+    const updatedAlert = await updateAttendanceAlertStatus(check.alerts[0].id, {
+      status: "ACKNOWLEDGED",
+    });
+    expect(updatedAlert.status).toBe("ACKNOWLEDGED");
+
+    const policyBefore = await getAttendancePolicy();
+    expect(policyBefore.minPresentPercent).toBe(85);
+    const policyAfter = await updateAttendancePolicy({ minPresentPercent: 88 });
+    expect(policyAfter.minPresentPercent).toBe(88);
+
+    const reports = await getAttendanceReports();
+    expect(reports.byStream.length).toBeGreaterThanOrEqual(1);
+    expect(reports.byStudent.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("supports Timetable & Scheduling conflict detection, swap, clone & publish, substitutions, portals, and sanitized exports", async () => {
+    const meta = await getTimetableMeta();
+    expect(meta.rooms.length).toBeGreaterThanOrEqual(4);
+
+    const versions = await listTimetableVersions({ termId: "dev-term-2026-3" });
+    const draft = versions.find((v) => v.status === "DRAFT");
+    const published = versions.find((v) => v.status === "PUBLISHED");
+    expect(draft).toBeTruthy();
+    expect(published).toBeTruthy();
+
+    // Hard conflict: teacher dev-tch-1 is already scheduled on MONDAY Period 1 in dev-stream-8n
+    await expect(
+      createTimetableEntry(draft.id, {
+        dayOfWeek: "MONDAY",
+        periodId: "dev-ttp-1",
+        streamId: "dev-stream-7e",
+        subjectId: "dev-sub-math",
+        teacherId: "dev-tch-1",
+        roomId: "dev-room-7e",
+      }),
+    ).rejects.toThrow(/already|conflict|double/i);
+
+    // Swap two unlocked conflict-free entries on draft version (Mon P3 <-> Tue P1 in Grade 8 North)
+    const draftData = await listTimetableEntries(draft.id);
+    const first = draftData.entries.find(
+      (e) => e.streamId === "dev-stream-8n" && e.dayOfWeek === "MONDAY" && e.periodId === "dev-ttp-3",
+    );
+    const second = draftData.entries.find(
+      (e) => e.streamId === "dev-stream-8n" && e.dayOfWeek === "TUESDAY" && e.periodId === "dev-ttp-1",
+    );
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    const swapRes = await swapTimetableEntries(draft.id, {
+      sourceEntryId: first.id,
+      targetEntryId: second.id,
+    });
+    expect(swapRes.swapped).toContain(first.id);
+
+    // Clone & publish archives previous published version
+    const cloned = await cloneTimetableVersion(published.id, {
+      name: "Term 3 Exam Prep Clone",
+    });
+    expect(cloned.status).toBe("DRAFT");
+    const pubRes = await publishTimetableVersion(cloned.id, {
+      overrideReason: "Verified test publication",
+    });
+    expect(pubRes.version.status).toBe("PUBLISHED");
+
+    const versionsAfter = await listTimetableVersions({ termId: "dev-term-2026-3" });
+    expect(versionsAfter.find((v) => v.id === published.id)?.status).toBe("ARCHIVED");
+
+    // Substitutions cover ranking & assignment
+    const subsToday = await listTimetableSubstitutions({ date: new Date().toISOString().slice(0, 10) });
+    if (subsToday.affectedLessons.length > 0) {
+      const targetLesson = subsToday.affectedLessons[0];
+      const coverCandidate = targetLesson.suggestedCovers[0];
+      if (coverCandidate) {
+        const assigned = await assignTimetableSubstitution({
+          date: subsToday.date,
+          timetableEntryId: targetLesson.timetableEntryId,
+          absentTeacherId: targetLesson.absentTeacherId,
+          coverTeacherId: coverCandidate.teacherId,
+          status: "ASSIGNED",
+        });
+        expect(assigned.status).toBe("ASSIGNED");
+      }
+    }
+
+    // Student & Parent portals respect linked child and published-only visibility
+    const studentView = await getMyTimetable({
+      actor: { id: "dev-user-stu-1", role: "STUDENT" },
+    });
+    expect(studentView.version?.status).toBe("PUBLISHED");
+
+    await expect(
+      getParentChildTimetable("dev-stu-unlinked-999", {
+        actor: { id: "dev-user-par-1", role: "PARENT" },
+      }),
+    ).rejects.toThrow(/only view timetables for children linked/i);
+
+    // Reports & sanitized export
+    const ttReport = await getTimetableReports({ termId: "dev-term-2026-3" });
+    expect(ttReport.teacherLoads.length).toBeGreaterThanOrEqual(3);
+    expect(ttReport.roomUtilization.length).toBeGreaterThanOrEqual(4);
+
+    const csvExport = await exportTimetableFile(cloned.id, { format: "csv" });
+    expect(csvExport.content).toContain("Day,Period,Start Time");
+    const htmlExport = await exportTimetableFile(cloned.id, { format: "html" });
+    expect(htmlExport.content).toContain("<!doctype html>");
+  });
 });
+

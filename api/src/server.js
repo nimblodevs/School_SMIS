@@ -12,6 +12,7 @@ import * as objectStorage from './shared/object-storage.js';
 import { verifyEmailConnection } from './shared/email.js';
 import { schools } from './db/schema.js';
 import { VisitorsService } from './modules/visitors/visitors.service.js';
+import { startAttendanceScheduler } from './modules/attendance/attendance.job.js';
 
 const port = Number(process.env.PORT || 3000);
 const host = '0.0.0.0';
@@ -20,6 +21,7 @@ let server;
 let shutdownPromise;
 let shutdownFailure = false;
 let visitorLifecycleTimer;
+let attendanceSchedulerTimer;
 
 async function shutdown(signal, fatalError = null) {
   if (fatalError) shutdownFailure = true;
@@ -30,6 +32,10 @@ async function shutdown(signal, fatalError = null) {
     if (visitorLifecycleTimer) {
       clearInterval(visitorLifecycleTimer);
       visitorLifecycleTimer = undefined;
+    }
+    if (attendanceSchedulerTimer) {
+      clearInterval(attendanceSchedulerTimer);
+      attendanceSchedulerTimer = undefined;
     }
     let failed = shutdownFailure;
 
@@ -150,6 +156,7 @@ async function bootstrap() {
       };
       visitorLifecycleTimer = setInterval(runScheduledVisitorJobs, 15 * 60 * 1000);
       visitorLifecycleTimer.unref?.();
+      attendanceSchedulerTimer = startAttendanceScheduler();
     }
   } catch (error) {
     logger.fatal({ err: error, nodeEnv }, 'Failed to start API server');

@@ -16,6 +16,7 @@ import { AddBranchForm } from "../components/dashboard/AddBranchForm.jsx";
 import { DashboardSummary } from "../components/dashboard/DashboardSummary.jsx";
 import { RecentActivities } from "../components/dashboard/RecentActivities.jsx";
 import { RecentAttendance } from "../components/dashboard/RecentAttendance.jsx";
+import { SchoolCalendarSection } from "../components/dashboard/SchoolCalendarSection.jsx";
 import { UpcomingEvents } from "../components/dashboard/UpcomingEvents.jsx";
 import { PageContainer } from "../components/layout/PageContainer.jsx";
 import { admissionsApi } from "../lib/admissionsApi.js";
@@ -565,6 +566,14 @@ export function DashboardOverviewPage() {
         onRetry={() => void upcomingEventsQuery.refetch()}
         onRefresh={() => void upcomingEventsQuery.refetch()}
         isRefreshing={upcomingEventsQuery.isFetching}
+      />
+
+      <SchoolCalendarSection
+        schoolId={selectedSchoolId}
+        isSuperAdmin={isSuperAdmin}
+        user={user}
+        hasSchool={Boolean(selectedSchoolId || school)}
+        showFullCalendarLink
       />
 
       {canViewRecentActivities ? (

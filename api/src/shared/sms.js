@@ -156,3 +156,90 @@ export async function sendStudentTransitionSms({
   });
 }
 
+export async function sendAttendanceAbsenceSms({
+  to,
+  parentName,
+  studentName,
+  className,
+  date,
+  status,
+}) {
+  const statusPhrase = status === "LATE" ? "arrived late" : "was marked absent";
+  const classText = className ? ` (${className})` : "";
+  const message = `School SMIS Attendance: ${studentName}${classText} ${statusPhrase} on ${date}. Submit an excuse via the parent portal or contact the school office.`;
+  return sendSms({
+    to,
+    message,
+    category: "ATTENDANCE_ABSENCE",
+    metadata: { parentName, studentName, date, status },
+  });
+}
+
+export async function sendAttendanceAlertSms({
+  to,
+  recipientName,
+  studentName,
+  alertType,
+  message,
+  date,
+}) {
+  const text = `School SMIS Attendance Alert (${date}): ${message}`;
+  return sendSms({
+    to,
+    message: text,
+    category: "ATTENDANCE_ALERT",
+    metadata: { recipientName, studentName, alertType, date },
+  });
+}
+
+export async function sendTimetablePublishedSms({
+  to,
+  teacherName,
+  termName,
+  versionName,
+  lessonCount,
+}) {
+  const countText =
+    lessonCount != null ? ` (${lessonCount} weekly lessons assigned)` : "";
+  const message = `School SMIS Timetable: "${versionName || termName}" has been published${countText}. Log in to view your schedule.`;
+  return sendSms({
+    to,
+    message,
+    category: "TIMETABLE_PUBLISHED",
+    metadata: { teacherName, termName, versionName, lessonCount },
+  });
+}
+
+export async function sendTimetableChangeSms({
+  to,
+  teacherName,
+  versionName,
+  summary,
+}) {
+  const message = `School SMIS Timetable Update (${versionName}): ${summary}. Check the portal for your latest schedule.`;
+  return sendSms({
+    to,
+    message,
+    category: "TIMETABLE_CHANGE",
+    metadata: { teacherName, versionName },
+  });
+}
+
+export async function sendSubstitutionAssignedSms({
+  to,
+  coverTeacherName,
+  date,
+  periodName,
+  streamLabel,
+  subjectName,
+  roomName,
+}) {
+  const roomText = roomName ? ` in ${roomName}` : "";
+  const message = `School SMIS Cover Assignment: Please cover ${streamLabel} ${subjectName} during ${periodName}${roomText} on ${date}.`;
+  return sendSms({
+    to,
+    message,
+    category: "TIMETABLE_SUBSTITUTION",
+    metadata: { coverTeacherName, date, periodName, streamLabel, subjectName },
+  });
+}

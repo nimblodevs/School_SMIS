@@ -49,6 +49,148 @@ export function normalizeEventDate(value, fieldName = "date") {
   return normalized;
 }
 
+function addDaysIso(isoDate, deltaDays) {
+  const parsed = new Date(`${isoDate}T00:00:00.000Z`);
+  parsed.setUTCDate(parsed.getUTCDate() + deltaDays);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function computeEasterSundayIso(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function buildPublicHolidaysForYear(year) {
+  const easterSunday = computeEasterSundayIso(year);
+  const goodFriday = addDaysIso(easterSunday, -2);
+  const easterMonday = addDaysIso(easterSunday, 1);
+
+  return [
+    {
+      id: `holiday:new-year-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "New Year's Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-01-01`,
+    },
+    {
+      id: `holiday:good-friday-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Good Friday",
+      subtitle: "National public holiday · School closed",
+      date: goodFriday,
+    },
+    {
+      id: `holiday:easter-monday-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Easter Monday",
+      subtitle: "National public holiday · School closed",
+      date: easterMonday,
+    },
+    {
+      id: `holiday:labour-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Labour Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-05-01`,
+    },
+    {
+      id: `holiday:madaraka-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Madaraka Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-06-01`,
+    },
+    {
+      id: `holiday:mazingira-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Mazingira Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-10-10`,
+    },
+    {
+      id: `holiday:mashujaa-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Mashujaa Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-10-20`,
+    },
+    {
+      id: `holiday:jamhuri-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Jamhuri Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-12-12`,
+    },
+    {
+      id: `holiday:christmas-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Christmas Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-12-25`,
+    },
+    {
+      id: `holiday:boxing-day-${year}`,
+      category: "HOLIDAY",
+      categoryLabel: "Public holiday",
+      title: "Utamaduni / Boxing Day",
+      subtitle: "National public holiday · School closed",
+      date: `${year}-12-26`,
+    },
+  ];
+}
+
+function buildMidTermBreakEvent(termRow) {
+  if (!termRow?.startDate || !termRow?.endDate) return null;
+  const start = new Date(`${termRow.startDate}T00:00:00.000Z`);
+  const end = new Date(`${termRow.endDate}T00:00:00.000Z`);
+  const durationDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
+  if (!Number.isFinite(durationDays) || durationDays < 45) return null;
+
+  const midpoint = new Date(start.getTime() + Math.floor(durationDays / 2) * 86_400_000);
+  const utcDay = midpoint.getUTCDay();
+  const offsetToThursday = 4 - utcDay;
+  midpoint.setUTCDate(midpoint.getUTCDate() + offsetToThursday);
+  const breakStart = midpoint.toISOString().slice(0, 10);
+  const breakEnd = addDaysIso(breakStart, 1);
+
+  if (breakStart <= termRow.startDate || breakEnd >= termRow.endDate) return null;
+
+  return {
+    id: `term-midbreak:${termRow.id}`,
+    category: "HOLIDAY",
+    categoryLabel: "Mid-term break",
+    title: `${termRow.name} Mid-Term Break`,
+    subtitle: [termRow.academicYearName || "Academic calendar", "2-day break"]
+      .filter(Boolean)
+      .join(" · "),
+    date: breakStart,
+    endDate: breakEnd,
+  };
+}
+
 export function buildUpcomingEventsPayload({
   events = [],
   date,
@@ -69,23 +211,35 @@ export function buildUpcomingEventsPayload({
     throw new BadRequestError("toDate must be on or after fromDate.");
   }
 
+  const categoryPriority = {
+    EXAM: 0,
+    HOLIDAY: 1,
+    ACADEMIC: 2,
+    ACTIVITY: 3,
+  };
+
   const filtered = events
     .filter((item) => {
       if (!item?.date) return false;
-      if (effectiveDate) return item.date === effectiveDate;
-      if (item.date < effectiveFrom) return false;
-      if (effectiveTo && item.date > effectiveTo) return false;
+      const itemStart = item.date;
+      const itemEnd =
+        item.endDate && item.endDate >= itemStart ? item.endDate : itemStart;
+      if (effectiveDate) {
+        return itemStart <= effectiveDate && itemEnd >= effectiveDate;
+      }
+      if (itemEnd < effectiveFrom) return false;
+      if (effectiveTo && itemStart > effectiveTo) return false;
       return true;
     })
     .sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
-      if (a.category !== b.category) {
-        return a.category === "EXAM" ? -1 : 1;
-      }
+      const priorityA = categoryPriority[a.category] ?? 3;
+      const priorityB = categoryPriority[b.category] ?? 3;
+      if (priorityA !== priorityB) return priorityA - priorityB;
       return String(a.title || "").localeCompare(String(b.title || ""));
     });
 
-  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 20));
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 20));
   const sliced = filtered.slice(0, safeLimit);
   const counts = filtered.reduce(
     (acc, item) => {
@@ -96,12 +250,22 @@ export function buildUpcomingEventsPayload({
     },
     { total: 0, exams: 0, activities: 0 },
   );
+  const categoryCounts = filtered.reduce(
+    (acc, item) => {
+      if (item.category === "EXAM") acc.exams += 1;
+      else if (item.category === "HOLIDAY") acc.holidays += 1;
+      else acc.academic += 1;
+      return acc;
+    },
+    { academic: 0, holidays: 0, exams: 0 },
+  );
 
   return {
     date: effectiveDate || null,
     fromDate: effectiveFrom,
     toDate: effectiveTo,
     counts,
+    categoryCounts,
     events: sliced,
   };
 }
@@ -135,8 +299,7 @@ export async function fetchSchoolUpcomingEvents(
     examFilters.push(eq(exams.examDate, effectiveDate));
     assessmentFilters.push(eq(assessments.dueDate, effectiveDate));
     termRangeBounds.push(
-      eq(terms.startDate, effectiveDate),
-      eq(terms.endDate, effectiveDate),
+      and(lte(terms.startDate, effectiveDate), gte(terms.endDate, effectiveDate)),
     );
   } else {
     examFilters.push(gte(exams.examDate, effectiveFrom));
@@ -145,14 +308,10 @@ export async function fetchSchoolUpcomingEvents(
       examFilters.push(lte(exams.examDate, effectiveTo));
       assessmentFilters.push(lte(assessments.dueDate, effectiveTo));
       termRangeBounds.push(
-        and(gte(terms.startDate, effectiveFrom), lte(terms.startDate, effectiveTo)),
-        and(gte(terms.endDate, effectiveFrom), lte(terms.endDate, effectiveTo)),
+        and(lte(terms.startDate, effectiveTo), gte(terms.endDate, effectiveFrom)),
       );
     } else {
-      termRangeBounds.push(
-        gte(terms.startDate, effectiveFrom),
-        gte(terms.endDate, effectiveFrom),
-      );
+      termRangeBounds.push(gte(terms.endDate, effectiveFrom));
     }
   }
 
@@ -172,7 +331,7 @@ export async function fetchSchoolUpcomingEvents(
       .leftJoin(subjects, eq(subjects.id, exams.subjectId))
       .where(and(...examFilters))
       .orderBy(asc(exams.examDate), asc(exams.name))
-      .limit(50),
+      .limit(100),
     db
       .select({
         id: assessments.id,
@@ -188,7 +347,7 @@ export async function fetchSchoolUpcomingEvents(
       .leftJoin(learningAreas, eq(learningAreas.id, assessments.learningAreaId))
       .where(and(...assessmentFilters))
       .orderBy(asc(assessments.dueDate), asc(assessments.title))
-      .limit(50),
+      .limit(100),
     db
       .select({
         id: terms.id,
@@ -201,8 +360,17 @@ export async function fetchSchoolUpcomingEvents(
       .leftJoin(academicYears, eq(academicYears.id, terms.academicYearId))
       .where(and(eq(terms.schoolId, schoolId), or(...termRangeBounds)))
       .orderBy(asc(terms.startDate))
-      .limit(20),
+      .limit(30),
   ]);
+
+  const holidayHorizonEnd =
+    effectiveDate || effectiveTo || addDaysIso(effectiveFrom, 365);
+  const startYear = Number(effectiveFrom.slice(0, 4));
+  const endYear = Math.min(startYear + 2, Number(holidayHorizonEnd.slice(0, 4)));
+  const publicHolidays = [];
+  for (let year = startYear; year <= endYear; year += 1) {
+    publicHolidays.push(...buildPublicHolidaysForYear(year));
+  }
 
   const rawEvents = [
     ...examRows.map((row) => ({
@@ -223,7 +391,7 @@ export async function fetchSchoolUpcomingEvents(
       const isActivity = ACTIVITY_ASSESSMENT_TYPES.has(row.type);
       return {
         id: `assessment:${row.id}`,
-        category: isActivity ? "ACTIVITY" : "EXAM",
+        category: isActivity ? "ACADEMIC" : "EXAM",
         categoryLabel: ASSESSMENT_TYPE_LABELS[row.type] || "Assessment",
         title: row.title,
         subtitle: [row.learningAreaName, row.termName, row.description]
@@ -236,8 +404,8 @@ export async function fetchSchoolUpcomingEvents(
       const items = [
         {
           id: `term-start:${row.id}`,
-          category: "ACTIVITY",
-          categoryLabel: "School term",
+          category: "ACADEMIC",
+          categoryLabel: "Academic date",
           title: `${row.name} begins`,
           subtitle: row.academicYearName || "Academic calendar",
           date: row.startDate,
@@ -246,15 +414,20 @@ export async function fetchSchoolUpcomingEvents(
       if (row.endDate && row.endDate !== row.startDate) {
         items.push({
           id: `term-end:${row.id}`,
-          category: "ACTIVITY",
-          categoryLabel: "School term",
+          category: "ACADEMIC",
+          categoryLabel: "Academic date",
           title: `${row.name} closes`,
           subtitle: row.academicYearName || "Academic calendar",
           date: row.endDate,
         });
       }
+      const midBreak = buildMidTermBreakEvent(row);
+      if (midBreak) {
+        items.push(midBreak);
+      }
       return items;
     }),
+    ...publicHolidays,
   ];
 
   return buildUpcomingEventsPayload({

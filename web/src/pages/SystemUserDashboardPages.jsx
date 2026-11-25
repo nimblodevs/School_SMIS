@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, ChartColumnBig, ClipboardCheck, Minus, Sparkles, TrendingDown, TrendingUp, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RecentAttendance } from "../components/dashboard/RecentAttendance.jsx";
+import { SchoolCalendarSection } from "../components/dashboard/SchoolCalendarSection.jsx";
 import { UpcomingEvents } from "../components/dashboard/UpcomingEvents.jsx";
 import { PageContainer } from "../components/layout/PageContainer.jsx";
 import { getRecentAttendanceSummary } from "../lib/attendanceApi.js";
@@ -595,21 +596,29 @@ export function SystemUserDashboardPage({ role }) {
       ) : null}
 
       {canViewEvents ? (
-        <UpcomingEvents
-          eventsData={upcomingEventsQuery.data}
-          selectedDate={eventDateFilter}
-          onDateChange={setEventDateFilter}
-          rangeWindow={eventRangeWindow}
-          onRangeChange={setEventRangeWindow}
-          user={user}
-          hasSchool={Boolean(user?.schoolId)}
-          isLoading={upcomingEventsQuery.isLoading}
-          isError={upcomingEventsQuery.isError}
-          errorMessage={upcomingEventsQuery.error?.message}
-          onRetry={() => void upcomingEventsQuery.refetch()}
-          onRefresh={() => void upcomingEventsQuery.refetch()}
-          isRefreshing={upcomingEventsQuery.isFetching}
-        />
+        <>
+          <UpcomingEvents
+            eventsData={upcomingEventsQuery.data}
+            selectedDate={eventDateFilter}
+            onDateChange={setEventDateFilter}
+            rangeWindow={eventRangeWindow}
+            onRangeChange={setEventRangeWindow}
+            user={user}
+            hasSchool={Boolean(user?.schoolId)}
+            isLoading={upcomingEventsQuery.isLoading}
+            isError={upcomingEventsQuery.isError}
+            errorMessage={upcomingEventsQuery.error?.message}
+            onRetry={() => void upcomingEventsQuery.refetch()}
+            onRefresh={() => void upcomingEventsQuery.refetch()}
+            isRefreshing={upcomingEventsQuery.isFetching}
+          />
+          <SchoolCalendarSection
+            schoolId={user?.schoolId}
+            user={user}
+            hasSchool={Boolean(user?.schoolId)}
+            showFullCalendarLink
+          />
+        </>
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">

@@ -480,3 +480,140 @@ export async function sendStudentTransitionNoticeEmail({
     });
 }
 
+export async function sendAttendanceAbsenceEmail({
+    to,
+    parentName,
+    studentName,
+    className,
+    date,
+    status,
+}) {
+    const statusText = status === 'LATE' ? 'arrived late' : 'was marked absent';
+    const lines = [
+        `Hello ${parentName || 'Parent / Guardian'},`,
+        '',
+        `Attendance notification for ${studentName}${className ? ` (${className})` : ''}:`,
+        `Date: ${date}`,
+        `Status: ${studentName} ${statusText} during roll call.`,
+        '',
+        'If you already submitted an absence excuse or have updates, please check the parent portal or contact the school office.',
+    ];
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Attendance update: ${studentName} (${date})`,
+        text: lines.join('\n'),
+        context: { type: 'attendance_absence', studentName, date, status },
+    });
+}
+
+export async function sendAttendanceAlertEmail({
+    to,
+    recipientName,
+    studentName,
+    alertType,
+    message,
+    date,
+}) {
+    const lines = [
+        `Hello ${recipientName || 'Parent / Guardian'},`,
+        '',
+        `Attendance follow-up alert (${String(alertType || '').replaceAll('_', ' ')}):`,
+        studentName ? `Learner: ${studentName}` : null,
+        `Date: ${date}`,
+        `Details: ${message}`,
+        '',
+        'Please coordinate with the class teacher or school administration for follow-up.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Attendance alert${studentName ? `: ${studentName}` : ''}`,
+        text: lines.join('\n'),
+        context: { type: 'attendance_alert', alertType, studentName, date },
+    });
+}
+
+export async function sendTimetablePublishedEmail({
+    to,
+    teacherName,
+    termName,
+    versionName,
+    lessonCount,
+}) {
+    const lines = [
+        `Hello ${teacherName || 'Teacher'},`,
+        '',
+        `A timetable has been published for ${termName || 'the current term'}:`,
+        `Timetable: ${versionName || 'Published Timetable'}`,
+        lessonCount != null ? `Your weekly scheduled lessons: ${lessonCount}` : null,
+        '',
+        'Log in to School SMIS to view your full class, room, and period schedule.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Timetable published: ${versionName || termName || 'New Schedule'}`,
+        text: lines.join('\n'),
+        context: { type: 'timetable_published', termName, versionName },
+    });
+}
+
+export async function sendTimetableChangeEmail({
+    to,
+    teacherName,
+    versionName,
+    summary,
+    reason,
+}) {
+    const lines = [
+        `Hello ${teacherName || 'Teacher'},`,
+        '',
+        `A published timetable update has been recorded (${versionName || 'Current Timetable'}):`,
+        `Change: ${summary}`,
+        reason ? `Reason: ${reason}` : null,
+        '',
+        'Please check School SMIS for your updated teaching schedule.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Timetable update: ${versionName || 'Schedule Change'}`,
+        text: lines.join('\n'),
+        context: { type: 'timetable_change', versionName },
+    });
+}
+
+export async function sendSubstitutionAssignedEmail({
+    to,
+    coverTeacherName,
+    absentTeacherName,
+    date,
+    periodName,
+    timeRange,
+    streamLabel,
+    subjectName,
+    roomName,
+    reason,
+}) {
+    const lines = [
+        `Hello ${coverTeacherName || 'Teacher'},`,
+        '',
+        `You have been assigned to cover a lesson on ${date}:`,
+        `Class: ${streamLabel}`,
+        `Subject: ${subjectName}`,
+        `Period: ${periodName}${timeRange ? ` (${timeRange})` : ''}`,
+        roomName ? `Room: ${roomName}` : null,
+        absentTeacherName ? `Covering for: ${absentTeacherName}` : null,
+        reason ? `Notes: ${reason}` : null,
+        '',
+        'Please check the Timetable Substitutions tab in School SMIS for full details.',
+    ].filter(Boolean);
+
+    return sendOptionalNoticeEmail({
+        to,
+        subject: `Lesson cover assigned: ${streamLabel} · ${subjectName} (${date})`,
+        text: lines.join('\n'),
+        context: { type: 'timetable_substitution', date, streamLabel, subjectName },
+    });
+}

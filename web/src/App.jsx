@@ -136,6 +136,13 @@ const SystemUserDashboardPage = lazyWithRetry(
     })),
   "SystemUserDashboardPage",
 );
+const SchoolCalendarPage = lazyWithRetry(
+  () =>
+    import("./feature/calendar/SchoolCalendarPage.jsx").then((module) => ({
+      default: module.SchoolCalendarPage,
+    })),
+  "SchoolCalendarPage",
+);
 const DocumentPreviewPage = lazyWithRetry(
   () =>
     import("./pages/DocumentPreviewPage.jsx").then((module) => ({
@@ -328,6 +335,27 @@ const TransitionsPage = lazyWithRetry(
       default: module.TransitionsPage,
     })),
   "TransitionsPage",
+);
+const DocumentVerifyPage = lazyWithRetry(
+  () =>
+    import("./feature/transitions/DocumentVerifyPage.jsx").then((module) => ({
+      default: module.DocumentVerifyPage,
+    })),
+  "DocumentVerifyPage",
+);
+const AttendancePage = lazyWithRetry(
+  () =>
+    import("./feature/attendance/AttendancePage.jsx").then((module) => ({
+      default: module.AttendancePage,
+    })),
+  "AttendancePage",
+);
+const TimetablePage = lazyWithRetry(
+  () =>
+    import("./feature/timetable/TimetablePage.jsx").then((module) => ({
+      default: module.TimetablePage,
+    })),
+  "TimetablePage",
 );
 
 function OnboardingShell() {
@@ -745,6 +773,50 @@ function TransitionsRoute() {
   );
 }
 
+function AttendanceRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessAttendance =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+      "STUDENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("ATTENDANCE"));
+
+  return canAccessAttendance ? (
+    <AttendancePage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
+function TimetableRoute() {
+  const user = useAuth((state) => state.user);
+  const canAccessTimetable =
+    canAccessAllPagesInDevelopment(user) ||
+    [
+      "ADMIN",
+      "SUPER_ADMIN",
+      "BRANCH_ADMIN",
+      "MANAGER",
+      "TEACHER",
+      "PARENT",
+      "STUDENT",
+    ].includes(user?.role) ||
+    (user?.role === "STAFF" && user?.modulePermissions?.includes("TIMETABLE"));
+
+  return canAccessTimetable ? (
+    <TimetablePage />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+}
+
 function App() {
   const location = useLocation();
   const backgroundLocation = location.state?.backgroundLocation;
@@ -754,6 +826,7 @@ function App() {
       <Suspense fallback={null}>
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/verify-document" element={<DocumentVerifyPage />} />
           <Route path="/auth">
             <Route index element={<Navigate to="login" replace />} />
             <Route path="login" element={<LoginPage />} />
@@ -784,6 +857,7 @@ function App() {
             }
           >
             <Route path="/overview" element={<DashboardOverviewPage />} />
+            <Route path="/calendar" element={<SchoolCalendarPage />} />
             <Route path="/dashboard/:role" element={<RoleDashboardRoute />} />
             <Route
               path="/documents/preview"
@@ -872,6 +946,8 @@ function App() {
             />
             <Route path="/visitors" element={<VisitorsRoute />} />
             <Route path="/transitions" element={<TransitionsRoute />} />
+            <Route path="/attendance" element={<AttendanceRoute />} />
+            <Route path="/timetable" element={<TimetableRoute />} />
             <Route path="/audit-logs" element={<AuditLogsRoute />} />
             <Route path="/profile" element={<UserProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />

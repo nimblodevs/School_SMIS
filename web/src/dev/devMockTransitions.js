@@ -8,6 +8,12 @@ import {
   readStore,
   saveStore,
 } from "./devMockStore.js";
+import {
+  CURRICULUM_LEAVING_PROFILES,
+  DOCUMENT_TEMPLATE_SCHEMAS,
+  computeDocumentVerificationCode,
+  getCurriculumLeavingProfile,
+} from "../feature/transitions/transitionDocumentSchema.js";
 
 const DEPARTMENTS = ["FEES", "LIBRARY", "STORES", "BOARDING", "TEXTBOOKS", "OTHER"];
 const ALLOWED_TRANSITIONS = {
@@ -406,6 +412,43 @@ function addStudentTimeline(store, student, entry) {
   ];
 }
 
+function buildCurriculumEnrichment(store, stu, classLevelId = null, grad = null) {
+  if (!stu) return {};
+  const cls = (store.classes || []).find(
+    (c) => c.id === (classLevelId || stu.placement?.classLevelId),
+  );
+  const curriculum = cls?.curriculum || "CBC";
+  const profile = getCurriculumLeavingProfile(curriculum);
+  const cocurricularItems = (store.activityMemberships || [])
+    .filter((m) => m.studentId === stu.id)
+    .map((m) => {
+      const act = (store.activities || []).find((a) => a.id === m.activityId);
+      if (!act) return null;
+      return m.role && m.role !== "MEMBER" ? `${act.name} (${m.role})` : act.name;
+    })
+    .filter(Boolean);
+  const certNo = grad?.certificateNo || null;
+  const year = grad?.ceremonyDate
+    ? String(grad.ceremonyDate).slice(0, 4)
+    : String(new Date().getUTCFullYear());
+  const leavingCertificateNo = certNo && certNo.startsWith("CERT-")
+    ? certNo.replace(/^CERT-/, "LC-")
+    : `LC-AGA-${year}-${String(stu.id || "00001").slice(-5).toUpperCase()}`;
+
+  return {
+    curriculum,
+    dateOfBirth: stu.dateOfBirth || null,
+    gender: stu.gender || null,
+    admissionDate: stu.admissionDate || null,
+    completionDate: grad?.ceremonyDate || null,
+    leavingCertificateNo,
+    subjectsStudied: profile.defaultSubjects,
+    cocurricularSummary: cocurricularItems.length
+      ? [...new Set(cocurricularItems)].join(", ")
+      : null,
+  };
+}
+
 export const devMockTransitionsApi = {
   getMetadata() {
     const store = readStore();
@@ -432,6 +475,7 @@ export const devMockTransitionsApi = {
     const classLevels = (store.classes || []).map((c, idx) => ({
       id: c.id,
       name: c.name,
+      curriculum: c.curriculum || "CBC",
       sortOrder: idx + 1,
       isFinal: c.id === state.settings.finalClassLevelId || c.name === "Grade 9",
       streams: c.streams || [],
@@ -460,6 +504,13 @@ export const devMockTransitionsApi = {
         pendingTransfersIn: state.transfersIn.filter((t) => t.status === "PENDING_APPROVAL").length,
         activeSuspensions: state.suspensions.filter((s) => !s.reinstatedAt).length,
       },
+    };
+  },
+
+  getDocumentTemplates() {
+    return {
+      templates: DOCUMENT_TEMPLATE_SCHEMAS,
+      curricula: CURRICULUM_LEAVING_PROFILES,
     };
   },
 
@@ -945,11 +996,14 @@ export const devMockTransitionsApi = {
     if (!stu) throw new Error("Student not found.");
 
     const clearances = state.clearances.filter((c) => c.studentId === studentId);
+    const stuEnrich = buildCurriculumEnrichment(store, stu);
     return {
       student: {
         id: stu.id,
         admissionNo: stu.admissionNo,
         fullName: stu.fullName,
+        className: stu.placement?.className || "",
+        ...stuEnrich,
         lifecycleStatus: stu.lifecycleStatus,
         isRepeating: Boolean(stu.isRepeating),
         isActive: stu.isActive,
@@ -965,7 +1019,14 @@ export const devMockTransitionsApi = {
       transfersOut: state.transfersOut.filter((t) => t.studentId === studentId),
       transfersIn: state.transfersIn.filter((t) => t.studentId === studentId),
       clearances,
-      graduations: state.graduations.filter((g) => g.studentId === studentId),
+      graduations: state.graduations
+        .filter((g) => g.studentId === studentId)
+        .map((g) => ({
+          ...g,
+          academicYearName: yearNameOf(store, g.academicYearId),
+          className: classNameOf(store, g.classLevelId),
+          ...buildCurriculumEnrichment(store, stu, g.classLevelId, g),
+        })),
     };
   },
 
@@ -1148,6 +1209,7 @@ export const devMockTransitionsApi = {
   listTransfersOut({ status, search } = {}) {
     const store = readStore();
     const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
     const q = String(search || "").trim().toLowerCase();
     const items = state.transfersOut
       .map((t) => {
@@ -1160,6 +1222,13 @@ export const devMockTransitionsApi = {
           className: stu?.placement?.className || "",
           lifecycleStatus: stu?.lifecycleStatus || "ACTIVE",
           clearance,
+          verificationCode: t.transferLetterNo
+            ? computeDocumentVerificationCode({
+                templateType: "transfer-out",
+                referenceNo: t.transferLetterNo,
+                schoolCode: school.schoolCode,
+              })
+            : null,
         };
       })
       .filter((t) => {
@@ -1276,16 +1345,25 @@ export const devMockTransitionsApi = {
   listExitClearances({ status, search } = {}) {
     const store = readStore();
     const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
     const q = String(search || "").trim().toLowerCase();
     const items = state.clearances
       .map((c) => {
         const stu = store.students.find((s) => s.id === c.studentId);
+        const refNo = stu?.admissionNo
+          ? `CLR-${stu.admissionNo}`
+          : `CLR-${String(c.id || "").slice(-6).toUpperCase()}`;
         return {
           ...c,
           admissionNo: stu?.admissionNo || "",
           studentName: stu?.fullName || "Student",
           className: stu?.placement?.className || "",
           lifecycleStatus: stu?.lifecycleStatus || "ACTIVE",
+          verificationCode: computeDocumentVerificationCode({
+            templateType: "exit-clearance",
+            referenceNo: refNo,
+            schoolCode: school.schoolCode,
+          }),
         };
       })
       .filter((c) => {
@@ -1330,10 +1408,12 @@ export const devMockTransitionsApi = {
   listGraduations({ academicYearId, search } = {}) {
     const store = readStore();
     const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
     const q = String(search || "").trim().toLowerCase();
     const items = state.graduations
       .map((g) => {
         const stu = store.students.find((s) => s.id === g.studentId);
+        const curriculumEnrichment = buildCurriculumEnrichment(store, stu, g.classLevelId, g);
         return {
           ...g,
           admissionNo: stu?.admissionNo || "",
@@ -1341,6 +1421,19 @@ export const devMockTransitionsApi = {
           lifecycleStatus: stu?.lifecycleStatus || "GRADUATED",
           academicYearName: yearNameOf(store, g.academicYearId),
           className: classNameOf(store, g.classLevelId),
+          ...curriculumEnrichment,
+          verificationCode: computeDocumentVerificationCode({
+            templateType: "graduation-certificate",
+            referenceNo: g.certificateNo,
+            schoolCode: school.schoolCode,
+          }),
+          leavingVerificationCode: curriculumEnrichment.leavingCertificateNo
+            ? computeDocumentVerificationCode({
+                templateType: "leaving-certificate",
+                referenceNo: curriculumEnrichment.leavingCertificateNo,
+                schoolCode: school.schoolCode,
+              })
+            : null,
         };
       })
       .filter((g) => {
@@ -1488,10 +1581,14 @@ export const devMockTransitionsApi = {
   listTransfersIn({ status, search } = {}) {
     const store = readStore();
     const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
     const q = String(search || "").trim().toLowerCase();
     const items = state.transfersIn
       .map((t) => {
         const stu = t.studentId ? store.students.find((s) => s.id === t.studentId) : null;
+        const refNo = t.previousAdmissionNo
+          ? `TI-${t.previousAdmissionNo}`
+          : `TI-${String(t.id || "").slice(-6).toUpperCase()}`;
         return {
           ...t,
           placementClassName: classNameOf(store, t.placementClassLevelId),
@@ -1499,6 +1596,11 @@ export const devMockTransitionsApi = {
           academicYearName: yearNameOf(store, t.academicYearId),
           studentName: stu?.fullName || null,
           studentAdmissionNo: stu?.admissionNo || null,
+          verificationCode: computeDocumentVerificationCode({
+            templateType: "transfer-in",
+            referenceNo: refNo,
+            schoolCode: school.schoolCode,
+          }),
         };
       })
       .filter((t) => {
@@ -1600,6 +1702,7 @@ export const devMockTransitionsApi = {
   getParentTransitions() {
     const store = readStore();
     const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
     const actor = getActor(store);
     const parent = (store.parents || []).find((p) => p.userId === actor.id) || store.parents?.[0];
     const studentIds = parent?.studentIds || ["dev-stu-1"];
@@ -1608,25 +1711,352 @@ export const devMockTransitionsApi = {
       .filter(Boolean)
       .map((stu) => {
         const grad = state.graduations.find((g) => g.studentId === stu.id);
+        const stuEnrich = buildCurriculumEnrichment(store, stu, grad?.classLevelId, grad);
+        const clearance = state.clearances.find((c) => c.studentId === stu.id) || null;
+        const transferOut = state.transfersOut.find((t) => t.studentId === stu.id) || null;
         return {
           id: stu.id,
           admissionNo: stu.admissionNo,
           fullName: stu.fullName,
           className: stu.placement?.className || "",
+          ...stuEnrich,
           lifecycleStatus: stu.lifecycleStatus,
           isSuspended: Boolean(stu.isSuspended),
           history: state.statusChanges.filter((c) => c.studentId === stu.id),
-          clearance: state.clearances.find((c) => c.studentId === stu.id) || null,
-          transferOut: state.transfersOut.find((t) => t.studentId === stu.id) || null,
+          clearance: clearance
+            ? {
+                ...clearance,
+                verificationCode: computeDocumentVerificationCode({
+                  templateType: "exit-clearance",
+                  referenceNo: `CLR-${stu.admissionNo}`,
+                  schoolCode: school.schoolCode,
+                }),
+              }
+            : null,
+          transferOut: transferOut
+            ? {
+                ...transferOut,
+                verificationCode: transferOut.transferLetterNo
+                  ? computeDocumentVerificationCode({
+                      templateType: "transfer-out",
+                      referenceNo: transferOut.transferLetterNo,
+                      schoolCode: school.schoolCode,
+                    })
+                  : null,
+              }
+            : null,
           graduation: grad
             ? {
                 ...grad,
                 academicYearName: yearNameOf(store, grad.academicYearId),
                 className: classNameOf(store, grad.classLevelId),
+                ...stuEnrich,
+                verificationCode: computeDocumentVerificationCode({
+                  templateType: "graduation-certificate",
+                  referenceNo: grad.certificateNo,
+                  schoolCode: school.schoolCode,
+                }),
+                leavingVerificationCode: stuEnrich.leavingCertificateNo
+                  ? computeDocumentVerificationCode({
+                      templateType: "leaving-certificate",
+                      referenceNo: stuEnrich.leavingCertificateNo,
+                      schoolCode: school.schoolCode,
+                    })
+                  : null,
               }
             : null,
         };
       });
-    return { school: schoolLetterhead(store), children };
+    return { school, children };
+  },
+
+  verifyDocument({ code, type, school: schoolFilter } = {}) {
+    const store = readStore();
+    const state = ensureTransitionState(store);
+    const school = schoolLetterhead(store);
+    const cleanCode = String(code || "").trim();
+    const normalizedCode = cleanCode.toUpperCase();
+    const requestedType = type ? String(type).trim().toLowerCase() : "";
+    const isShortCode = /^SMIS-[0-9A-F]{8}$/.test(normalizedCode);
+
+    if (!cleanCode) {
+      return {
+        valid: false,
+        status: "NOT_FOUND",
+        message: "Provide a certificate, transfer reference, or SMIS verification code.",
+        documentType: requestedType || null,
+        referenceNo: "",
+        verificationCode: null,
+        signatureVerified: null,
+      };
+    }
+
+    if (
+      schoolFilter &&
+      String(schoolFilter).trim().toUpperCase() !== String(school.schoolCode || "").trim().toUpperCase()
+    ) {
+      return {
+        valid: false,
+        status: "NOT_FOUND",
+        message: "No matching transition document was found for the specified school code.",
+        documentType: requestedType || null,
+        referenceNo: cleanCode,
+        verificationCode: isShortCode ? normalizedCode : null,
+        signatureVerified: null,
+      };
+    }
+
+    const schemaById = new Map(DOCUMENT_TEMPLATE_SCHEMAS.map((s) => [s.id, s]));
+    const buildResult = ({
+      templateType,
+      referenceNo,
+      stu,
+      className,
+      curriculum,
+      issuedAt,
+      valid,
+      status,
+      message,
+      details = {},
+    }) => {
+      const schema = schemaById.get(templateType);
+      return {
+        valid,
+        status,
+        message,
+        documentType: templateType,
+        documentTitle: schema?.title || "School Transition Document",
+        documentCode: schema?.documentCode || "FORM SMIS",
+        referenceNo,
+        verificationCode: computeDocumentVerificationCode({
+          templateType,
+          referenceNo,
+          schoolCode: school.schoolCode,
+        }),
+        signatureVerified: null,
+        issuedAt,
+        school: {
+          schoolName: school.schoolName,
+          schoolCode: school.schoolCode,
+          county: school.county || "",
+        },
+        student: {
+          fullName: stu?.fullName || "Student",
+          admissionNo: stu?.admissionNo || null,
+          className: className || stu?.placement?.className || null,
+          curriculum: curriculum || null,
+        },
+        details,
+      };
+    };
+
+    if (
+      !requestedType ||
+      requestedType === "graduation-certificate" ||
+      requestedType === "leaving-certificate"
+    ) {
+      for (const g of state.graduations) {
+        const stu = (store.students || []).find((s) => s.id === g.studentId);
+        const enrich = buildCurriculumEnrichment(store, stu, g.classLevelId, g);
+        const gradRef = g.certificateNo;
+        const lcRef = enrich.leavingCertificateNo || gradRef.replace(/^CERT-/, "LC-");
+        const gradCode = computeDocumentVerificationCode({
+          templateType: "graduation-certificate",
+          referenceNo: gradRef,
+          schoolCode: school.schoolCode,
+        });
+        const lcCode = computeDocumentVerificationCode({
+          templateType: "leaving-certificate",
+          referenceNo: lcRef,
+          schoolCode: school.schoolCode,
+        });
+
+        let matchedType = null;
+        if (isShortCode) {
+          if (normalizedCode === lcCode && (!requestedType || requestedType === "leaving-certificate")) {
+            matchedType = "leaving-certificate";
+          } else if (
+            normalizedCode === gradCode &&
+            (!requestedType || requestedType === "graduation-certificate")
+          ) {
+            matchedType = "graduation-certificate";
+          }
+        } else if (
+          normalizedCode === String(lcRef).toUpperCase() ||
+          (requestedType === "leaving-certificate" && normalizedCode === String(gradRef).toUpperCase())
+        ) {
+          matchedType = "leaving-certificate";
+        } else if (
+          normalizedCode === String(gradRef).toUpperCase() &&
+          (!requestedType || requestedType === "graduation-certificate")
+        ) {
+          matchedType = "graduation-certificate";
+        }
+
+        if (matchedType) {
+          const revoked = stu?.lifecycleStatus === "ACTIVE";
+          return buildResult({
+            templateType: matchedType,
+            referenceNo: matchedType === "leaving-certificate" ? lcRef : gradRef,
+            stu,
+            className: classNameOf(store, g.classLevelId),
+            curriculum: enrich.curriculum || "CBC",
+            issuedAt: g.ceremonyDate || g.issuedAt,
+            valid: !revoked,
+            status: revoked ? "REVOKED" : "VERIFIED",
+            message: revoked
+              ? "This credential has been reversed or superseded in official school records."
+              : matchedType === "leaving-certificate"
+                ? "Verified authentic School Leaving Certificate issued upon curriculum completion."
+                : "Verified authentic Graduation Certificate issued by this institution.",
+            details: {
+              academicYear: yearNameOf(store, g.academicYearId),
+              ceremonyDate: g.ceremonyDate,
+              finalResultsRef: g.finalResultsRef || null,
+              lifecycleStatus: stu?.lifecycleStatus || "GRADUATED",
+            },
+          });
+        }
+      }
+    }
+
+    if (!requestedType || requestedType === "transfer-out") {
+      for (const t of state.transfersOut) {
+        if (!t.transferLetterNo) continue;
+        const stu = (store.students || []).find((s) => s.id === t.studentId);
+        const codeMatch = isShortCode
+          ? normalizedCode ===
+            computeDocumentVerificationCode({
+              templateType: "transfer-out",
+              referenceNo: t.transferLetterNo,
+              schoolCode: school.schoolCode,
+            })
+          : normalizedCode === String(t.transferLetterNo).toUpperCase();
+        if (!codeMatch) continue;
+        const isCompleted = t.status === "COMPLETED";
+        const isRevoked =
+          t.status === "CANCELLED" || (isCompleted && stu?.lifecycleStatus === "ACTIVE");
+        return buildResult({
+          templateType: "transfer-out",
+          referenceNo: t.transferLetterNo,
+          stu,
+          issuedAt: t.issuedAt || t.effectiveDate,
+          valid: isCompleted && !isRevoked,
+          status: isRevoked ? "REVOKED" : isCompleted ? "VERIFIED" : "PENDING",
+          message: isRevoked
+            ? "This transfer release letter was cancelled or student status was subsequently reversed."
+            : isCompleted
+              ? "Verified official Transfer-Out Letter issued upon completed exit clearance."
+              : "Transfer-out request exists in school records and is awaiting completion.",
+          details: {
+            destinationSchool: t.destinationSchool,
+            effectiveDate: t.effectiveDate,
+            transferStatus: t.status,
+            documentsReleased: Boolean(t.documentsReleased),
+          },
+        });
+      }
+    }
+
+    if (!requestedType || requestedType === "exit-clearance") {
+      const admLookup = normalizedCode.startsWith("CLR-")
+        ? normalizedCode.replace(/^CLR-/, "")
+        : normalizedCode;
+      for (const c of state.clearances) {
+        const stu = (store.students || []).find((s) => s.id === c.studentId);
+        const refNo = stu?.admissionNo
+          ? `CLR-${stu.admissionNo}`
+          : `CLR-${String(c.id || "").slice(-6).toUpperCase()}`;
+        const codeMatch = isShortCode
+          ? normalizedCode ===
+            computeDocumentVerificationCode({
+              templateType: "exit-clearance",
+              referenceNo: refNo,
+              schoolCode: school.schoolCode,
+            })
+          : Boolean(
+              stu?.admissionNo &&
+                (normalizedCode === refNo.toUpperCase() ||
+                  admLookup === String(stu.admissionNo).toUpperCase()),
+            );
+        if (!codeMatch) continue;
+        const isVerified = ["CLEARED", "WAIVED"].includes(c.status);
+        return buildResult({
+          templateType: "exit-clearance",
+          referenceNo: refNo,
+          stu,
+          issuedAt: c.completedAt || c.createdAt,
+          valid: isVerified,
+          status: isVerified ? "VERIFIED" : "PENDING",
+          message: isVerified
+            ? `Verified Exit Clearance record (${c.status}).`
+            : "Exit clearance record exists but departmental sign-offs are still pending.",
+          details: {
+            exitType: c.exitType,
+            clearanceStatus: c.status,
+            completedAt: c.completedAt || null,
+          },
+        });
+      }
+    }
+
+    if (!requestedType || requestedType === "transfer-in") {
+      const admLookup = normalizedCode.startsWith("TI-")
+        ? normalizedCode.replace(/^TI-/, "")
+        : normalizedCode;
+      for (const t of state.transfersIn) {
+        const stu = t.studentId ? (store.students || []).find((s) => s.id === t.studentId) : null;
+        const refNo = t.previousAdmissionNo
+          ? `TI-${t.previousAdmissionNo}`
+          : `TI-${String(t.id || "").slice(-6).toUpperCase()}`;
+        const codeMatch = isShortCode
+          ? normalizedCode ===
+            computeDocumentVerificationCode({
+              templateType: "transfer-in",
+              referenceNo: refNo,
+              schoolCode: school.schoolCode,
+            })
+          : normalizedCode === refNo.toUpperCase() ||
+            (t.previousAdmissionNo &&
+              admLookup === String(t.previousAdmissionNo).toUpperCase()) ||
+            (stu?.admissionNo && admLookup === String(stu.admissionNo).toUpperCase());
+        if (!codeMatch) continue;
+        const isApproved = t.status === "APPROVED";
+        const isRejected = t.status === "REJECTED";
+        const className = classNameOf(store, t.placementClassLevelId);
+        const streamName = streamInfoOf(store, t.placementStreamId)?.streamName || "";
+        return buildResult({
+          templateType: "transfer-in",
+          referenceNo: refNo,
+          stu: stu || { fullName: t.studentName || "Incoming Learner", admissionNo: t.previousAdmissionNo },
+          className,
+          issuedAt: t.approvedAt || t.createdAt,
+          valid: isApproved,
+          status: isRejected ? "REVOKED" : isApproved ? "VERIFIED" : "PENDING",
+          message: isRejected
+            ? "This incoming transfer placement application was declined."
+            : isApproved
+              ? "Verified official Transfer-In Placement Letter."
+              : "Incoming transfer placement record is awaiting administrative approval.",
+          details: {
+            previousSchool: t.previousSchool,
+            previousClass: t.previousClass,
+            placementClass: streamName ? `${className} — ${streamName}` : className,
+            academicYear: yearNameOf(store, t.academicYearId) || null,
+            approvalStatus: t.status,
+          },
+        });
+      }
+    }
+
+    return {
+      valid: false,
+      status: "NOT_FOUND",
+      message: "No matching transition document was found in institutional records.",
+      documentType: requestedType || null,
+      referenceNo: cleanCode,
+      verificationCode: isShortCode ? normalizedCode : null,
+      signatureVerified: null,
+    };
   },
 };

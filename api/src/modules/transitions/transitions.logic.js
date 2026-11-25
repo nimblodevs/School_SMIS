@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   BadRequestError,
   ConflictError,
@@ -349,6 +350,11 @@ export function formatCertificateNo(schoolName, year, seq) {
   return `CERT-${initials}-${year}-${String(seq).padStart(5, "0")}`;
 }
 
+export function formatLeavingCertificateNo(schoolName, year, seq) {
+  const initials = schoolInitials(schoolName || "SCH").slice(0, 5);
+  return `LC-${initials}-${year}-${String(seq).padStart(5, "0")}`;
+}
+
 export function formatTransferLetterNo(schoolName, year, seq) {
   const initials = schoolInitials(schoolName || "SCH").slice(0, 5);
   return `TR-${initials}-${year}-${String(seq).padStart(5, "0")}`;
@@ -396,3 +402,84 @@ export function buildTransitionReportSummary({
     byType,
   };
 }
+
+export const VERIFIABLE_DOCUMENT_TYPES = Object.freeze([
+  "transfer-in",
+  "transfer-out",
+  "exit-clearance",
+  "graduation-certificate",
+  "leaving-certificate",
+]);
+
+function fnv1aHash32(input, seed = 0x811c9dc5) {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).toUpperCase().padStart(8, "0");
+}
+
+export function computeDocumentVerificationCode({
+  templateType = "",
+  referenceNo = "",
+  schoolCode = "",
+} = {}) {
+  const ref = String(referenceNo || "").trim().toUpperCase();
+  if (!ref) return "";
+  const type = String(templateType || "").trim().toLowerCase();
+  const school = String(schoolCode || "").trim().toUpperCase();
+  const digest = fnv1aHash32(`${type}|${ref}|${school}`, 0x811c9dc5);
+  return `SMIS-${digest}`;
+}
+
+function canonicalSignatureInput({
+  templateType = "",
+  referenceNo = "",
+  recordId = "",
+  schoolId = "",
+}) {
+  return [
+    String(templateType || "").trim().toLowerCase(),
+    String(referenceNo || "").trim().toUpperCase(),
+    String(recordId || "").trim(),
+    String(schoolId || "").trim(),
+  ].join("|");
+}
+
+export function signVerificationPayload(payload, secret) {
+  const ref = String(payload?.referenceNo || "").trim();
+  if (!ref || !secret || !payload?.recordId || !payload?.schoolId) {
+    return null;
+  }
+  return createHmac("sha256", String(secret))
+    .update(canonicalSignatureInput(payload))
+    .digest("base64url")
+    .slice(0, 24);
+}
+
+export function verifyVerificationSignature(payload, signature, secret) {
+  const expected = signVerificationPayload(payload, secret);
+  const provided = String(signature || "").trim();
+  if (!expected || !provided) return false;
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const providedBuf = Buffer.from(provided, "utf8");
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return timingSafeEqual(expectedBuf, providedBuf);
+}
+
+export function buildVerificationPath({
+  referenceNo = "",
+  templateType = "",
+  schoolCode = "",
+  signature = "",
+} = {}) {
+  const params = new URLSearchParams();
+  if (referenceNo) params.set("code", String(referenceNo).trim());
+  if (templateType) params.set("type", String(templateType).trim());
+  if (schoolCode) params.set("school", String(schoolCode).trim());
+  if (signature) params.set("sig", String(signature).trim());
+  const qs = params.toString();
+  return qs ? `/verify-document?${qs}` : "/verify-document";
+}
+

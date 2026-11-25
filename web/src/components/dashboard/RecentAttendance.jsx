@@ -131,6 +131,11 @@ export function RecentAttendance({
       role,
     ) ||
     (role === "STAFF" && modulePermissions.includes("STUDENTS"));
+  const canOpenAttendance =
+    ["ADMIN", "BRANCH_ADMIN", "MANAGER", "TEACHER", "SUPER_ADMIN"].includes(
+      role,
+    ) ||
+    (role === "STAFF" && modulePermissions.includes("ATTENDANCE"));
 
   const totals = attendance?.totals ?? {
     totalMarked: 0,
@@ -217,6 +222,15 @@ export function RecentAttendance({
               />
               {isRefreshing ? "Refreshing…" : "Refresh"}
             </button>
+          ) : null}
+          {canOpenAttendance && hasSchool ? (
+            <Link
+              to="/attendance"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-forest transition-colors hover:bg-soft focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+            >
+              Open attendance
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
           ) : null}
         </div>
       </div>

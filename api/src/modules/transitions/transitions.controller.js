@@ -26,6 +26,7 @@ import {
   transitionSettingsSchema,
   transitionsReportQuerySchema,
   updateClearanceItemSchema,
+  verifyDocumentQuerySchema,
   waiveClearanceSchema,
   withdrawSchema,
 } from "./transitions.validation.js";
@@ -65,6 +66,25 @@ export class TransitionsController {
         req.selectedSchoolId,
         req.user,
       );
+      return res.json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async listDocumentTemplates(req, res, next) {
+    try {
+      const data = await TransitionsService.getDocumentTemplates();
+      return res.json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async verifyDocument(req, res, next) {
+    try {
+      const query = parseOrThrow(verifyDocumentQuerySchema, req.query);
+      const data = await TransitionsService.verifyPublicDocument(query);
       return res.json({ success: true, data });
     } catch (error) {
       return next(error);

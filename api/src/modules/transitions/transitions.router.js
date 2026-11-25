@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { authenticate } from "../../middlewares/authMiddleware.js";
 import {
   authorizeRoles,
@@ -6,9 +7,25 @@ import {
   requirePermission,
 } from "../../middlewares/roleMiddleware.js";
 import { resolveSchoolContext } from "../../middlewares/schoolContextMiddleware.js";
+import { clientIpKey } from "../../shared/http/rateLimitKey.js";
 import { TransitionsController } from "./transitions.controller.js";
 
 const router = Router();
+
+const verifyDocumentRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  keyGenerator: clientIpKey,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many document verification requests. Please try again shortly.",
+    },
+  },
+});
 
 const transitionsGuard = [
   authenticate,
@@ -36,6 +53,17 @@ router.get(
   ...transitionsGuard,
   requirePermission("transitions:read", "transitions:parent_read"),
   TransitionsController.meta,
+);
+router.get(
+  "/transitions/templates",
+  ...transitionsGuard,
+  requirePermission("transitions:read", "transitions:parent_read"),
+  TransitionsController.listDocumentTemplates,
+);
+router.get(
+  "/transitions/verify",
+  verifyDocumentRateLimit,
+  TransitionsController.verifyDocument,
 );
 router.patch(
   "/transitions/settings",

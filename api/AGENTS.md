@@ -11,7 +11,7 @@ This folder contains the School SMIS backend. It is built with:
 - Swagger/OpenAPI docs
 - Vitest for automated tests
 
-The app exposes versioned routes under `/api/v1` for auth, onboarding, schools, users, audit, admissions, students, student transitions (`src/modules/transitions`), library, visitors, and co-curricular activities (`src/modules/cocurricular`).
+The app exposes versioned routes under `/api/v1` for auth, onboarding, schools, users, audit, admissions, students, student transitions (`src/modules/transitions`), attendance (`src/modules/attendance`), timetable (`src/modules/timetable`), library, visitors, and co-curricular activities (`src/modules/cocurricular`).
 
 ## Important files
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import {
@@ -10,11 +10,23 @@ import {
   assertTransitionAllowed,
   assertTwoPersonRule,
   buildTransitionReportSummary,
+  buildVerificationPath,
   canRollbackPromotionRun,
+  computeDocumentVerificationCode,
   evaluatePromotionProposal,
   formatCertificateNo,
+  formatLeavingCertificateNo,
   formatTransferLetterNo,
+  signVerificationPayload,
+  VERIFIABLE_DOCUMENT_TYPES,
+  verifyVerificationSignature,
 } from "../src/modules/transitions/transitions.logic.js";
+import { TransitionsService } from "../src/modules/transitions/transitions.service.js";
+import {
+  CURRICULUM_LEAVING_PROFILES,
+  DOCUMENT_TEMPLATE_SCHEMAS,
+  getCurriculumLeavingProfile,
+} from "../src/modules/transitions/transitions.templates.js";
 import {
   allocateStreamsSchema,
   approveTransferInSchema,
@@ -33,6 +45,7 @@ import {
   startTransferOutSchema,
   transitionSettingsSchema,
   updateClearanceItemSchema,
+  verifyDocumentQuerySchema,
   waiveClearanceSchema,
   withdrawSchema,
 } from "../src/modules/transitions/transitions.validation.js";
@@ -48,6 +61,7 @@ describe("student transitions module", () => {
   it("requires authentication across all student transition endpoints", async () => {
     const requests = [
       request(app).get("/api/v1/transitions/meta"),
+      request(app).get("/api/v1/transitions/templates"),
       request(app).patch("/api/v1/transitions/settings").send({}),
       request(app).post("/api/v1/transitions/suspensions/sync").send({}),
       request(app).get("/api/v1/promotion-rules"),
@@ -637,6 +651,9 @@ describe("student transitions module", () => {
     expect(formatCertificateNo("Acacia Grove Academy", 2026, 7)).toBe(
       "CERT-AGA-2026-00007",
     );
+    expect(formatLeavingCertificateNo("Acacia Grove Academy", 2026, 5)).toBe(
+      "LC-AGA-2026-00005",
+    );
     expect(formatTransferLetterNo("Acacia Grove Academy", 2026, 12)).toBe(
       "TR-AGA-2026-00012",
     );
@@ -688,5 +705,195 @@ describe("student transitions module", () => {
     });
     expect(emailRes.delivered).toBe(false);
     expect(emailRes.skipped).toBe(true);
+  });
+
+  it("defines structured transition document schemas and leaving profiles for all supported curricula", () => {
+    expect(DOCUMENT_TEMPLATE_SCHEMAS.map((t) => t.id)).toEqual([
+      "transfer-in",
+      "transfer-out",
+      "exit-clearance",
+      "graduation-certificate",
+      "leaving-certificate",
+    ]);
+
+    for (const tpl of DOCUMENT_TEMPLATE_SCHEMAS) {
+      expect(tpl.documentCode).toBeTruthy();
+      expect(tpl.referencePattern).toBeTruthy();
+      expect(tpl.placeholders.some((p) => p.key === "school.schoolName")).toBe(
+        true,
+      );
+      expect(tpl.placeholders.some((p) => p.key === "student.fullName")).toBe(
+        true,
+      );
+      expect(
+        tpl.placeholders.some((p) => p.key === "document.verificationCode"),
+      ).toBe(true);
+      expect(
+        tpl.placeholders.some((p) => p.key === "document.verificationUrl"),
+      ).toBe(true);
+      expect(tpl.signatures.length).toBe(2);
+      expect(tpl.stamp?.enabled).toBe(true);
+    }
+
+    expect(Object.keys(CURRICULUM_LEAVING_PROFILES)).toEqual([
+      "CBC",
+      "KCSE",
+      "CAMBRIDGE",
+      "IB",
+    ]);
+
+    for (const code of ["CBC", "KCSE", "CAMBRIDGE", "IB"]) {
+      const profile = getCurriculumLeavingProfile(code);
+      expect(profile.code).toBe(code);
+      expect(profile.programmeTitle).toBeTruthy();
+      expect(profile.completionStage).toBeTruthy();
+      expect(profile.assessmentBody).toBeTruthy();
+      expect(profile.defaultSubjects.length).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it("computes deterministic QR verification codes, signs HMAC payloads, and rejects tampered claims", () => {
+    const code1 = computeDocumentVerificationCode({
+      templateType: "graduation-certificate",
+      referenceNo: "CERT-AGA-2025-00001",
+      schoolCode: "AGA-001",
+    });
+    const code2 = computeDocumentVerificationCode({
+      templateType: "graduation-certificate",
+      referenceNo: "cert-aga-2025-00001",
+      schoolCode: "aga-001",
+    });
+    expect(code1).toMatch(/^SMIS-[0-9A-F]{8}$/);
+    expect(code2).toBe(code1);
+
+    const lcCode = computeDocumentVerificationCode({
+      templateType: "leaving-certificate",
+      referenceNo: "LC-AGA-2025-00001",
+      schoolCode: "AGA-001",
+    });
+    expect(lcCode).not.toBe(code1);
+
+    const secret = "unit-test-verification-secret-value";
+    const sig = signVerificationPayload(
+      {
+        templateType: "graduation-certificate",
+        referenceNo: "CERT-AGA-2025-00001",
+        recordId: sampleId,
+        schoolId: sampleId2,
+      },
+      secret,
+    );
+    expect(sig).toMatch(/^[A-Za-z0-9_-]{16,32}$/);
+
+    expect(
+      verifyVerificationSignature(
+        {
+          templateType: "graduation-certificate",
+          referenceNo: "CERT-AGA-2025-00001",
+          recordId: sampleId,
+          schoolId: sampleId2,
+        },
+        sig,
+        secret,
+      ),
+    ).toBe(true);
+
+    expect(
+      verifyVerificationSignature(
+        {
+          templateType: "graduation-certificate",
+          referenceNo: "CERT-AGA-2025-99999",
+          recordId: sampleId,
+          schoolId: sampleId2,
+        },
+        sig,
+        secret,
+      ),
+    ).toBe(false);
+
+    expect(
+      verifyVerificationSignature(
+        {
+          templateType: "graduation-certificate",
+          referenceNo: "CERT-AGA-2025-00001",
+          recordId: sampleId,
+          schoolId: sampleId2,
+        },
+        "tampered-signature",
+        secret,
+      ),
+    ).toBe(false);
+
+    const verifyPath = buildVerificationPath({
+      referenceNo: "CERT-AGA-2025-00001",
+      templateType: "graduation-certificate",
+      schoolCode: "AGA-001",
+      signature: sig,
+    });
+    expect(verifyPath).toContain("/verify-document?");
+    expect(verifyPath).toContain("code=CERT-AGA-2025-00001");
+    expect(verifyPath).toContain("type=graduation-certificate");
+    expect(verifyPath).toContain("school=AGA-001");
+    expect(verifyPath).toContain(`sig=${sig}`);
+    expect(VERIFIABLE_DOCUMENT_TYPES).toHaveLength(5);
+  });
+
+  it("validates public verification query schema and exposes GET /api/v1/transitions/verify without authentication", async () => {
+    expect(verifyDocumentQuerySchema.safeParse({}).success).toBe(false);
+    expect(
+      verifyDocumentQuerySchema.safeParse({
+        code: "CERT-AGA-2025-00001",
+        type: "unknown-template",
+      }).success,
+    ).toBe(false);
+    expect(
+      verifyDocumentQuerySchema.safeParse({
+        code: "CERT-AGA-2025-00001",
+        type: "graduation-certificate",
+        school: "AGA-001",
+      }).success,
+    ).toBe(true);
+
+    const missingCodeRes = await request(app).get("/api/v1/transitions/verify");
+    expect(missingCodeRes.status).toBe(422);
+
+    const badTypeRes = await request(app).get(
+      "/api/v1/transitions/verify?code=CERT-1&type=invalid-doc",
+    );
+    expect(badTypeRes.status).toBe(422);
+
+    const mockVerification = {
+      valid: true,
+      status: "VERIFIED",
+      message: "Verified authentic Graduation Certificate issued by this institution.",
+      documentType: "graduation-certificate",
+      documentTitle: "Graduation Certificate Template",
+      documentCode: "CERT-GRAD-04",
+      referenceNo: "CERT-AGA-2025-00001",
+      verificationCode: "SMIS-1234ABCD",
+      signatureVerified: true,
+      school: { schoolName: "ACACIA GROVE ACADEMY", schoolCode: "AGA-001" },
+      student: { fullName: "Sanaa Naserian", admissionNo: "ADM-2024-0049" },
+      details: { academicYear: "2025" },
+    };
+    const spy = vi
+      .spyOn(TransitionsService, "verifyPublicDocument")
+      .mockResolvedValueOnce(mockVerification);
+
+    try {
+      const publicRes = await request(app).get(
+        "/api/v1/transitions/verify?code=CERT-AGA-2025-00001&type=graduation-certificate&school=AGA-001",
+      );
+      expect(publicRes.status).toBe(200);
+      expect(publicRes.body.data).toEqual(mockVerification);
+      expect(spy).toHaveBeenCalledWith({
+        code: "CERT-AGA-2025-00001",
+        type: "graduation-certificate",
+        school: "AGA-001",
+        sig: undefined,
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

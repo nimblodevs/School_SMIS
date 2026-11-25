@@ -78,6 +78,17 @@ export function getTransitionsMetadata({ schoolId, signal } = {}) {
   );
 }
 
+export function getTransitionTemplates({ schoolId, signal } = {}) {
+  return withFallback(
+    () => devMockTransitionsApi.getDocumentTemplates(),
+    () =>
+      request("/transitions/templates", {
+        headers: scopeHeaders(schoolId),
+        signal,
+      }),
+  );
+}
+
 export function updateTransitionSettings({ schoolId, ...body }) {
   return withFallback(
     () => devMockTransitionsApi.updateSettings(body),
@@ -505,4 +516,74 @@ export function getParentTransitions({ schoolId, signal } = {}) {
         signal,
       }),
   );
+}
+
+export async function verifyTransitionDocument({
+  code,
+  type,
+  school,
+  sig,
+  signal,
+} = {}) {
+  const cleanCode = String(code || "").trim();
+  const params = new URLSearchParams();
+  if (cleanCode) params.set("code", cleanCode);
+  if (type) params.set("type", String(type).trim());
+  if (school) params.set("school", String(school).trim());
+  if (sig) params.set("sig", String(sig).trim());
+
+  if (isDevMockSessionActive()) {
+    return devMockTransitionsApi.verifyDocument({
+      code: cleanCode,
+      type,
+      school,
+      sig,
+    });
+  }
+
+  let response;
+  try {
+    response = await fetch(`${apiBaseUrl}/transitions/verify?${params.toString()}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      ...(signal ? { signal } : {}),
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    if (isDevMockEnabled()) {
+      return devMockTransitionsApi.verifyDocument({
+        code: cleanCode,
+        type,
+        school,
+        sig,
+      });
+    }
+    throw new Error(
+      "Unable to reach the document verification service. Please check your connection.",
+      { cause: error },
+    );
+  }
+
+  const result = (response.headers.get("content-type") || "").includes(
+    "application/json",
+  )
+    ? await response.json()
+    : null;
+
+  if (!response.ok) {
+    if (isDevMockEnabled() && response.status >= 500) {
+      return devMockTransitionsApi.verifyDocument({
+        code: cleanCode,
+        type,
+        school,
+        sig,
+      });
+    }
+    throw new Error(
+      result?.error?.message ||
+        `Document verification failed with status ${response.status}.`,
+    );
+  }
+
+  return result?.data;
 }

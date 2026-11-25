@@ -212,5 +212,102 @@ describe('Sidebar', () => {
     );
     expect(screen.queryByRole('link', { name: 'Transitions' })).not.toBeInTheDocument();
   });
+
+  it('gates the Attendance sidebar link by role and STAFF ATTENDANCE permission', () => {
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['LIBRARY'],
+    };
+    const { rerender } = renderWithProviders(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Attendance' })).not.toBeInTheDocument();
+
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['ATTENDANCE'],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Attendance' })).toHaveAttribute('href', '/attendance');
+
+    for (const allowedRole of ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT']) {
+      mockAuthState.user = {
+        id: `${allowedRole.toLowerCase()}-1`,
+        role: allowedRole,
+        schoolId: 'school-1',
+        modulePermissions: [],
+      };
+      rerender(
+        <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+      );
+      expect(screen.getByRole('link', { name: 'Attendance' })).toHaveAttribute('href', '/attendance');
+    }
+
+    mockAuthState.user = {
+      id: 'bursar-1',
+      role: 'BURSAR',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Attendance' })).not.toBeInTheDocument();
+  });
+
+  it('gates the Timetable sidebar link by role and STAFF TIMETABLE permission', () => {
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['LIBRARY'],
+    };
+    const { rerender } = renderWithProviders(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Timetable' })).not.toBeInTheDocument();
+
+    mockAuthState.user = {
+      id: 'staff-1',
+      role: 'STAFF',
+      schoolId: 'school-1',
+      modulePermissions: ['TIMETABLE'],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Timetable' })).toHaveAttribute('href', '/timetable');
+
+    for (const allowedRole of ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT']) {
+      mockAuthState.user = {
+        id: `${allowedRole.toLowerCase()}-1`,
+        role: allowedRole,
+        schoolId: 'school-1',
+        modulePermissions: [],
+      };
+      rerender(
+        <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+      );
+      expect(screen.getByRole('link', { name: 'Timetable' })).toHaveAttribute('href', '/timetable');
+    }
+
+    mockAuthState.user = {
+      id: 'bursar-1',
+      role: 'BURSAR',
+      schoolId: 'school-1',
+      modulePermissions: [],
+    };
+    rerender(
+      <Sidebar isCollapsed={false} onToggleCollapse={vi.fn()} isMobileOpen={false} onCloseMobile={vi.fn()} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Timetable' })).not.toBeInTheDocument();
+  });
 });
+
 

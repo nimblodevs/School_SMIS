@@ -3,9 +3,12 @@ import {
   Award,
   Check,
   ClipboardCheck,
+  Code2,
+  Copy,
   FileCheck2,
   FileOutput,
   FilePlus2,
+  GraduationCap,
   Maximize2,
   Printer,
   X,
@@ -20,6 +23,18 @@ import {
   selectControlClass,
   todayInputDate,
 } from "./transitionConstants.js";
+import {
+  CURRICULUM_OPTIONS,
+  DOCUMENT_TEMPLATE_SCHEMAS,
+  buildTemplateContext,
+  getCurriculumLeavingProfile,
+  getDocumentTemplateSchema,
+  normalizeSchool,
+  populateDocumentTemplate,
+  renderTemplateSegments,
+  schoolInitials,
+} from "./transitionDocumentSchema.js";
+import { DocumentVerificationQr } from "./DocumentVerificationQr.jsx";
 
 const DEFAULT_DEPARTMENTS = [
   "FEES",
@@ -38,69 +53,21 @@ const STANDARD_TRANSFER_IN_DOCS = [
   "Medical & Immunization Record",
 ];
 
-const TEMPLATE_DEFINITIONS = [
-  {
-    id: "transfer-in",
-    title: "Transfer In Letter Template",
-    shortLabel: "Transfer In Letter",
-    subtitle:
-      "Admission placement confirmation, sending school verification & submitted documents checklist.",
-    formatLabel: "Portrait A4",
-    icon: FilePlus2,
-  },
-  {
-    id: "transfer-out",
-    title: "Transfer Out Letter Template",
-    shortLabel: "Transfer Out Letter",
-    subtitle:
-      "Official leaving certificate & release letter citing destination school, clearance & ledger note.",
-    formatLabel: "Portrait A4",
-    icon: FileOutput,
-  },
-  {
-    id: "exit-clearance",
-    title: "Exit Clearance Form Template",
-    shortLabel: "Exit Clearance Form",
-    subtitle:
-      "Structured 6-department sign-off sheet with fee snapshot, waiver attestation & bursar/registrar lines.",
-    formatLabel: "Portrait A4",
-    icon: ClipboardCheck,
-  },
-  {
-    id: "graduation-certificate",
-    title: "Graduation Certificate Template",
-    shortLabel: "Graduation Certificate",
-    subtitle:
-      "Formal archival certificate bearing school crest, certificate number, ceremony date & board seal.",
-    formatLabel: "Archival Certificate",
-    icon: Award,
-  },
-];
+const TEMPLATE_ICONS = {
+  "transfer-in": FilePlus2,
+  "transfer-out": FileOutput,
+  "exit-clearance": ClipboardCheck,
+  "graduation-certificate": Award,
+  "leaving-certificate": GraduationCap,
+};
 
-function schoolInitials(schoolName) {
-  const words = String(schoolName || "SM")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!words.length) return "SM";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
+const TEMPLATE_DEFINITIONS = DOCUMENT_TEMPLATE_SCHEMAS.map((schema) => ({
+  ...schema,
+  icon: TEMPLATE_ICONS[schema.id] || FileTextIconFallback,
+}));
 
-function normalizeSchool(school) {
-  return {
-    schoolName: school?.schoolName || "SCHOOL INSTITUTION",
-    schoolCode: school?.schoolCode || "",
-    schoolNemisNo: school?.schoolNemisNo || "",
-    schoolMotto: school?.schoolMotto || "",
-    officialPhone: school?.officialPhone || "",
-    schoolEmail: school?.schoolEmail || "",
-    website: school?.website || "",
-    headOfficeAddress: school?.headOfficeAddress || "",
-    county: school?.county || "",
-    subCounty: school?.subCounty || "",
-    logoUrl: school?.logoUrl || null,
-  };
+function FileTextIconFallback(props) {
+  return <FileCheck2 {...props} />;
 }
 
 function BlankRule({ minWidth = "min-w-[9rem]" }) {
@@ -114,6 +81,27 @@ function BlankRule({ minWidth = "min-w-[9rem]" }) {
     >
       &nbsp;
     </span>
+  );
+}
+
+function TemplateParagraph({ templateText, context, blankMode = false, className = "" }) {
+  const segments = renderTemplateSegments(templateText, context, { blankMode });
+  return (
+    <p className={className}>
+      {segments.map((seg, idx) => {
+        if (seg.type === "text") {
+          return <span key={idx}>{seg.text}</span>;
+        }
+        if (seg.blank || !seg.value) {
+          return <BlankRule key={idx} minWidth="min-w-[10rem]" />;
+        }
+        return (
+          <strong key={idx} className="font-semibold text-[#1C1917]">
+            {seg.value}
+          </strong>
+        );
+      })}
+    </p>
   );
 }
 
@@ -266,11 +254,14 @@ export function TransferInLetterTemplate({
   const school = normalizeSchool(rawSchool);
   const isBlank = Boolean(blankMode || !record);
   const issueDate = options.issueDate || record?.approvedAt || record?.createdAt || "";
-  const refNo = isBlank
-    ? ""
-    : record?.previousAdmissionNo
-      ? `TI-${record.previousAdmissionNo}`
-      : `TI-${String(record?.id || "").slice(-6).toUpperCase()}`;
+  const docContext = buildTemplateContext({
+    templateType: "transfer-in",
+    school: rawSchool,
+    record,
+    options,
+    blankMode: isBlank,
+  }).document;
+  const refNo = docContext.referenceNo;
 
   const receivedSet = new Set(
     isBlank ? [] : (record?.documentsReceived || []).map((d) => d.trim()),
@@ -485,6 +476,14 @@ export function TransferInLetterTemplate({
         ) : null}
       </div>
 
+      <DocumentVerificationQr
+        blankMode={isBlank}
+        referenceNo={docContext.referenceNo}
+        verificationCode={docContext.verificationCode}
+        verificationUrl={docContext.verificationUrl}
+        verificationPath={docContext.verificationPath}
+      />
+
       <SignatoryFooter
         leftTitle={options.principalTitle || "Principal / Head Teacher"}
         leftName={options.principalName || ""}
@@ -505,6 +504,13 @@ export function TransferOutLetterTemplate({
   const isBlank = Boolean(blankMode || !record);
   const issueDate = options.issueDate || record?.issuedAt || record?.effectiveDate || "";
   const clearanceStatus = record?.clearance?.status || "";
+  const docContext = buildTemplateContext({
+    templateType: "transfer-out",
+    school: rawSchool,
+    record,
+    options,
+    blankMode: isBlank,
+  }).document;
 
   return (
     <article className="mx-auto w-full max-w-[820px] border border-stone-300 bg-[#FBF9F5] p-6 text-[#1C1917] shadow-sm sm:p-10 print:border-none print:bg-white print:p-0 print:shadow-none">
@@ -662,6 +668,14 @@ export function TransferOutLetterTemplate({
         ) : null}
       </div>
 
+      <DocumentVerificationQr
+        blankMode={isBlank}
+        referenceNo={docContext.referenceNo}
+        verificationCode={docContext.verificationCode}
+        verificationUrl={docContext.verificationUrl}
+        verificationPath={docContext.verificationPath}
+      />
+
       <SignatoryFooter
         leftTitle={options.principalTitle || "Principal / Head of School"}
         leftName={options.principalName || ""}
@@ -681,6 +695,13 @@ export function ExitClearanceFormTemplate({
   const school = normalizeSchool(rawSchool);
   const isBlank = Boolean(blankMode || !record);
   const issueDate = options.issueDate || record?.completedAt || record?.createdAt || "";
+  const docContext = buildTemplateContext({
+    templateType: "exit-clearance",
+    school: rawSchool,
+    record,
+    options,
+    blankMode: isBlank,
+  }).document;
 
   const itemsByDept = new Map(
     (record?.items || []).map((item) => [item.department, item]),
@@ -703,12 +724,7 @@ export function ExitClearanceFormTemplate({
         school={school}
         documentCode="FORM SMIS-EC-03"
         issueDate={isBlank ? "" : issueDate}
-        referenceNo={
-          isBlank
-            ? ""
-            : record?.admissionNo ||
-              `CLR-${String(record?.id || "").slice(-6).toUpperCase()}`
-        }
+        referenceNo={isBlank ? "" : docContext.referenceNo}
       />
 
       <div className="mt-6 border-b border-stone-300 pb-3">
@@ -878,6 +894,14 @@ export function ExitClearanceFormTemplate({
         final transfer letter or testimonial release.
       </p>
 
+      <DocumentVerificationQr
+        blankMode={isBlank}
+        referenceNo={docContext.referenceNo}
+        verificationCode={docContext.verificationCode}
+        verificationUrl={docContext.verificationUrl}
+        verificationPath={docContext.verificationPath}
+      />
+
       <SignatoryFooter
         leftTitle={options.registrarTitle || "Bursar / Clearance Coordinator"}
         leftName={options.registrarName || ""}
@@ -898,6 +922,13 @@ export function GraduationCertificateTemplate({
   const school = normalizeSchool(rawSchool);
   const isBlank = Boolean(blankMode || !record);
   const issueDate = options.issueDate || record?.ceremonyDate || record?.issuedAt || "";
+  const docContext = buildTemplateContext({
+    templateType: "graduation-certificate",
+    school: rawSchool,
+    record,
+    options,
+    blankMode: isBlank,
+  }).document;
 
   return (
     <article className="mx-auto w-full max-w-[920px] border-2 border-[#146343] bg-[#FBF9F5] p-3 text-[#1C1917] shadow-sm sm:p-4 print:border-[#146343] print:bg-white print:p-3 print:shadow-none">
@@ -1082,7 +1113,245 @@ export function GraduationCertificateTemplate({
             </p>
           </div>
         </div>
+
+        <DocumentVerificationQr
+          compact
+          blankMode={isBlank}
+          referenceNo={docContext.referenceNo}
+          verificationCode={docContext.verificationCode}
+          verificationUrl={docContext.verificationUrl}
+          verificationPath={docContext.verificationPath}
+        />
       </div>
+    </article>
+  );
+}
+
+export function LeavingCertificateTemplate({
+  school: rawSchool,
+  record,
+  blankMode = false,
+  options = {},
+}) {
+  const populated = populateDocumentTemplate("leaving-certificate", {
+    school: rawSchool,
+    record,
+    options,
+    blankMode,
+  });
+  const { schema, isBlank, context } = populated;
+  const school = context.school;
+  const curriculumCode = context.curriculum.code;
+  const profile = getCurriculumLeavingProfile(curriculumCode);
+  const subjects = context.curriculum.subjectsStudied || profile.defaultSubjects;
+  const certSection = schema.sections.find((s) => s.id === "certification");
+
+  return (
+    <article className="mx-auto w-full max-w-[820px] border border-stone-300 bg-[#FBF9F5] p-6 text-[#1C1917] shadow-sm sm:p-10 print:border-none print:bg-white print:p-0 print:shadow-none">
+      <InstitutionalLetterhead
+        school={school}
+        documentCode={schema.documentCode}
+        issueDate={
+          isBlank
+            ? ""
+            : options.issueDate ||
+              record?.completionDate ||
+              record?.ceremonyDate ||
+              record?.issuedAt ||
+              ""
+        }
+        referenceNo={isBlank ? "" : context.document.referenceNo}
+      />
+
+      <div className="mt-6 border-b border-stone-300 pb-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#146343]">
+          Curriculum Completion &amp; Academic Testimonial · {profile.programmeTitle}
+        </p>
+        <h1 className="mt-1 font-serif text-2xl tracking-tight text-[#1C1917]">
+          School Leaving Certificate
+        </h1>
+        <p className="mt-1 text-xs text-[#57534E]">
+          Track: <strong className="font-semibold text-[#1C1917]">{profile.code}</strong> ·{" "}
+          {profile.completionStage}
+        </p>
+      </div>
+
+      <div className="mt-5 font-[family-name:var(--font-editorial)] text-[15px] leading-relaxed text-[#292524]">
+        <TemplateParagraph
+          templateText={certSection?.templateText || ""}
+          context={context}
+          blankMode={isBlank}
+          className="max-w-prose"
+        />
+
+        <dl className="mt-5 grid grid-cols-1 border-y border-stone-300 font-sans text-xs sm:grid-cols-2">
+          <div className="border-b border-stone-200 py-2.5 sm:border-r sm:pr-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Learner Full Name
+            </dt>
+            <dd className="mt-1 font-semibold text-[#1C1917]">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[12rem]" />
+              ) : (
+                context.student.fullName || "—"
+              )}
+            </dd>
+          </div>
+          <div className="border-b border-stone-200 py-2.5 sm:pl-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Admission No. &amp; Serial Ref
+            </dt>
+            <dd className="mt-1 font-semibold text-[#146343] tabular-nums">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[11rem]" />
+              ) : (
+                `${context.student.admissionNo || "—"} · ${context.document.referenceNo || "—"}`
+              )}
+            </dd>
+          </div>
+          <div className="border-b border-stone-200 py-2.5 sm:border-r sm:pr-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Date of Birth &amp; Gender
+            </dt>
+            <dd className="mt-1 font-medium text-[#1C1917] tabular-nums">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[11rem]" />
+              ) : (
+                context.student.dobAndGender || "—"
+              )}
+            </dd>
+          </div>
+          <div className="border-b border-stone-200 py-2.5 sm:pl-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Curriculum Track &amp; Stage
+            </dt>
+            <dd className="mt-1 font-semibold text-[#1C1917]">
+              {context.curriculum.codeAndStage}
+            </dd>
+          </div>
+          <div className="border-b border-stone-200 py-2.5 sm:border-r sm:pr-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Date of Admission
+            </dt>
+            <dd className="mt-1 font-medium text-[#1C1917] tabular-nums">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[9rem]" />
+              ) : (
+                context.student.admissionDate || "—"
+              )}
+            </dd>
+          </div>
+          <div className="border-b border-stone-200 py-2.5 sm:pl-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Date of Completion / Leaving
+            </dt>
+            <dd className="mt-1 font-medium text-[#1C1917] tabular-nums">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[9rem]" />
+              ) : (
+                context.transition.completionDate || "—"
+              )}
+            </dd>
+          </div>
+          <div className="py-2.5 sm:border-r sm:pr-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Final Class &amp; Academic Year
+            </dt>
+            <dd className="mt-1 font-semibold text-[#1C1917]">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[11rem]" />
+              ) : (
+                context.student.classAndYear || "—"
+              )}
+            </dd>
+          </div>
+          <div className="py-2.5 sm:pl-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Assessment Body &amp; Index Ref
+            </dt>
+            <dd className="mt-1 font-medium text-[#1C1917] tabular-nums">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[11rem]" />
+              ) : (
+                context.curriculum.assessmentSummary
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-5">
+          <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+            {profile.academicSectionLabel}
+          </p>
+          <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 border border-stone-300 bg-white/75 p-3.5 font-sans text-xs sm:grid-cols-3">
+            {subjects.map((subject, idx) => (
+              <div
+                key={subject}
+                className="flex items-center gap-2 border-b border-stone-200/80 py-1"
+              >
+                <span className="text-[10px] font-semibold text-[#57534E] tabular-nums">
+                  {String(idx + 1).padStart(2, "0")}.
+                </span>
+                <span className="font-medium text-[#1C1917]">
+                  {isBlank ? <BlankRule minWidth="min-w-[7rem]" /> : subject}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <dl className="mt-5 grid grid-cols-1 border-y border-stone-300 font-sans text-xs sm:grid-cols-2">
+          <div className="border-b border-stone-200 py-2.5 sm:border-r sm:border-b-0 sm:pr-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Conduct, Character &amp; Diligence
+            </dt>
+            <dd className="mt-1 text-[#292524]">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[14rem]" />
+              ) : (
+                context.transition.conductRemarks
+              )}
+            </dd>
+          </div>
+          <div className="py-2.5 sm:pl-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#57534E]">
+              Co-Curricular &amp; Leadership Record
+            </dt>
+            <dd className="mt-1 text-[#292524]">
+              {isBlank ? (
+                <BlankRule minWidth="min-w-[14rem]" />
+              ) : (
+                context.student.cocurricularSummary
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        {options.remarks ? (
+          <p className="mt-4 max-w-prose border-t border-stone-200 pt-3 text-sm text-[#292524]">
+            <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
+              Head of Institution Endorsement:{" "}
+            </span>
+            {options.remarks}
+          </p>
+        ) : null}
+      </div>
+
+      <DocumentVerificationQr
+        blankMode={isBlank}
+        referenceNo={context.document.referenceNo}
+        verificationCode={context.document.verificationCode}
+        verificationUrl={context.document.verificationUrl}
+        verificationPath={context.document.verificationPath}
+      />
+
+      <SignatoryFooter
+        leftTitle={options.principalTitle || "Principal / Head of Institution"}
+        leftName={options.principalName || ""}
+        rightTitle={options.registrarTitle || "Academic Registrar / Dean of Curriculum"}
+        rightName={options.registrarName || ""}
+        stampLabel="Official School Stamp & Seal"
+      />
     </article>
   );
 }
@@ -1118,6 +1387,13 @@ export function TransitionDocumentSheet({
           blankMode={blankMode}
           options={options}
         />
+      ) : templateType === "leaving-certificate" ? (
+        <LeavingCertificateTemplate
+          school={school}
+          record={record}
+          blankMode={blankMode}
+          options={options}
+        />
       ) : (
         <GraduationCertificateTemplate
           school={school}
@@ -1148,6 +1424,9 @@ export function TransitionDocumentModal({
   const [registrarName, setRegistrarName] = useState("");
   const [issueDate, setIssueDate] = useState(todayInputDate());
   const [remarks, setRemarks] = useState("");
+  const [curriculumOverride, setCurriculumOverride] = useState(
+    record?.curriculum || "CBC",
+  );
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -1219,7 +1498,9 @@ export function TransitionDocumentModal({
             placeholder={
               templateType === "graduation-certificate"
                 ? "Board Chair name (optional)"
-                : "Registrar / Bursar name (optional)"
+                : templateType === "leaving-certificate"
+                  ? "Academic Registrar / Dean name (optional)"
+                  : "Registrar / Bursar name (optional)"
             }
             className={inputControlClass}
             value={registrarName}
@@ -1232,15 +1513,42 @@ export function TransitionDocumentModal({
             value={issueDate}
             onChange={(e) => setIssueDate(e.target.value)}
           />
-          <input
-            type="text"
-            aria-label="Official remarks"
-            placeholder="Optional remarks / citation…"
-            className={inputControlClass}
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-          />
+          {templateType === "leaving-certificate" ? (
+            <select
+              aria-label="Curriculum track"
+              className={selectControlClass}
+              value={curriculumOverride}
+              onChange={(e) => setCurriculumOverride(e.target.value)}
+            >
+              {CURRICULUM_OPTIONS.map((curr) => (
+                <option key={curr.value} value={curr.value}>
+                  {curr.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              aria-label="Official remarks"
+              placeholder="Optional remarks / citation…"
+              className={inputControlClass}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
+          )}
         </div>
+        {templateType === "leaving-certificate" ? (
+          <div className="transition-no-print border-b border-line bg-page/50 px-5 py-2">
+            <input
+              type="text"
+              aria-label="Official remarks"
+              placeholder="Optional conduct / head of institution endorsement…"
+              className={inputControlClass}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
+          </div>
+        ) : null}
 
         <div className="overflow-y-auto bg-stone-200/70 p-4 sm:p-6 print:overflow-visible print:bg-white print:p-0">
           <TransitionDocumentSheet
@@ -1253,6 +1561,9 @@ export function TransitionDocumentModal({
               registrarName,
               issueDate,
               remarks,
+              ...(templateType === "leaving-certificate"
+                ? { curriculum: curriculumOverride }
+                : {}),
             }}
           />
         </div>
@@ -1277,6 +1588,9 @@ export function TransitionTemplatesGallery({
   const [registrarName, setRegistrarName] = useState("");
   const [issueDate, setIssueDate] = useState(todayInputDate());
   const [remarks, setRemarks] = useState("");
+  const [curriculumOverride, setCurriculumOverride] = useState("CBC");
+  const [showSchema, setShowSchema] = useState(false);
+  const [copiedSchema, setCopiedSchema] = useState(false);
 
   const recordsForTemplate = useMemo(() => {
     if (selectedTemplate === "transfer-in") {
@@ -1300,6 +1614,13 @@ export function TransitionTemplatesGallery({
         data: item,
       }));
     }
+    if (selectedTemplate === "leaving-certificate") {
+      return graduations.map((item) => ({
+        id: item.id,
+        label: `${item.studentName} — ${item.curriculum || "CBC"} (${item.leavingCertificateNo || item.certificateNo})`,
+        data: item,
+      }));
+    }
     return graduations.map((item) => ({
       id: item.id,
       label: `${item.studentName} — ${item.certificateNo}`,
@@ -1319,9 +1640,52 @@ export function TransitionTemplatesGallery({
     TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate) ||
     TEMPLATE_DEFINITIONS[0];
 
+  const effectiveCurriculum =
+    selectedTemplate === "leaving-certificate"
+      ? curriculumOverride || activeRecord?.curriculum || "CBC"
+      : undefined;
+
+  const populatedSchemaPreview = useMemo(
+    () =>
+      populateDocumentTemplate(selectedTemplate, {
+        school,
+        record: activeRecord,
+        blankMode: mode === "blank" || !activeRecord,
+        options: {
+          principalName,
+          registrarName,
+          issueDate,
+          remarks,
+          ...(effectiveCurriculum ? { curriculum: effectiveCurriculum } : {}),
+        },
+      }),
+    [
+      activeRecord,
+      effectiveCurriculum,
+      issueDate,
+      mode,
+      principalName,
+      registrarName,
+      remarks,
+      school,
+      selectedTemplate,
+    ],
+  );
+
+  const handleCopySchema = async () => {
+    const schemaObj = getDocumentTemplateSchema(selectedTemplate);
+    try {
+      await navigator.clipboard?.writeText(JSON.stringify(schemaObj, null, 2));
+      setCopiedSchema(true);
+      setTimeout(() => setCopiedSchema(false), 1800);
+    } catch {
+      setCopiedSchema(false);
+    }
+  };
+
   return (
     <section className="space-y-5">
-      <div className="transition-no-print grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="transition-no-print grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {TEMPLATE_DEFINITIONS.map((tpl) => {
           const Icon = tpl.icon;
           const active = tpl.id === selectedTemplate;
@@ -1381,6 +1745,15 @@ export function TransitionTemplatesGallery({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSchema((prev) => !prev)}
+              aria-expanded={showSchema}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-xs font-semibold text-deep transition hover:bg-page"
+            >
+              <Code2 aria-hidden="true" className="size-3.5 text-forest" />
+              {showSchema ? "Hide template schema" : "Template schema & placeholders"}
+            </button>
             {onOpenModal ? (
               <button
                 type="button"
@@ -1388,7 +1761,14 @@ export function TransitionTemplatesGallery({
                   onOpenModal({
                     type: "document-preview",
                     templateType: selectedTemplate,
-                    record: activeRecord,
+                    record: activeRecord
+                      ? {
+                          ...activeRecord,
+                          ...(effectiveCurriculum
+                            ? { curriculum: effectiveCurriculum }
+                            : {}),
+                        }
+                      : null,
                     blankMode: mode === "blank" || !activeRecord,
                   })
                 }
@@ -1442,7 +1822,14 @@ export function TransitionTemplatesGallery({
               className={selectControlClass}
               disabled={mode === "blank" || !recordsForTemplate.length}
               value={activeRecord?.id || ""}
-              onChange={(e) => setSelectedRecordId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedRecordId(nextId);
+                const found = recordsForTemplate.find((r) => r.id === nextId);
+                if (found?.data?.curriculum) {
+                  setCurriculumOverride(found.data.curriculum);
+                }
+              }}
             >
               {recordsForTemplate.length === 0 ? (
                 <option value="">No records yet — showing blank template</option>
@@ -1456,21 +1843,44 @@ export function TransitionTemplatesGallery({
             </select>
           </div>
 
-          <div>
-            <label
-              htmlFor="tpl-issue-date"
-              className="mb-1 block text-xs font-semibold text-muted"
-            >
-              Issue / ceremony date
-            </label>
-            <input
-              id="tpl-issue-date"
-              type="date"
-              className={inputControlClass}
-              value={issueDate}
-              onChange={(e) => setIssueDate(e.target.value)}
-            />
-          </div>
+          {selectedTemplate === "leaving-certificate" ? (
+            <div>
+              <label
+                htmlFor="tpl-curriculum-select"
+                className="mb-1 block text-xs font-semibold text-muted"
+              >
+                Curriculum track
+              </label>
+              <select
+                id="tpl-curriculum-select"
+                className={selectControlClass}
+                value={effectiveCurriculum || "CBC"}
+                onChange={(e) => setCurriculumOverride(e.target.value)}
+              >
+                {CURRICULUM_OPTIONS.map((curr) => (
+                  <option key={curr.value} value={curr.value}>
+                    {curr.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="tpl-issue-date"
+                className="mb-1 block text-xs font-semibold text-muted"
+              >
+                Issue / ceremony date
+              </label>
+              <input
+                id="tpl-issue-date"
+                type="date"
+                className={inputControlClass}
+                value={issueDate}
+                onChange={(e) => setIssueDate(e.target.value)}
+              />
+            </div>
+          )}
 
           <div>
             <label
@@ -1496,7 +1906,9 @@ export function TransitionTemplatesGallery({
             >
               {selectedTemplate === "graduation-certificate"
                 ? "Board Chair / Registrar name"
-                : "Registrar / Bursar name"}
+                : selectedTemplate === "leaving-certificate"
+                  ? "Academic Registrar / Dean name"
+                  : "Registrar / Bursar name"}
             </label>
             <input
               id="tpl-registrar-name"
@@ -1525,6 +1937,74 @@ export function TransitionTemplatesGallery({
             />
           </div>
         </div>
+
+        {showSchema ? (
+          <div className="mt-4 rounded-2xl border border-line bg-page/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div>
+                <p className="text-xs font-bold text-deep">
+                  Structured Template Schema ·{" "}
+                  <span className="font-mono text-forest">
+                    {populatedSchemaPreview.schema.documentCode}
+                  </span>
+                </p>
+                <p className="text-[11px] text-muted">
+                  Reference Pattern:{" "}
+                  <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-deep">
+                    {populatedSchemaPreview.schema.referencePattern}
+                  </code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopySchema}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-deep hover:bg-soft/40"
+              >
+                <Copy aria-hidden="true" className="size-3" />
+                {copiedSchema ? "Copied JSON Schema" : "Copy JSON Schema"}
+              </button>
+            </div>
+            <div className="mt-3 max-h-64 overflow-y-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted">
+                    <th className="py-1.5 pr-3">Placeholder Token</th>
+                    <th className="py-1.5 pr-3">Field Label</th>
+                    <th className="py-1.5 pr-3">Category</th>
+                    <th className="py-1.5">Resolved Value</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/50">
+                  {populatedSchemaPreview.placeholders.map((ph) => (
+                    <tr key={ph.key}>
+                      <td className="py-1.5 pr-3 font-mono text-[11px] font-semibold text-forest">
+                        {ph.token}
+                      </td>
+                      <td className="py-1.5 pr-3 text-deep">
+                        {ph.label}
+                        {ph.required ? (
+                          <span className="ml-1 text-[10px] font-bold text-amber-700">
+                            *
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-1.5 pr-3 uppercase text-[10px] font-semibold text-muted">
+                        {ph.category}
+                      </td>
+                      <td className="py-1.5 text-deep">
+                        {ph.value || (
+                          <span className="italic text-muted">
+                            {ph.blankFallback || "—"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="overflow-x-auto rounded-3xl border border-line bg-stone-200/70 p-4 sm:p-6 print:overflow-visible print:border-none print:bg-white print:p-0">
@@ -1539,6 +2019,7 @@ export function TransitionTemplatesGallery({
             registrarName,
             issueDate,
             remarks,
+            ...(effectiveCurriculum ? { curriculum: effectiveCurriculum } : {}),
           }}
         />
       </div>

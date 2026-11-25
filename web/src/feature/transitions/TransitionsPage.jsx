@@ -280,23 +280,54 @@ function ParentTransitionsPortal({ schoolId }) {
                       {activeChild.graduation?.certificateNo || "—"}
                     </p>
                     {activeChild.graduation ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDocPreview({
-                            templateType: "graduation-certificate",
-                            record: {
-                              ...activeChild.graduation,
-                              studentName: activeChild.fullName,
-                              admissionNo: activeChild.admissionNo,
-                            },
-                          })
-                        }
-                        className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline"
-                      >
-                        <Printer aria-hidden="true" className="size-3.5" />
-                        View certificate
-                      </button>
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDocPreview({
+                              templateType: "graduation-certificate",
+                              record: {
+                                ...activeChild.graduation,
+                                studentName: activeChild.fullName,
+                                admissionNo: activeChild.admissionNo,
+                              },
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline"
+                        >
+                          <Printer aria-hidden="true" className="size-3.5" />
+                          View certificate
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDocPreview({
+                              templateType: "leaving-certificate",
+                              record: {
+                                ...activeChild.graduation,
+                                studentName: activeChild.fullName,
+                                admissionNo: activeChild.admissionNo,
+                                dateOfBirth:
+                                  activeChild.graduation.dateOfBirth ||
+                                  activeChild.dateOfBirth,
+                                gender:
+                                  activeChild.graduation.gender ||
+                                  activeChild.gender,
+                                admissionDate:
+                                  activeChild.graduation.admissionDate ||
+                                  activeChild.admissionDate,
+                                curriculum:
+                                  activeChild.graduation.curriculum ||
+                                  activeChild.curriculum,
+                              },
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-deep hover:text-forest hover:underline"
+                        >
+                          <GraduationCap aria-hidden="true" className="size-3.5" />
+                          View leaving certificate
+                        </button>
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -2044,6 +2075,46 @@ export function TransitionsPage() {
                       </button>
                     ) : null}
 
+                    {studentHistory?.graduations?.length ||
+                    activeStudent.lifecycleStatus === "GRADUATED" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const grad = studentHistory?.graduations?.[0] || {};
+                          setModal({
+                            type: "document-preview",
+                            templateType: "leaving-certificate",
+                            record: {
+                              ...grad,
+                              studentName: activeStudent.fullName,
+                              admissionNo: activeStudent.admissionNo,
+                              className: grad.className || activeStudent.className,
+                              dateOfBirth:
+                                grad.dateOfBirth || activeStudent.dateOfBirth,
+                              gender: grad.gender || activeStudent.gender,
+                              admissionDate:
+                                grad.admissionDate || activeStudent.admissionDate,
+                              curriculum:
+                                grad.curriculum || activeStudent.curriculum,
+                              subjectsStudied:
+                                grad.subjectsStudied ||
+                                activeStudent.subjectsStudied,
+                              cocurricularSummary:
+                                grad.cocurricularSummary ||
+                                activeStudent.cocurricularSummary,
+                            },
+                          });
+                        }}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-xs font-semibold text-deep hover:bg-page"
+                      >
+                        <GraduationCap
+                          aria-hidden="true"
+                          className="size-3.5 text-forest"
+                        />
+                        Leaving Certificate
+                      </button>
+                    ) : null}
+
                     {studentHistory?.transfersIn?.length ? (
                       <button
                         type="button"
@@ -2660,20 +2731,36 @@ export function TransitionsPage() {
                           {grad.finalResultsRef || "—"}
                         </td>
                         <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setModal({
-                                type: "document-preview",
-                                templateType: "graduation-certificate",
-                                record: grad,
-                              })
-                            }
-                            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
-                          >
-                            <Printer aria-hidden="true" className="size-3.5 text-forest" />
-                            Print certificate
-                          </button>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  type: "document-preview",
+                                  templateType: "graduation-certificate",
+                                  record: grad,
+                                })
+                              }
+                              className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
+                            >
+                              <Printer aria-hidden="true" className="size-3.5 text-forest" />
+                              Print certificate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  type: "document-preview",
+                                  templateType: "leaving-certificate",
+                                  record: grad,
+                                })
+                              }
+                              className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
+                            >
+                              <GraduationCap aria-hidden="true" className="size-3.5 text-forest" />
+                              Leaving certificate
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -2697,20 +2784,36 @@ export function TransitionsPage() {
                       {grad.academicYearName} ·{" "}
                       {formatDateShort(grad.ceremonyDate)}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setModal({
-                          type: "document-preview",
-                          templateType: "graduation-certificate",
-                          record: grad,
-                        })
-                      }
-                      className="mt-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
-                    >
-                      <Printer aria-hidden="true" className="size-3.5 text-forest" />
-                      Print certificate
-                    </button>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModal({
+                            type: "document-preview",
+                            templateType: "graduation-certificate",
+                            record: grad,
+                          })
+                        }
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
+                      >
+                        <Printer aria-hidden="true" className="size-3.5 text-forest" />
+                        Print certificate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModal({
+                            type: "document-preview",
+                            templateType: "leaving-certificate",
+                            record: grad,
+                          })
+                        }
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-deep hover:bg-page"
+                      >
+                        <GraduationCap aria-hidden="true" className="size-3.5 text-forest" />
+                        Leaving certificate
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

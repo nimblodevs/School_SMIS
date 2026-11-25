@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   EXIT_CLEARANCE_DEPARTMENTS,
   PROMOTION_DECISIONS,
+  VERIFIABLE_DOCUMENT_TYPES,
 } from "./transitions.logic.js";
 
 const uuid = z.string().uuid();
@@ -242,4 +243,15 @@ export const transitionsReportQuerySchema = z.object({
   termId: uuid.optional(),
   fromDate: dateString.optional(),
   toDate: dateString.optional(),
+});
+
+export const verifyDocumentQuerySchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Provide a valid document reference or verification code.")
+    .max(120, "Verification reference is too long."),
+  type: z.enum(VERIFIABLE_DOCUMENT_TYPES).optional(),
+  school: z.string().trim().min(1).max(60).optional(),
+  sig: z.string().trim().min(8).max(128).optional(),
 });
