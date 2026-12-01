@@ -123,6 +123,15 @@ describe("application configuration", () => {
     expect(submitResponse.body.error.code).toBe("UNAUTHORIZED");
   });
 
+  it("mounts the public school-code preview under the versioned onboarding API", async () => {
+    const response = await request(createApp()).get(
+      "/api/v1/onboarding/school-code",
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
+  });
+
   it("requires authentication to record a fee payment", async () => {
     const response = await request(createApp())
       .post("/api/v1/fees/payments")

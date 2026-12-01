@@ -6,7 +6,7 @@ import {
   isDevMockSessionActive,
 } from "../dev/devMockState.js";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 const accountStorageKey = "schoolSmisMockAccount";
 
 async function request(path, options = {}) {

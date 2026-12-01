@@ -3827,49 +3827,6 @@ export const leaveRequests = pgTable(
   ],
 );
 
-export const bankAccounts = pgTable(
-  "bank_accounts",
-  {
-    id: uuid("id").primaryKey(),
-    schoolId: uuid("school_id")
-      .notNull()
-      .references(() => schools.id),
-    teacherId: uuid("teacher_id").references(() => teachers.id),
-    staffId: uuid("staff_id").references(() => staff.id),
-    bankName: text("bank_name").notNull(),
-    branchName: text("branch_name"),
-    accountName: text("account_name").notNull(),
-    accountNumber: text("account_number").notNull(),
-    isPrimary: boolean("is_primary").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.teacherId, table.schoolId],
-      foreignColumns: [teachers.id, teachers.schoolId],
-      name: "bank_accounts_teacher_school_fk",
-    }),
-    foreignKey({
-      columns: [table.staffId, table.schoolId],
-      foreignColumns: [staff.id, staff.schoolId],
-      name: "bank_accounts_staff_school_fk",
-    }),
-    check(
-      "bank_accounts_exactly_one_employee_check",
-      sql`(CASE WHEN ${table.teacherId} IS NULL THEN 0 ELSE 1 END + CASE WHEN ${table.staffId} IS NULL THEN 0 ELSE 1 END) = 1`,
-    ),
-    uniqueIndex("bank_accounts_primary_teacher_unique")
-      .on(table.teacherId)
-      .where(sql`${table.isPrimary} AND ${table.teacherId} IS NOT NULL`),
-    uniqueIndex("bank_accounts_primary_staff_unique")
-      .on(table.staffId)
-      .where(sql`${table.isPrimary} AND ${table.staffId} IS NOT NULL`),
-    index("bank_accounts_school_id_idx").on(table.schoolId),
-  ],
-);
-
 export const loanProviders = pgTable(
   "loan_providers",
   {
