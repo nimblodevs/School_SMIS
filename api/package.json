@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon src/server.js",
+    "build": "node --check src/server.js && node --check src/app.js",
     "start": "node src/server.js",
     "db:seed:schools": "node seed/schools.seed.js",
     "db:seed:auth": "node seed/auth.seed.js",
