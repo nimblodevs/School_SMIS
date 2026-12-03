@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://school-smis.onrender.com/api/:path*"
+    }
+  ]
+}

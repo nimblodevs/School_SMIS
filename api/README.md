@@ -22,7 +22,7 @@ An authorized fees reader can query an already-confirmed receipt with `POST /api
 
 Both callback types use per-request, unguessable callback tokens and tenant-scoped URLs. In production they also enforce `MPESA_CALLBACK_ALLOWED_IPS` using Express's `req.ip`; configure `TRUST_PROXY` only for the actual trusted proxy hops so forwarded addresses cannot be spoofed. Sandbox is the default. Keep Daraja credentials and certificates in environment secrets and never expose them to the web app. STK initiation and status responses and structured logs include trace IDs, correlated by the internal request ID.
 
-The web app proxies `/api` to `http://localhost:3000` by default. The API exposes `GET /api/health`, `GET /api/openapi.json`, and the Swagger UI at `/api/docs`.
+The web app proxies `/api` to `http://localhost:3000` by default during development. The Vercel deployment in `web/` forwards `/api/*` requests to the deployed API configured in `web/vercel.json`. The API exposes `GET /api/health`, `GET /api/openapi.json`, and the Swagger UI at `/api/docs`.
 
 ## Database and migrations
 
